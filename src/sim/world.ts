@@ -26,7 +26,7 @@ export function compileTuning(t: TuningJson) {
     gRun: fp(t.glimmer.run), gRunCarry: fp(t.glimmer.runCarrying), gJump: fp(t.glimmer.jumpVel), gGrav: fp(t.glimmer.gravity),
     gMaxFall: fp(t.glimmer.maxFall), gRespawn: t.glimmer.respawnTicks,
     sRun: fp(t.gossamer.run), sGlide: fp(t.gossamer.glideMaxFall),
-    eRun: fp(t.ember.run), eRunSwift: fp(t.ember.swiftRun), eFlap: fp(t.ember.flapVel), eGrav: fp(t.ember.gravity), eMaxFall: fp(t.ember.maxFall),
+    eRun: fp(t.ember.run), eRunSwift: fp(t.ember.swiftRun), eRunCarry: fp(t.ember.carryRun), eRunSwiftCarry: fp(t.ember.swiftCarryRun), eFlap: fp(t.ember.flapVel), eGrav: fp(t.ember.gravity), eMaxFall: fp(t.ember.maxFall),
     lReach: fp(t.lance.reach), lCd: t.lance.cooldownTicks, lBounce: fp(t.lance.clashBounce), strikeTicks: 10, lSnap: t.lance.snapTicks,
     fSpeed: fp(t.flare.boltSpeed), fTtl: Math.round(t.flare.boltRange / t.flare.boltSpeed), fRecharge: t.flare.rechargeTicks,
     mRun: fp(t.matriarch.run), mFlap: fp(t.matriarch.flapVel), mGrav: fp(t.matriarch.gravity), mMaxFall: fp(t.ember.maxFall),

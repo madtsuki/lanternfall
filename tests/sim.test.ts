@@ -59,7 +59,7 @@ test('mirror symmetry: left/right swapped inputs give mirrored states', () => {
   }
 });
 
-test('kiln upgrades stack: speed then weapon, or weapon then speed without a seed', () => {
+test('kiln upgrades stack: speed then weapon, or weapon then speed, a seed each time', () => {
   const w = makeWorld();
   const fresh = () => { const s = createState(w, [{ team: 0, role: 'glimmer' }, { team: 1, role: 'glimmer' }] as any); for (const k of s.kilns) k.owner = 0; return s; };
   const kiln = (s: ReturnType<typeof fresh>, type: string) => s.kilns.findIndex((k) => k.type === type);
@@ -76,7 +76,13 @@ test('kiln upgrades stack: speed then weapon, or weapon then speed without a see
   s.players[0].carrying = true; use(s, kiln(s, 'flare'));
   assert.deepEqual([s.players[0].form, s.players[0].swift], ['flare', false]);
   use(s, kiln(s, 'gossamer'));
+  assert.deepEqual([s.players[0].form, s.players[0].swift], ['flare', false], 'speed needs a seed');
+  s.players[0].carrying = true; use(s, kiln(s, 'gossamer'));
   assert.deepEqual([s.players[0].form, s.players[0].swift], ['flare', true]);
+  s.players[0].carrying = true; use(s, kiln(s, 'flare'));
+  assert.ok(s.players[0].carrying, 'a seed was spent re-forging into the same weapon');
+  use(s, kiln(s, 'lance'));
+  assert.equal(s.players[0].form, 'lance');
 });
 
 test('depositing a seed takes a second and holds the carrier in place', () => {
@@ -185,4 +191,57 @@ test('every map is mirror-fair and a Glimmer can reach every object and get back
       }
     }
   }
+});
+
+test('Embers carry seeds: pick up, deposit, re-forge at a kiln, ride the beetle', async () => {
+  const { lineup } = await import('../src/net/match');
+  const { FLOOR } = await import('../src/sim/world');
+  const w = makeWorld();
+  const slots = lineup(6, 3);
+  const s = createState(w, slots, 6);
+  const e = s.players.find((p) => p.team === 0 && p.role === 'glimmer')!;
+  const g = s.players.find((p) => p.team === 0 && p.role === 'glimmer' && p.slot !== e.slot)!;
+  const others = s.players.filter((p) => p !== e && p !== g);
+  const run = (n: number, mask: (i: number) => number, mg: (i: number) => number = () => 0) => {
+    const ev = [];
+    for (let i = 0; i < n; i++) {
+      for (const p of others) { p.alive = false; p.respawn = 999; }
+      const m = new Array(slots.length).fill(0); m[e.slot] = mask(i); m[g.slot] = mg(i);
+      ev.push(...step(s, m, w));
+    }
+    return ev;
+  };
+  e.form = 'lance'; e.shield = 0;
+  // pick up at a pod
+  const pod = s.pods[0]; e.x = pod.x; e.y = pod.y; e.vy = 0;
+  assert.ok(run(2, () => 0).some((x) => x.e === 'seed_picked' && x.slot === e.slot), 'Ember did not pick up a seed');
+  assert.ok(e.carrying);
+  // hands full: no thrust
+  assert.ok(!run(3, (i) => i === 1 ? B.ACT : 0).some((x) => x.e === 'strike'), 'a carrying Ember attacked');
+  // deposit at the hearth
+  const h = w.hearths[0]; const before = s.hearth[0];
+  const dep = []; for (let i = 0; i < w.tun.depositTicks + 5; i++) { e.x = h.x; e.y = h.y; e.vy = 0; dep.push(...run(1, () => 0)); }
+  assert.ok(dep.some((x) => x.e === 'deposit' && x.slot === e.slot) && s.hearth[0] === before + 1 && !e.carrying, 'Ember did not deposit');
+  // a seed re-forges: lance -> flare at the team's flare kiln
+  const ki = s.kilns.findIndex((k) => k.type === 'flare'); s.kilns[ki].owner = 0;
+  e.carrying = true; e.x = s.kilns[ki].x; e.y = s.kilns[ki].y; e.vy = 0;
+  run(w.tun.kilnTicks + 3, () => B.U);
+  assert.equal(e.form, 'flare'); assert.ok(!e.carrying, 'the seed was not spent');
+  // with no seed, the Gossamer kiln does nothing for an Ember now
+  const gi = s.kilns.findIndex((k) => k.type === 'gossamer'); s.kilns[gi].owner = 0;
+  e.x = s.kilns[gi].x; e.y = s.kilns[gi].y; e.vy = 0;
+  run(w.tun.kilnTicks + 3, () => B.U);
+  assert.ok(!e.swift, 'free speed upgrade without a seed');
+  // ride the beetle: flying past does nothing, holding Down boards, jump gets off
+  e.x = s.beetle.x; e.y = FLOOR; e.vy = 0;
+  run(1, () => 0); assert.ok(!e.riding, 'an Ember boarded just by touching');
+  e.x = s.beetle.x; e.y = FLOOR; e.vy = 0;
+  assert.ok(run(2, () => B.D).some((x) => x.e === 'beetle_mount' && x.slot === e.slot), 'Ember could not board with Down');
+  const x0 = s.beetle.x; run(30, () => 0); assert.ok(s.beetle.x < x0, 'the beetle did not walk for an Ember rider');
+  assert.ok(run(3, (i) => i === 0 ? B.JUMP : 0).some((x) => x.e === 'dismount' && x.slot === e.slot) && !e.riding, 'Ember could not get off');
+  // a Glimmer carrying a seed can board too, and keeps the seed
+  e.x = 200 * 256; e.y = 200 * 256;
+  g.carrying = true; g.x = s.beetle.x; g.y = FLOOR; g.vy = 0;
+  assert.ok(run(2, () => 0).some((x) => x.e === 'beetle_mount' && x.slot === g.slot), 'a carrier could not board');
+  assert.ok(g.carrying, 'the carrier lost the seed on boarding');
 });

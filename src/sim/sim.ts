@@ -3,7 +3,7 @@
 // state is plain JSON. step() advances the state in place; clone with cloneState() to branch or roll back.
 import { World, FP, TILE, FLOOR, fp, fdiv, tileAt, wdx, wrapX, boxHit, strHash } from './world';
 
-export const SIM_VERSION = '0.9.1';
+export const SIM_VERSION = '0.10.0';
 export { B } from './bits';
 import { B } from './bits';
 export const TEAM = ['dusk', 'dawn'] as const;
@@ -229,11 +229,13 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
         } else flyerControl(w, p, m, pressed, t.mRun, t.mFlap, t.mGrav, t.mMaxFall, ev, tick);
       }
     } else if (p.form === 'lance' || p.form === 'flare') {
-      flyerControl(w, p, m, pressed, p.swift ? t.eRunSwift : t.eRun, t.eFlap, t.eGrav, t.eMaxFall, ev, tick);
+      // an Ember carrying a seed flies slower (less so when swift) and has its hands full: no thrust, no bolt
+      const run = p.carrying ? (p.swift ? t.eRunSwiftCarry : t.eRunCarry) : p.swift ? t.eRunSwift : t.eRun;
+      flyerControl(w, p, m, pressed, run, t.eFlap, t.eGrav, t.eMaxFall, ev, tick);
       if (p.strike > 0) p.strike--;
       if (p.cd > 0) p.cd--;
       if (p.recharge > 0) p.recharge--;
-      if (pressed & B.ACT) {
+      if ((pressed & B.ACT) && !p.carrying) {
         if (p.form === 'lance' && p.cd === 0) { p.strike = t.strikeTicks; p.cd = t.lCd + t.strikeTicks; ev.push({ e: 'strike', tick, slot: p.slot }); }
         if (p.form === 'flare' && p.recharge === 0) {
           const [hw, h] = DIMS.flare;
@@ -286,19 +288,10 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
       }
       continue;
     }
-    if (!isWalker(p.form)) {
-      // an Ember can add speed at its team's Gossamer kiln without a seed
-      if (!p.swift && (p.prev & B.U)) for (let i = 0; i < s.kilns.length; i++) {
-        const k = s.kilns[i];
-        if (k.owner === p.team && k.type === 'gossamer' && boxHit(p.x, p.y, hw, h, k.x, k.y, Z.kiln[0], Z.kiln[1])) {
-          p.kiln = i; p.kilnT = t.kilnTicks; p.x = k.x; p.y = k.y; p.vx = 0; p.vy = 0;
-          ev.push({ e: 'kiln_enter', tick, slot: p.slot, kiln: i }); break;
-        }
-      }
-      continue;
-    }
-    if (boxHit(p.x, p.y, hw, h, bt.x, FLOOR, bhw, bh)) {
-      if (bt.rider < 0 && !p.carrying) { mount(s, p, ev); continue; }
+    // Walkers board the beetle by touching it. Embers fly past it all the time, so they board by holding Down on it.
+    // A seed carrier can ride too; the seed stays in hand (and drops if the rider is knocked off and dies).
+    if (boxHit(p.x, p.y, hw, h, bt.x, FLOOR, bhw, bh) && (isWalker(p.form) || (p.prev & B.D))) {
+      if (bt.rider < 0) { mount(s, p, ev); continue; }
       if (bt.rider >= 0 && bt.tugBy < 0 && s.players[bt.rider].team !== p.team) {
         bt.tugBy = p.slot; bt.tugT = t.tugTicks; p.tug = true; p.vx = 0; p.vy = 0;
         ev.push({ e: 'tug', tick, slot: p.slot, rider: bt.rider });
@@ -331,7 +324,7 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
       } else if (p.prev & B.U) {
         for (let i = 0; i < s.kilns.length; i++) {
           const k = s.kilns[i];
-          if (k.owner === p.team && !(k.type === 'gossamer' && p.swift) && boxHit(p.x, p.y, hw, h, k.x, k.y, Z.kiln[0], Z.kiln[1])) {
+          if (k.owner === p.team && !(k.type === 'gossamer' ? p.swift : k.type === p.form) && boxHit(p.x, p.y, hw, h, k.x, k.y, Z.kiln[0], Z.kiln[1])) {
             p.kiln = i; p.kilnT = t.kilnTicks; p.carrying = false; p.x = k.x; p.y = k.y; p.vx = 0; p.vy = 0;
             ev.push({ e: 'kiln_enter', tick, slot: p.slot, kiln: i }); break;
           }

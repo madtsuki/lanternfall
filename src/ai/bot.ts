@@ -132,6 +132,8 @@ export class Bot {
           const v = k.type === 'gossamer' ? 0.5 * (1 - this.p.greed) : (1 - this.p.greed) * (0.4 + this.p.aggression) * 1.2;
           opts.push({ k: 'kiln', x: k.x, y: k.y, target: i, score: v * near(dist(k.x, k.y)) });
         }
+        // a carrier may ride too: worth it when the beetle is free or an enemy is riding it home
+        if (!rider || rider.team === enemyTeam) opts.push({ k: 'beetle', x: s.beetle.x, y: FLOOR, target: -1, score: 0.5 * (0.2 + W.procession) * (0.5 + this.p.risk * 0.5) * (rider ? 1.6 : 1) * near(dist(s.beetle.x, FLOOR)) });
         if (danger >= 2.5) stoneRush(); // a seed can wait; their constellation can't
       } else {
         for (const pod of s.pods) if (pod.seeds > 0) opts.push({ k: 'seed', x: pod.x, y: pod.y, target: -1, score: (0.4 + this.p.greed) * (0.5 + W.harvest) * near(dist(pod.x, pod.y)) });
@@ -147,7 +149,25 @@ export class Bot {
       }
     } else {
       // armed: Ember or Matriarch
-      for (const q of enemies) {
+      if (me.form !== 'matriarch') {
+        // Embers also gather: a seed buys speed or another weapon at a kiln, or goes home to the hearth
+        if (me.carrying) {
+          const h = w.hearths[me.team];
+          opts.push({ k: 'deposit', x: h.x, y: h.y, target: -1, score: (0.5 + this.p.greed) * (0.6 + W.harvest) * (1 + s.hearth[me.team] / 12) * near(dist(h.x, h.y)) });
+          for (const { k, i } of ownKilns) {
+            if (k.type === 'gossamer' ? me.swift : k.type === me.form) continue;
+            const v = k.type === 'gossamer' ? 0.7 * (1 - this.p.greed) : 0.25 * this.p.aggression;
+            opts.push({ k: 'kiln', x: k.x, y: k.y, target: i, score: v * near(dist(k.x, k.y)) });
+          }
+        } else {
+          const want = (0.15 + this.p.greed * 0.6) * (0.4 + W.harvest) * (me.swift ? 0.6 : 1);
+          for (const pod of s.pods) if (pod.seeds > 0) opts.push({ k: 'seed', x: pod.x, y: pod.y, target: -1, score: want * near(dist(pod.x, pod.y)) });
+          for (const sd of s.loose) opts.push({ k: 'seed', x: sd.x, y: sd.y, target: -1, score: want * 1.2 * near(dist(sd.x, sd.y)) });
+        }
+        if (!rider || rider.team === enemyTeam) opts.push({ k: 'beetle', x: s.beetle.x, y: FLOOR, target: -1, score: (0.1 + W.procession) * 0.6 * (0.5 + this.p.risk * 0.5) * (rider ? 1.6 : 1) * near(dist(s.beetle.x, FLOOR)) });
+      }
+      // a carrying Ember can't attack, so it doesn't hunt
+      if (me.form === 'matriarch' || !me.carrying) for (const q of enemies) {
         let v = 0.25 * this.p.aggression;
         if (q.riding) v = 1.8 * (0.3 + W.procession);
         else if (q.carrying) v = 1.1 * (0.3 + W.harvest);
@@ -270,6 +290,10 @@ export class Bot {
 
   private emberAct(s: State, w: World, me: Player): number {
     const g = this.goal;
+    const close = (x: number, y: number) => Math.abs(wdx(me.x, x)) < fp(24) && Math.abs(me.y - y) < fp(40);
+    if (g.k === 'seed' || g.k === 'deposit') return this.fly(w, me, g.x, g.y - fp(10));
+    if (g.k === 'kiln') return this.fly(w, me, g.x, g.y - fp(20)) | (close(g.x, g.y) ? B.U : 0);
+    if (g.k === 'beetle') { const x = s.beetle.x; return close(x, FLOOR) ? B.D : this.fly(w, me, x, FLOOR - fp(10)); }
     if (g.k !== 'hunt' || g.target < 0) return this.fly(w, me, w.hearths[me.team].x, fp(500));
     const q = s.players[g.target];
     if (!q.alive) { this.think = 0; return 0; }
