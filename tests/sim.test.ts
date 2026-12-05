@@ -216,8 +216,9 @@ test('Embers carry seeds: pick up, deposit, re-forge at a kiln, ride the beetle'
   const pod = s.pods[0]; e.x = pod.x; e.y = pod.y; e.vy = 0;
   assert.ok(run(2, () => 0).some((x) => x.e === 'seed_picked' && x.slot === e.slot), 'Ember did not pick up a seed');
   assert.ok(e.carrying);
-  // hands full: no thrust
-  assert.ok(!run(3, (i) => i === 1 ? B.ACT : 0).some((x) => x.e === 'strike'), 'a carrying Ember attacked');
+  // carrying doesn't stop it fighting
+  assert.ok(run(3, (i) => i === 1 ? B.ACT : 0).some((x) => x.e === 'strike'), 'a carrying Ember could not attack');
+  e.cd = 0; e.strike = 0;
   // deposit at the hearth
   const h = w.hearths[0]; const before = s.hearth[0];
   const dep = []; for (let i = 0; i < w.tun.depositTicks + 5; i++) { e.x = h.x; e.y = h.y; e.vy = 0; dep.push(...run(1, () => 0)); }

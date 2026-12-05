@@ -3,7 +3,7 @@
 // state is plain JSON. step() advances the state in place; clone with cloneState() to branch or roll back.
 import { World, FP, TILE, FLOOR, fp, fdiv, tileAt, wdx, wrapX, boxHit, strHash } from './world';
 
-export const SIM_VERSION = '0.14.0';
+export const SIM_VERSION = '0.15.0';
 export { B } from './bits';
 import { B } from './bits';
 export const TEAM = ['dusk', 'dawn'] as const;
@@ -233,13 +233,13 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
         } else flyerControl(w, p, m, pressed, t.mRun, t.mFlap, t.mGrav, t.mMaxFall, ev, tick);
       }
     } else if (p.form === 'lance' || p.form === 'flare') {
-      // an Ember carrying a seed flies slower (less so when swift) and has its hands full: no thrust, no bolt
+      // an Ember carrying a seed flies slower (less so when swift) but still fights
       const run = p.carrying ? (p.swift ? t.eRunSwiftCarry : t.eRunCarry) : p.swift ? t.eRunSwift : t.eRun;
       flyerControl(w, p, m, pressed, run, t.eFlap, t.eGrav, t.eMaxFall, ev, tick);
       if (p.strike > 0) p.strike--;
       if (p.cd > 0) p.cd--;
       if (p.recharge > 0) p.recharge--;
-      if ((pressed & B.ACT) && !p.carrying) {
+      if (pressed & B.ACT) {
         if (p.form === 'lance' && p.cd === 0) { p.strike = t.strikeTicks; p.cd = t.lCd + t.strikeTicks; ev.push({ e: 'strike', tick, slot: p.slot }); }
         if (p.form === 'flare' && p.recharge === 0) {
           const [hw, h] = DIMS.flare;

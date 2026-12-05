@@ -190,8 +190,8 @@ export class Bot {
         if (me.riding) opts.push({ k: 'ride', x: me.x, y: me.y, target: -1, score: (0.6 + W.procession) * 1.5 });
         else if (!rider || rider.team === enemyTeam) opts.push({ k: 'beetle', x: s.beetle.x, y: FLOOR, target: -1, score: (0.1 + W.procession) * 0.6 * (0.5 + this.p.risk * 0.5) * (rider ? 1.6 : 1) * near(dist(s.beetle.x, FLOOR)) });
       }
-      // a carrying Ember can't attack, so it doesn't hunt
-      if (me.form === 'matriarch' || !me.carrying) for (const q of enemies) {
+      // a carrying Ember still fights, but mostly takes the fights that come to it on the way home
+      for (const q of enemies) {
         let v = 0.25 * this.p.aggression;
         if (q.riding) v = 1.8 * (0.3 + W.procession);
         else if (q.carrying) v = 1.1 * (0.3 + W.harvest);
@@ -203,6 +203,7 @@ export class Bot {
         else if (q.form === 'lance' || q.form === 'flare') v = 0.5 * this.p.aggression;
         // answering a ping means dealing with whoever threatens the caller
         if (me.form === 'matriarch' && s.players.some((c) => c.team === me.team && c.ping > 0 && Math.abs(wdx(c.x, q.x)) < fp(260) && Math.abs(c.y - q.y) < fp(260))) v = Math.max(v, 3);
+        if (me.carrying && me.form !== 'matriarch') v *= dist(q.x, q.y) < 220 ? 0.8 : 0.3;
         opts.push({ k: 'hunt', x: q.x, y: q.y, target: q.slot, score: v * near(dist(q.x, q.y)) });
       }
       if (me.form === 'matriarch') {
