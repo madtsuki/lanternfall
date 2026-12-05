@@ -2,7 +2,8 @@
 #   docker build -t lanternfall .
 #   docker run -p 8787:8787 -v lanternfall-data:/data lanternfall    -> http://localhost:8787
 # ---------------------------------------------------------------- build
-FROM node:22-slim AS build
+# the build output (dist/ and the bundled relay.js) is plain JS, so it builds natively for every target platform
+FROM --platform=$BUILDPLATFORM node:22-slim AS build
 WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund

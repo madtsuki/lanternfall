@@ -36,3 +36,11 @@ docker run -d --name lanternfall -p 8787:8787 -v lanternfall-data:/data lanternf
 Any host that runs a container and passes WebSockets works (Fly.io, Railway, Render, a VPS). Set the service port to `8787` (or set `PORT`), attach a volume at `/data` if you want to keep logs, and put it behind HTTPS: the page then uses `wss://<your host>/ws` on its own. Rooms live in memory, so run one instance.
 
 Without Docker: `npm ci && npm run build && npm run build:relay && npm start` serves the same thing from `dist/` and `build/relay.js` (`STATIC_DIR`, `PORT`, `LOG_DIR`, `LAN_HOST` work the same).
+
+## Releasing
+
+Releases use [changesets](https://github.com/changesets/changesets), as in the other osbytes repos ([.changeset/README.md](.changeset/README.md)):
+
+1. Every PR that changes the game adds a changeset: `npm run changeset` (CI checks for one).
+2. On main, the `version` workflow keeps a **Release** PR open that bumps `package.json` and writes `CHANGELOG.md`.
+3. Merging the Release PR tags `vX.Y.Z`; the `release` workflow builds the image, pushes `ghcr.io/osbytes/lanternfall:X.Y.Z`, `:X.Y`, `:latest` and `:sha-<commit>` (amd64 + arm64), and creates the GitHub release. Pushes to main without a release publish nothing.
