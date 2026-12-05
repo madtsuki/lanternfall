@@ -93,6 +93,20 @@ export class Bot {
     const ownKilns = s.kilns.map((k, i) => ({ k, i })).filter(({ k }) => k.owner === me.team);
     const enemyStones = s.stones.filter((x) => x.owner === enemyTeam).length;
     const rider = s.beetle.rider >= 0 ? s.players[s.beetle.rider] : null;
+    // constellation alarm: 3 = they hold all three and the clock is running, 2.5 = they are lighting the third
+    const lightingThird = enemyStones === 2 && s.stones.some((st) => st.owner !== enemyTeam && st.progTeam === enemyTeam && st.prog > 0);
+    const danger = s.cTeam === enemyTeam ? 3 : lightingThird ? 2.5 : 0;
+    const holding = s.cTeam === me.team;
+    const hot = (st: State['stones'][number]) => st.owner === enemyTeam || (lightingThird && st.progTeam === enemyTeam);
+    const stoneRush = () => s.stones.forEach((st, i) => {
+      if (st.owner === me.team) return;
+      const urgent = danger > 0 && hot(st);
+      const holders = s.players.filter((q) => q.team === me.team && q.alive && isWalker(q.form) && q.slot !== me.slot && Math.abs(wdx(q.x, st.x)) < fp(40) && Math.abs(q.y - st.y) < fp(20)).length;
+      if (holders > (urgent ? 1 : 0)) return;
+      const d = dist(st.x, st.y);
+      const score = urgent ? (0.8 + danger * 0.9) * (0.6 + W.constellation * 0.4) / (1 + d / 2200) : (0.2 + W.constellation) * (1 + (enemyStones >= 2 ? 1.2 : 0)) * 1.1 * near(d);
+      opts.push({ k: 'stone', x: st.x, y: st.y, target: i, score });
+    });
 
     if (isWalker(me.form)) {
       if (me.riding) { opts.push({ k: 'ride', x: me.x, y: me.y, target: -1, score: 9 }); }
@@ -104,22 +118,18 @@ export class Bot {
           const v = k.type === 'gossamer' ? 0.5 * (1 - this.p.greed) : (1 - this.p.greed) * (0.4 + this.p.aggression) * 1.2;
           opts.push({ k: 'kiln', x: k.x, y: k.y, target: i, score: v * near(dist(k.x, k.y)) });
         }
+        if (danger >= 2.5) stoneRush(); // a seed can wait; their constellation can't
       } else {
         for (const pod of s.pods) if (pod.seeds > 0) opts.push({ k: 'seed', x: pod.x, y: pod.y, target: -1, score: (0.4 + this.p.greed) * (0.5 + W.harvest) * near(dist(pod.x, pod.y)) });
         for (const sd of s.loose) opts.push({ k: 'seed', x: sd.x, y: sd.y, target: -1, score: (0.5 + this.p.greed) * (0.5 + W.harvest) * near(dist(sd.x, sd.y)) });
         const urgency = rider && rider.team === enemyTeam ? 1.6 : rider ? 0.2 : 1;
         opts.push({ k: 'beetle', x: s.beetle.x, y: FLOOR, target: -1, score: (0.2 + W.procession) * (0.5 + this.p.risk * 0.5) * urgency * 1.3 * near(dist(s.beetle.x, FLOOR)) });
-        s.stones.forEach((st, i) => {
-          if (st.owner === me.team) return;
-          const holders = s.players.filter((q) => q.team === me.team && q.alive && isWalker(q.form) && q.slot !== me.slot && Math.abs(wdx(q.x, st.x)) < fp(40) && Math.abs(q.y - st.y) < fp(20)).length;
-          if (holders) return;
-          opts.push({ k: 'stone', x: st.x, y: st.y, target: i, score: (0.2 + W.constellation) * (1 + (enemyStones >= 2 ? 1.2 : 0)) * 1.1 * near(dist(st.x, st.y)) });
-        });
+        stoneRush();
       }
       // flee armed threats
       if (!me.riding) {
         const threat = enemies.find((q) => (q.form === 'lance' || q.form === 'flare' || q.form === 'matriarch') && Math.abs(wdx(me.x, q.x)) < fp(110) && Math.abs(me.y - q.y) < fp(90));
-        if (threat && this.rng() > this.p.risk) opts.push({ k: 'flee', x: me.x - Math.sign(wdx(me.x, threat.x) || 1) * fp(200), y: me.y, target: threat.slot, score: 2 });
+        if (threat && this.rng() > this.p.risk + (danger >= 2.5 ? 0.45 : 0)) opts.push({ k: 'flee', x: me.x - Math.sign(wdx(me.x, threat.x) || 1) * fp(200), y: me.y, target: threat.slot, score: 2 });
       }
     } else {
       // armed: Ember or Matriarch
@@ -127,7 +137,9 @@ export class Bot {
         let v = 0.25 * this.p.aggression;
         if (q.riding) v = 1.8 * (0.3 + W.procession);
         else if (q.carrying) v = 1.1 * (0.3 + W.harvest);
-        else if (isWalker(q.form) && s.stones.some((st) => Math.abs(wdx(q.x, st.x)) < fp(40) && Math.abs(q.y - st.y) < fp(30))) v = 1.5 * (0.3 + W.constellation);
+        else if (isWalker(q.form) && s.stones.some((st) => Math.abs(wdx(q.x, st.x)) < fp(40) && Math.abs(q.y - st.y) < fp(30))) v = 1.5 * (0.3 + W.constellation) + danger * 0.8;
+        else if (holding && isWalker(q.form) && s.stones.some((st) => Math.abs(wdx(q.x, st.x)) < fp(200) && Math.abs(q.y - st.y) < fp(120))) v = 2.6; // defend our constellation
+        else if (danger >= 2.5 && s.stones.some((st) => hot(st) && Math.abs(wdx(q.x, st.x)) < fp(160) && Math.abs(q.y - st.y) < fp(120))) v = 1 + danger * 0.5; // guards near their stones
         else if (q.tug) v = 1.4;
         else if (q.form === 'matriarch') v = (0.2 + W.snuff) * (0.3 + this.p.aggression) * (me.form === 'matriarch' ? 0.8 : 0.45) * (0.4 + this.p.risk) * (this.bored > 0 && this.boredOf === q.slot ? 0.05 : 1);
         else if (q.form === 'lance' || q.form === 'flare') v = 0.5 * this.p.aggression;
@@ -139,6 +151,8 @@ export class Bot {
           if (k.owner === me.team) return;
           opts.push({ k: 'claim', x: k.x, y: k.y, target: i, score: (k.owner === enemyTeam ? 0.7 : 0.6) * Math.max(0.1, 1 - owned * 0.25) * (0.5 + this.p.teamwork * 0.5) * near(dist(k.x, k.y)) });
         });
+        // constellation alarm: clear the way over the nearest stone they hold
+        if (danger >= 2.5) for (const st of s.stones) if (hot(st)) opts.push({ k: 'idle', x: st.x, y: st.y - fp(120), target: -1, score: 0.5 * danger / (1 + dist(st.x, st.y) / 2200) });
         // escort: hover over own rider
         if (rider && rider.team === me.team) opts.push({ k: 'idle', x: rider.x, y: rider.y - fp(140), target: -1, score: 0.35 * this.p.teamwork });
       }
