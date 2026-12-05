@@ -1,6 +1,6 @@
 // Match = world + state + one input source per slot + an event-sourced log.
 // The same class runs headless (CLI, tests, tournaments) and in the browser client.
-import { World, makeWorld } from '../sim/world';
+import { World, makeWorld, DEFAULT_MAP } from '../sim/world';
 import { State, Ev, SlotCfg, Team, createState, step, hashState, SIM_VERSION, TEAM } from '../sim/sim';
 import { Bot, Tier, pickBots } from '../ai/bot';
 import { Handovers, freshBot } from './handover';
@@ -42,7 +42,7 @@ export class Match {
   /** slots changing hands mid-match: applied at their tick, recorded as markers */
   readonly handovers: Handovers;
   constructor(readonly header: Header, w?: World) {
-    this.w = w ?? makeWorld();
+    this.w = w ?? makeWorld(header.map);
     this.s = createState(this.w, header.slots, header.seed);
     this.bots = header.slots.map((sl, i) => sl.kind === 'bot' ? new Bot(i, sl.bot ?? 'opportunist', sl.tier ?? 'silver', header.seed) : null);
     this.inputs = header.slots.map(() => 0);
@@ -50,8 +50,8 @@ export class Match {
     this.handovers = new Handovers(header.slots.map((sl) => sl.kind === 'human'));
     this.log.push(header);
   }
-  static create(seed: number, slots: SlotSpec[], platform = 'node'): Match {
-    const w = makeWorld();
+  static create(seed: number, slots: SlotSpec[], platform = 'node', map = DEFAULT_MAP): Match {
+    const w = makeWorld(map);
     return new Match({ t: 'header', v: 1, game: 'lanternfall', sim: SIM_VERSION, tuning: w.tuningVersion, tuningHash: w.tuningHash, map: w.map.id, seed, slots, hashEvery: HASH_EVERY, platform }, w);
   }
 
@@ -95,8 +95,8 @@ export class Match {
   ndjson(): string { return this.log.map((l) => JSON.stringify(l)).join('\n') + '\n'; }
 }
 
-export function runHeadless(seed: number, size = 5, maxTicks = 60 * 60 * 8, tiers: [Tier, Tier] = ['silver', 'silver']): Match {
-  const m = Match.create(seed, lineup(seed, size, [], tiers));
+export function runHeadless(seed: number, size = 5, maxTicks = 60 * 60 * 8, tiers: [Tier, Tier] = ['silver', 'silver'], map = DEFAULT_MAP): Match {
+  const m = Match.create(seed, lineup(seed, size, [], tiers), 'node', map);
   while (m.s.winner < 0 && m.s.tick < maxTicks) m.tick();
   return m;
 }

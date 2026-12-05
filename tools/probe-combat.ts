@@ -1,10 +1,10 @@
 // Combat balance probe: win-condition share plus per-game kill counts by cause. npx tsx tools/probe-combat.ts [games] [seed]
 import { runHeadless } from '../src/net/match';
-const games = Number(process.argv[2] ?? 120), seed0 = Number(process.argv[3] ?? 500);
+const games = Number(process.argv[2] ?? 120), seed0 = Number(process.argv[3] ?? 500), map = process.argv[4] ?? 'night_garden';
 const win: Record<string, number> = {}, c: Record<string, number> = {};
 let ticks = 0;
 for (let g = 0; g < games; g++) {
-  const m = runHeadless(seed0 + g, 5);
+  const m = runHeadless(seed0 + g, 5, 60 * 60 * 8, ['silver', 'silver'], map);
   ticks += m.s.tick;
   win[m.s.winBy || 'none'] = (win[m.s.winBy || 'none'] ?? 0) + 1;
   for (const l of m.log) {

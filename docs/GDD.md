@@ -43,9 +43,25 @@ Embers revert to Glimmers on death. Glimmers respawn on their hearth ledge after
 - **Darkness.** The moon crosses the sky on a 90 s cycle. In the dark half, Glimmers without a seed are drawn only within 140 px of an enemy, a lantern post or any glowing object. Matriarchs, Embers, seeds and lit moonstones always glow. Darkness is visual only: the sim knows everything; bots obey the same visibility.
 - **Screen wrap** left/right (not the floor track).
 
-## 5. Map 1 — Night Garden
+## 5. Maps
 
-48 × 27 tiles (40 px), 1920 × 1080 logical, mirror-symmetric. Hearths top corners; 3 moonstones (top centre, mid-left, mid-right); Lance kilns high, Flare kilns low, Gossamer kiln centre; beetle track along the whole floor with gates at each edge. Data: `assets/maps/night_garden.json`.
+All maps are 48 × 27 tiles (40 px), 1920 × 1080 logical, wrap left to right, and are mirror-symmetric (only the left half is authored, in , which writes ). Each has 3 moonstones, 5 kilns (2 Lance, 2 Flare, 1 Gossamer in the centre), 7 seed pods and a beetle track along the whole floor with gates at each edge.
+
+**Sheltered hearths.** Every hearth sits in an alcove: a stone wall on its outer (map-edge) side and a stone roof above, open toward the centre. A Matriarch can't wrap around the screen edge or drop in from above to catch carriers mid-deposit; she has to come in through the front, where defenders can see her.
+
+| Map | Shape |
+|---|---|
+| **Night Garden** | Hearths in the top corners, Lance kilns high, Flare kilns low, Gossamer kiln on the central stone shelf. Long trips: harvest is slow, the beetle and moonstones matter more. |
+| **Hollow Oak** | Hearths low in the sides; a hollow stone trunk in the middle that the beetle walks through, Gossamer kiln on its crown, a moonstone high above. Short seed trips, so harvest is fast. |
+| **Firefly Steps** | Hearths at mid height; a ladder of branches up each side to moonstones on the top rungs; Gossamer kiln on a central stone shelf. |
+
+Unknown command: "test"
+
+
+Did you mean this?
+  npm test # Test a package
+To see a list of supported npm commands, run:
+  npm help checks every map is mirror-symmetric and that a Glimmer (and a seed carrier) can reach every object and get back.  shows how much bots use each pod, kiln and moonstone. The menu offers each map or Random; rooms play Night Garden for now.
 
 ## 6. Controls
 
@@ -75,7 +91,7 @@ SFX in `assets/audio/sfx/` (procedurally generated placeholders, see `tools/gen-
 3. Relay server + rollback online, log upload, report button. **Done** (see §11).
    - Rooms: any mix of screens, keyboard players and phones. **Done** (see §12).
 4. Full bot roster, nightly tournament, tuning sweeps.
-5. Tauri + Capacitor builds, second map, final art pass.
+5. Tauri + Capacitor builds, final art pass. (More maps: done, see §5.)
 
 ## 11. Online play (milestone 3)
 

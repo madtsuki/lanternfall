@@ -1,10 +1,88 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "static", "runtimeExecutable": "python", "runtimeArgs": ["-m", "http.server", "8765"], "port": 8765 },
-    { "name": "game", "runtimeExecutable": "npx", "runtimeArgs": ["vite", "--port", "5173", "--strictPort"], "port": 5173 },
-    { "name": "game-online", "runtimeExecutable": "npx", "runtimeArgs": ["vite", "--port", "5180", "--strictPort"], "port": 5180 },
-    { "name": "game-lan", "runtimeExecutable": "npx", "runtimeArgs": ["vite", "--host", "--port", "5181", "--strictPort"], "port": 5181 },
-    { "name": "relay", "runtimeExecutable": "npx", "runtimeArgs": ["tsx", "apps/server/relay.ts"], "port": 8787 }
+    {
+      "name": "static",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8765"
+      ],
+      "port": 8765
+    },
+    {
+      "name": "game",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "--port",
+        "5173",
+        "--strictPort"
+      ],
+      "port": 5173
+    },
+    {
+      "name": "game-online",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "--port",
+        "5180",
+        "--strictPort"
+      ],
+      "port": 5180
+    },
+    {
+      "name": "game-lan",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "--host",
+        "--port",
+        "5181",
+        "--strictPort"
+      ],
+      "port": 5181
+    },
+    {
+      "name": "relay",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "tsx",
+        "apps/server/relay.ts"
+      ],
+      "port": 8787
+    },
+    {
+      "name": "relay-lan",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "tsx",
+        "apps/server/relay.ts"
+      ],
+      "port": 8788,
+      "autoPort": false,
+      "env": {
+        "PORT": "8788"
+      }
+    },
+    {
+      "name": "game-lan-share",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "--host",
+        "--port",
+        "5181",
+        "--strictPort",
+        "--bypass-lock"
+      ],
+      "port": 5181,
+      "autoPort": false,
+      "env": {
+        "VITE_RELAY_URL": "ws://192.168.1.244:8788/ws"
+      }
+    }
   ]
 }

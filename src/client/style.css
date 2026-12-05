@@ -42,8 +42,8 @@
   }
   & button[aria-pressed="true"] { @apply bg-ink text-deep; }
   /* the mode picker always fits its card: a grid that wraps to as many rows as the width needs */
-  &[data-k="mode"] { @apply grid w-full grid-cols-[repeat(auto-fit,minmax(7rem,1fr))]; }
-  &[data-k="mode"] button { @apply leading-tight; }
+  &[data-k="mode"], &[data-k="map"] { @apply grid w-full grid-cols-[repeat(auto-fit,minmax(7rem,1fr))]; }
+  &[data-k="mode"] button, &[data-k="map"] button { @apply leading-tight; }
   &[data-k="team"] button[data-v="0"][aria-pressed="true"] { @apply bg-dusk text-[#120a33]; }
   &[data-k="team"] button[data-v="1"][aria-pressed="true"] { @apply bg-dawn text-[#2a1300]; }
 }

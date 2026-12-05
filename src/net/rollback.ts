@@ -47,7 +47,7 @@ export class RollbackSession {
   private readonly send: (m: C2S) => void;
 
   constructor(readonly header: Header, local: number[], opts: SessionOpts) {
-    this.w = makeWorld();
+    this.w = makeWorld(header.map);
     this.s = createState(this.w, header.slots, header.seed);
     this.bots = header.slots.map((sl, i) => sl.kind === 'bot' ? new Bot(i, sl.bot ?? 'opportunist', sl.tier ?? 'silver', header.seed) : null);
     this.handovers = new Handovers(header.slots.map((sl) => sl.kind === 'human'));

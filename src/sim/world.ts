@@ -1,6 +1,8 @@
 // Static, immutable match data: map, compiled tuning, derived object positions.
 // Everything here is integer fixed-point (1/256 px). Never mutated by step().
-import mapJson from '../../assets/maps/night_garden.json';
+import nightGarden from '../../assets/maps/night_garden.json';
+import hollowOak from '../../assets/maps/hollow_oak.json';
+import fireflySteps from '../../assets/maps/firefly_steps.json';
 import tuningJson from '../../data/tuning.json';
 
 export const FP = 256;
@@ -56,7 +58,13 @@ export function strHash(str: string): string {
   return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
 }
 
-export function makeWorld(map: GameMap = mapJson as unknown as GameMap, tuning: TuningJson = tuningJson): World {
+/** every playable map, by id (a match header names its map, so replays rebuild the same world) */
+export const MAPS: Record<string, GameMap> = Object.fromEntries([nightGarden, hollowOak, fireflySteps].map((m) => [m.id, m as unknown as GameMap]));
+export const DEFAULT_MAP = 'night_garden';
+
+export function makeWorld(mapOrId: GameMap | string = DEFAULT_MAP, tuning: TuningJson = tuningJson): World {
+  const map = typeof mapOrId === 'string' ? MAPS[mapOrId] : mapOrId;
+  if (!map) throw new Error(`unknown map ${mapOrId}`);
   const obj = (pred: (o: MapObj) => boolean) => map.objects.filter(pred);
   const h = (team: string) => { const o = obj((o) => o.type === 'hearth' && o.team === team)[0]; return { x: fp(o.x), y: fp(o.y) }; };
   const beetle = obj((o) => o.type === 'beetle')[0];

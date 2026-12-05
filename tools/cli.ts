@@ -1,8 +1,8 @@
 // Agent CLI (AGENTS.md §5). Usage: npm run cli -- <command> [options]
-//   match      [--seed 1] [--size 5] [--ticks N] [--every 0] [--out log.ndjson] [--tiers silver,silver]
+//   match      [--map night_garden] [--seed 1] [--size 5] [--ticks N] [--every 0] [--out log.ndjson] [--tiers silver,silver]
 //   observe    --log file --tick N            ASCII state at a tick of a recorded match
 //   replay     --log file                     verify every hash in a log
-//   tournament [--games 40] [--size 5] [--seed 1] [--tiers gold,bronze]
+//   tournament [--map night_garden] [--games 40] [--size 5] [--seed 1] [--tiers gold,bronze]
 //   slots      [--seed 1] [--size 5]          show the bot line-up for a seed
 import fs from 'node:fs';
 import { runHeadless, lineup, Match } from '../src/net/match';
@@ -19,7 +19,7 @@ const fmt = (t: number) => `${Math.floor(t / 3600)}:${String(Math.floor(t / 60) 
 
 if (cmd === 'match') {
   const seed = num('seed', 1), size = num('size', 5), every = num('every', 0), max = num('ticks', 60 * 60 * 8);
-  const m = Match.create(seed, lineup(seed, size, [], tiers));
+  const m = Match.create(seed, lineup(seed, size, [], tiers), 'node', opt('map', 'night_garden'));
   while (m.s.winner < 0 && m.s.tick < max) {
     m.tick();
     if (every && m.s.tick % every === 0) console.log(observeAscii(m.s, m.w) + '\n');
@@ -41,7 +41,7 @@ if (cmd === 'match') {
   const by: Record<string, number> = {}; const wins = [0, 0]; const lens: number[] = [];
   const t0 = Date.now();
   for (let g = 0; g < games; g++) {
-    const m = runHeadless(seed0 + g, size, 60 * 60 * 10, tiers);
+    const m = runHeadless(seed0 + g, size, 60 * 60 * 10, tiers, opt('map', 'night_garden'));
     const key = m.s.winner >= 0 ? m.s.winBy : 'timeout';
     by[key] = (by[key] ?? 0) + 1;
     if (m.s.winner >= 0) wins[m.s.winner]++;

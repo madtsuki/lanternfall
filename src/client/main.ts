@@ -13,6 +13,7 @@ import { renderSVG } from 'uqr';
 import type { PadView } from '../net/protocol';
 import { isHandheld } from './device';
 import type { Tier } from '../ai/bot';
+import { MAPS, DEFAULT_MAP } from '../sim/world';
 
 const BASE = import.meta.env.BASE_URL;
 const TOUCH = matchMedia('(pointer: coarse)').matches;
@@ -23,7 +24,10 @@ const TICK_MS = 1000 / 60;
 const COUNTDOWN = 180;
 
 type Mode = 'solo' | 'couch' | 'room' | 'watch';
-interface Settings { mode: Mode; team: Team; role: 'glimmer' | 'matriarch'; size: number; tier: Tier; share: boolean }
+interface Settings { mode: Mode; team: Team; role: 'glimmer' | 'matriarch'; size: number; tier: Tier; map: string; share: boolean }
+const MAP_IDS = Object.keys(MAPS);
+/** the chosen map, or a seeded pick when the menu says Random */
+const mapFor = (choice: string, seed: number) => MAPS[choice] ? choice : MAP_IDS[seed % MAP_IDS.length];
 /** a local match and an online rollback session look the same to the client */
 type Game = Match | RollbackSession;
 interface Local { slot: number; devs: Device[] }
@@ -33,7 +37,7 @@ const store = {
   set(k: string, v: unknown) { try { localStorage.setItem('lanternfall.' + k, JSON.stringify(v)); } catch { /* storage unavailable */ } },
 };
 
-const settings: Settings = { mode: 'solo', team: 0, role: 'glimmer', size: 4, tier: 'silver', share: false, ...store.get<Partial<Settings>>('settings', {}) };
+const settings: Settings = { mode: 'solo', team: 0, role: 'glimmer', size: 4, tier: 'silver', map: DEFAULT_MAP, share: false, ...store.get<Partial<Settings>>('settings', {}) };
 if ((settings.mode as string) === 'online' || (settings.mode as string) === 'party') settings.mode = 'room'; // older saves
 /** phones and tablets join rooms as controllers (pad.html) unless asked to be a screen */
 const HANDHELD = isHandheld();
@@ -128,6 +132,7 @@ function syncMenu() {
     role: watch || settings.mode === 'room',
     size: settings.mode === 'room',
     tier: settings.mode === 'room',           // room bots are always silver
+    map: settings.mode === 'room',            // rooms play the default map for now
   };
   for (const k of Object.keys(off)) {
     const seg = $(`.seg[data-k=${k}]`);
@@ -191,7 +196,7 @@ function newSeed() { return (Date.now() ^ (Math.random() * 1e9)) >>> 0; }
 function startAttract() {
   attract = true; locals = []; ren.labels = []; viewerTeam = -1; speed = 1;
   const seed = newSeed();
-  begin(Match.create(seed, lineup(seed, 5, [], ['silver', 'silver']), 'web'), 0);
+  begin(Match.create(seed, lineup(seed, 5, [], ['silver', 'silver']), 'web', mapFor('random', seed)), 0);
 }
 
 function startMatch() {
@@ -208,7 +213,7 @@ function startMatch() {
   const slots: SlotSpec[] = lineup(seed, settings.size, humans, [settings.tier, settings.tier]);
   locals = slots.map((s, slot) => ({ s, slot })).filter(({ s }) => s.kind === 'human').map(({ s, slot }) => ({ slot, devs: (s.device ?? 'kbAny').split('|') as Device[] }));
   viewerTeam = settings.mode === 'solo' ? settings.team : -1;
-  begin(Match.create(seed, slots, 'web'), COUNTDOWN);
+  begin(Match.create(seed, slots, 'web', mapFor(settings.map, seed)), COUNTDOWN);
   store.set('lastSeed', seed);
 }
 

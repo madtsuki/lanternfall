@@ -159,3 +159,22 @@ test('Matriarch vs Lance joust: the Lance wins only with a well-timed thrust', a
   assert.ok(lance >= 1, `the Lance never wins: ${res.join(' ')}`);
   assert.ok(queen > lance, `the Matriarch should win most timings: ${res.join(' ')}`);
 });
+
+test('every map is mirror-fair and a Glimmer can reach every object and get back', async () => {
+  const { MAPS, fp } = await import('../src/sim/world');
+  const { navsFor, nodeNear, route } = await import('../src/ai/nav');
+  for (const [id, map] of Object.entries(MAPS)) {
+    for (const row of map.tiles) assert.equal(row, [...row].reverse().join(''), `${id} is not mirror-symmetric`);
+    const w = makeWorld(id), navs = navsFor(w);
+    for (const kind of ['glimmer', 'carry'] as const) for (const team of ['dusk', 'dawn'] as const) {
+      const nav = navs[kind];
+      const from = nodeNear(nav, fp(map.spawns[team].glimmers[0][0]), fp(map.spawns[team].glimmers[0][1]));
+      for (const o of map.objects) {
+        if (o.type === 'lantern_post' || o.type === 'beetle_gate') continue;
+        const to = nodeNear(nav, fp(o.x), fp(o.y));
+        if (from === to) continue;
+        assert.ok(route(nav, from, to).edge && route(nav, to, from).edge, `${id}: a ${kind} ${team} Glimmer cannot reach ${o.id} and back`);
+      }
+    }
+  }
+});
