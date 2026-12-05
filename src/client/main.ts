@@ -1,0 +1,329 @@
+/// <reference types="vite/client" />
+// Browser client: menus, fixed-timestep loop, local devices, HUD. The sim and bots are the same code the CLI runs.
+import './style.css';
+import { Renderer, Asset } from './render';
+import { Input, Device, mountTouch } from './input';
+import { Sfx } from './audio';
+import { Match, lineup, SlotSpec } from '../net/match';
+import { B, TEAM, Ev, progress, hashState, Team } from '../sim/sim';
+import { observeAscii } from '../sim/observe';
+import type { Tier } from '../ai/bot';
+
+const BASE = import.meta.env.BASE_URL;
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+/** on-screen buttons only while a human is playing, never over menus */
+const syncTouch = () => { $('#touch').hidden = !(TOUCH && !attract && settings.mode !== 'watch' && $('#menu').hidden && $('#pause').hidden && $('#end').hidden); };
+const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T;
+const TICK_MS = 1000 / 60;
+const COUNTDOWN = 180;
+
+type Mode = 'solo' | 'couch' | 'watch';
+interface Settings { mode: Mode; team: Team; role: 'glimmer' | 'matriarch'; size: number; tier: Tier }
+interface Local { slot: number; devs: Device[] }
+
+const store = {
+  get<T>(k: string, d: T): T { try { const v = localStorage.getItem('lanternfall.' + k); return v ? JSON.parse(v) as T : d; } catch { return d; } },
+  set(k: string, v: unknown) { try { localStorage.setItem('lanternfall.' + k, JSON.stringify(v)); } catch { /* storage unavailable */ } },
+};
+
+const settings: Settings = { mode: 'solo', team: 0, role: 'glimmer', size: 4, tier: 'silver', ...store.get<Partial<Settings>>('settings', {}) };
+const input = new Input();
+const sfx = new Sfx();
+const ren = new Renderer();
+
+let match: Match | null = null;
+let locals: Local[] = [];
+let attract = true;
+let paused = false;
+let countdown = 0;
+let speed = 1;
+let acc = 0, last = performance.now();
+let endShown = false;
+let viewerTeam = -1;
+let audioReady = false;
+let sfxIds: string[] = [];
+
+// ------------------------------------------------------------------ boot
+async function boot() {
+  const manifest = await (await fetch(BASE + 'manifest.json')).json() as { assets: Asset[] };
+  sfxIds = manifest.assets.filter((a) => a.kind === 'wav').map((a) => a.id.replace('audio.sfx.', ''));
+  await ren.init($('#stageHost'), manifest.assets, BASE, (f) => { $('#loadBar').style.width = `${Math.round(f * 100)}%`; });
+  $('#loading').hidden = true;
+  bindMenu();
+  startAttract();
+  showMenu();
+  if (TOUCH) mountTouch($('#touch'), input);
+  requestAnimationFrame(frame);
+}
+
+function ensureAudio() {
+  if (audioReady) { sfx.resume(); return; }
+  audioReady = true;
+  void sfx.init(BASE, sfxIds);
+}
+
+// ------------------------------------------------------------------ menus
+function bindMenu() {
+  document.querySelectorAll<HTMLElement>('.seg').forEach((seg) => {
+    const k = seg.dataset.k as keyof Settings;
+    seg.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest('button'); if (!b || b.disabled) return;
+      const v = b.dataset.v!;
+      (settings as unknown as Record<string, unknown>)[k] = k === 'size' || k === 'team' ? Number(v) : v;
+      store.set('settings', settings); syncMenu();
+    });
+  });
+  $('#play').addEventListener('click', () => { ensureAudio(); startMatch(); });
+  document.querySelectorAll<HTMLButtonElement>('[data-act]').forEach((b) => b.addEventListener('click', () => act(b.dataset.act!, b)));
+  input.onKey = (code) => {
+    if (code === 'Escape' && match && !attract) { if (endShown) return; paused ? act('resume') : pause(); }
+    if (code === 'F1') { ren.debug = !ren.debug; $('#debug').hidden = !ren.debug; }
+    if (code === 'F8' && match && !attract && locals[0]) { input.pulse(locals[0].devs[0], B.REPORT); }
+    if (settings.mode === 'watch' && !attract && ['Digit1', 'Digit2', 'Digit3'].includes(code)) { speed = [1, 2, 4][Number(code.slice(5)) - 1]; toast(`Speed ×${speed}`); }
+    if ((code === 'Enter' || code === 'Space') && !$('#menu').hidden && document.activeElement === document.body) { ensureAudio(); startMatch(); }
+  };
+  syncMenu();
+}
+
+function syncMenu() {
+  document.querySelectorAll<HTMLElement>('.seg').forEach((seg) => {
+    const k = seg.dataset.k as keyof Settings;
+    seg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(String(settings[k]) === b.dataset.v)));
+  });
+  const watch = settings.mode === 'watch';
+  for (const k of ['team', 'role']) $(`.seg[data-k=${k}]`).querySelectorAll('button').forEach((b) => { b.disabled = watch; });
+  $('#play').textContent = watch ? 'Watch' : settings.mode === 'couch' ? 'Play couch match' : 'Play';
+}
+
+function showMenu() { $('#menu').hidden = false; $('#pause').hidden = true; $('#end').hidden = true; $('#hud').hidden = true; }
+
+function act(a: string, btn?: HTMLButtonElement) {
+  if (a === 'resume') { paused = false; $('#pause').hidden = true; last = performance.now(); }
+  if (a === 'restart') { $('#pause').hidden = true; $('#end').hidden = true; startMatch(); }
+  if (a === 'menu') { $('#pause').hidden = true; $('#end').hidden = true; paused = false; startAttract(); showMenu(); }
+  if (a === 'copy' && match) {
+    navigator.clipboard.writeText(match.ndjson()).then(() => { if (btn) btn.textContent = 'Copied'; }, () => { if (btn) btn.textContent = 'Copy blocked here'; });
+  }
+  if (a === 'download' && match) {
+    const url = URL.createObjectURL(new Blob([match.ndjson()], { type: 'application/x-ndjson' }));
+    const l = document.createElement('a'); l.href = url; l.download = `lanternfall-${match.header.seed}-t${match.s.tick}.ndjson`; l.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+}
+
+function pause() { paused = true; $('#pause').hidden = false; resetButtons(); }
+function resetButtons() { document.querySelectorAll<HTMLButtonElement>('[data-act=copy]').forEach((b) => (b.textContent = 'Copy match log')); }
+
+// ------------------------------------------------------------------ matches
+function newSeed() { return (Date.now() ^ (Math.random() * 1e9)) >>> 0; }
+
+function startAttract() {
+  attract = true; locals = []; viewerTeam = -1; speed = 1;
+  const seed = newSeed();
+  begin(Match.create(seed, lineup(seed, 5, [], ['silver', 'silver']), 'web'), 0);
+}
+
+function startMatch() {
+  attract = false; endShown = false; paused = false; speed = 1;
+  $('#menu').hidden = true; $('#end').hidden = true; $('#pause').hidden = true; $('#hud').hidden = false;
+  const seed = newSeed();
+  const humans: { team: Team; role: 'matriarch' | 'glimmer'; device: string }[] = [];
+  if (settings.mode === 'solo') humans.push({ team: settings.team, role: settings.role, device: 'kbAny|pad0|touch' });
+  if (settings.mode === 'couch') {
+    humans.push({ team: settings.team, role: settings.role, device: 'kb1|pad0' });
+    humans.push({ team: (1 - settings.team) as Team, role: settings.role, device: 'kb2|pad1' });
+  }
+  const slots: SlotSpec[] = lineup(seed, settings.size, humans, [settings.tier, settings.tier]);
+  locals = slots.map((s, slot) => ({ s, slot })).filter(({ s }) => s.kind === 'human').map(({ s, slot }) => ({ slot, devs: (s.device ?? 'kbAny').split('|') as Device[] }));
+  viewerTeam = settings.mode === 'solo' ? settings.team : -1;
+  begin(Match.create(seed, slots, 'web'), COUNTDOWN);
+  store.set('lastSeed', seed);
+}
+
+function begin(m: Match, cd: number) {
+  match = m; countdown = cd; acc = 0; last = performance.now();
+  ren.setup(m.w, m.s);
+  ren.locals = locals.map((l) => l.slot);
+  $('#toasts').innerHTML = '';
+  tipsShown.clear();
+  if (!attract && settings.mode !== 'watch') tip('role', settings.role === 'matriarch'
+    ? 'You are the Matriarch: flap to fly, action to dive (hold a direction to aim it). Touch kilns to claim them for your Glimmers. Lose 3 wicks and your team loses.'
+    : 'You are a Glimmer: grab seeds from pods, deposit at your hearth, ride the beetle to your gate, or stand on moonstones to light them.');
+  banner('');
+}
+
+// ------------------------------------------------------------------ loop
+function frame(now: number) {
+  requestAnimationFrame(frame);
+  if (!match) return;
+  acc += Math.min(now - last, 250); last = now;
+  const steps = paused ? 0 : Math.floor(acc / TICK_MS);
+  acc -= steps * TICK_MS;
+  if (paused) acc = 0;
+  for (let i = 0; i < steps * (attract ? 1 : speed); i++) tick();
+  ren.draw(match.s, paused ? 1 : acc / TICK_MS, viewerTeam);
+  hud();
+  syncTouch();
+}
+
+function tick() {
+  const m = match!;
+  // pause from gamepad start
+  for (const l of locals) if (input.read(l.devs.filter((d) => d.startsWith('pad'))) & B.START && !paused && !endShown && !attract) { pause(); return; }
+  if (countdown > 0) {
+    if (countdown % 60 === 0) { banner(String(countdown / 60)); sfx.play('countdown_tick'); }
+    if (--countdown === 0) { banner('Go!', 600); sfx.play('countdown_go'); }
+    return;
+  }
+  if (m.s.winner >= 0) {
+    if (attract && m.s.tick > m.s.endTick + 300) startAttract();
+    return;
+  }
+  ren.capture(m.s);
+  const masks = new Map(locals.map((l) => [l.slot, input.read(l.devs)]));
+  input.endTick();
+  const ev = m.tick((slot) => masks.get(slot) ?? 0);
+  ren.events(ev, m.s);
+  if (!attract) {
+    sfx.events(ev, new Set(locals.map((l) => l.slot)), viewerTeam < 0 ? null : m.s.winner === viewerTeam);
+    narrate(ev);
+    tipsForTick();
+  }
+  if (m.s.winner >= 0 && !attract) {
+    saveLog(m);
+    setTimeout(showEnd, 1600);
+  }
+}
+
+// ------------------------------------------------------------------ HUD & messages
+const ICON = { snuff: 'ui/icon_win_snuff.svg', harvest: 'ui/icon_win_harvest.svg', procession: 'ui/icon_win_procession.svg', constellation: 'ui/icon_win_constellation.svg' };
+const COLORS = ['var(--color-dusk)', 'var(--color-dawn)'];
+let hudKey = '';
+function hud() {
+  const m = match!; if ($('#hud').hidden) return;
+  const s = m.s, w = m.w;
+  const pr = progress(s, w);
+  const secs = Math.floor(s.tick / 60);
+  const key = `${secs}|${s.wicks}|${s.hearth}|${s.stones.map((x) => x.owner)}|${Math.round(s.beetle.x / 2560)}|${s.cTeam}|${Math.floor(s.cT / 60)}`;
+  if (key === hudKey) return; hudKey = key;
+  $('#clock').textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+  const sub = s.tick >= w.tun.moonsetStart ? 'Moonset: deposits count double' : settings.mode === 'watch' ? `Watching · speed ×${speed}` : '';
+  $('#sub').textContent = s.cTeam >= 0 ? `${TEAM[s.cTeam] === 'dusk' ? 'Dusk' : 'Dawn'} constellation ${Math.ceil((w.tun.stoneHold - s.cT) / 60)}s` : sub;
+  document.querySelectorAll<HTMLElement>('#hud .side').forEach((el) => {
+    const t = Number(el.dataset.team);
+    el.querySelector('.wicks')!.innerHTML = Array.from({ length: w.tun.wicks }, (_, i) => `<img class="h-[1.95cqw] w-[1.3cqw]" src="ui/${i < s.wicks[t] ? 'wick_lit' : 'wick_out'}.svg" alt="">`).join('');
+    const p = pr[t];
+    const race = (k: keyof typeof ICON, v: number, label: string) => `<span class="flex items-center gap-[.3cqw] whitespace-nowrap font-display text-[clamp(9px,1.15cqw,17px)] font-semibold${v >= 0.75 ? ' text-seed' : ''}" title="${k}"><img class="size-[1.6cqw] opacity-90" src="${ICON[k]}" alt="${k}"><span class="h-[.55cqw] w-[4.2cqw] overflow-hidden rounded-full bg-[#1b2d36] @max-3xl:hidden"><i class="block h-full" style="width:${Math.round(v * 100)}%;background:${COLORS[t]}"></i></span>${label}</span>`;
+    el.querySelector('.races')!.innerHTML = [
+      race('harvest', p.harvest, `${s.hearth[t]}/${w.tun.sockets}`),
+      race('procession', p.procession, `${Math.round(p.procession * 100)}%`),
+      race('constellation', p.constellation, `${s.stones.filter((x) => x.owner === t).length}/3`),
+    ].join('');
+  });
+  if (ren.debug) {
+    $('#debug').textContent = `tick ${s.tick} hash ${hashState(s)}\n` + m.bots.map((b, i) => `${i} ${TEAM[s.players[i].team]} ${s.players[i].form} ${b ? `${b.p.id}: ${b.intent}` : 'HUMAN'}`).join('\n');
+  }
+}
+
+let bannerTimer = 0;
+function banner(text: string, ms = 0, small = '') {
+  const b = $('#banner');
+  b.innerHTML = text ? `${text}${small ? `<small class="block font-display text-[clamp(13px,1.6cqw,28px)] font-semibold opacity-90">${small}</small>` : ''}` : '';
+  b.classList.toggle('opacity-100', !!text);
+  clearTimeout(bannerTimer);
+  if (ms) bannerTimer = window.setTimeout(() => b.classList.remove('opacity-100'), ms);
+}
+function toast(text: string, team = -1) {
+  const t = document.createElement('div');
+  t.className = `max-w-full truncate rounded-full bg-[#040a10]/75 px-[1cqw] py-[.15cqw] font-display text-[clamp(9px,.95cqw,15px)] font-semibold animate-toast ${team === 0 ? 'text-dusk' : team === 1 ? 'text-dawn' : 'text-ink'}`; t.textContent = text;
+  const box = $('#toasts'); box.prepend(t);
+  while (box.children.length > 3) box.lastElementChild!.remove();
+  setTimeout(() => t.remove(), 3300);
+}
+/** One-time explanations for the local player, shown in the same feed but wrapped and kept longer. */
+const tipsShown = new Set<string>();
+function tip(key: string, text: string) {
+  if (tipsShown.has(key) || settings.mode === 'watch') return;
+  tipsShown.add(key);
+  const t = document.createElement('div');
+  t.className = 'max-w-full rounded-2xl border border-seed/40 bg-[#040a10]/85 px-[1cqw] py-[.3cqw] text-center font-sans text-[clamp(10px,.95cqw,15px)] leading-snug text-ink animate-[toast_7s_ease_forwards]';
+  t.textContent = text;
+  const box = $('#toasts'); box.prepend(t);
+  while (box.children.length > 3) box.lastElementChild!.remove();
+  setTimeout(() => t.remove(), 7100);
+}
+function tipsForTick() {
+  const m = match!; const s = m.s;
+  for (const l of locals) {
+    const p = s.players[l.slot]; if (!p.alive) continue;
+    const onStone = s.stones.some((st) => st.progTeam === p.team && st.prog > 0 && Math.abs(st.x - p.x) < 40 * 256 && Math.abs(st.y - p.y) < 30 * 256);
+    if (onStone) tip('stone', 'Lighting a moonstone: stay on it for 4 seconds. Light all three and hold them for 15 seconds to win (constellation).');
+    if (p.carrying) tip('seed', 'Got a seed! Bring it to your hearth (16 fills it and wins), or hold Up at a kiln your Matriarch claimed to become a warrior.');
+  }
+}
+const NAME = ['Dusk', 'Dawn'];
+const KILN = { lance: 'Lance kiln', flare: 'Flare kiln', gossamer: 'Gossamer kiln' };
+function narrate(ev: Ev[]) {
+  const s = match!.s;
+  const you = (slot: number) => locals.some((l) => l.slot === slot);
+  for (const e of ev) {
+    const team = (slot: number) => s.players[slot].team;
+    switch (e.e) {
+      case 'kiln_claimed': toast(`${e.team === 'dusk' ? 'Dusk' : 'Dawn'} claimed the ${KILN[s.kilns[e.kiln as number].type]}`, e.team === 'dusk' ? 0 : 1); break;
+      case 'stone_lit': toast(`${e.team === 'dusk' ? 'Dusk' : 'Dawn'} lit a moonstone`, e.team === 'dusk' ? 0 : 1); break;
+      case 'wick_lost': toast(`${e.team === 'dusk' ? 'Dusk' : 'Dawn'} Matriarch snuffed: ${e.left} wick${e.left === 1 ? '' : 's'} left`, e.team === 'dusk' ? 0 : 1); break;
+      case 'beetle_mount': toast(`${NAME[team(e.slot as number)]} rides the beetle${you(e.slot as number) ? ' (you)' : ''}`, team(e.slot as number)); break;
+      case 'transform': if (you(e.slot as number)) {
+        if (e.form === 'gossamer') tip('gossamer', 'Gossamer: you run faster and still carry seeds. Take a seed to a Lance or Flare kiln to add a weapon and keep the speed.');
+        else if (e.swift && tipsShown.has('ember')) tip('swift-ember', 'Swift Ember: weapon and speed stacked.');
+        else tip('ember', `${e.form === 'lance' ? 'Lance' : 'Flare'} Ember: you fly and fight, but armed fireflies can't carry seeds, ride the beetle or light moonstones.${e.swift ? ' You kept your speed.' : ' Hold Up at your Gossamer kiln to add speed, no seed needed.'} Taken out, you start over as a Glimmer.`);
+      } break;
+      case 'kill': if (you(e.victim as number)) toast(`You were taken out by ${e.cause}`); break;
+      case 'moonset': banner('Moonset', 2200, 'Deposits count double, the beetle hurries'); break;
+      case 'report': toast(`Bug marker saved at ${Math.floor(s.tick / 3600)}:${String(Math.floor(s.tick / 60) % 60).padStart(2, '0')}. Copy the log from the pause menu.`); break;
+    }
+  }
+}
+
+function showEnd() {
+  const m = match!; const s = m.s;
+  endShown = true;
+  const win = s.winner as Team;
+  const how: Record<string, string> = { snuff: 'snuffed the rival Matriarch', harvest: 'filled their hearth', procession: 'rode the beetle home', constellation: 'held every moonstone' };
+  $<HTMLImageElement>('#endCrest').src = `ui/crest_${TEAM[win]}.svg`;
+  const mine = viewerTeam >= 0 ? (win === viewerTeam ? 'You win! ' : 'You lose. ') : '';
+  $('#endTitle').textContent = `${mine}${NAME[win]} wins`;
+  $('#endSub').textContent = `${NAME[win]} ${how[s.winBy]} at ${Math.floor(s.tick / 3600)}:${String(Math.floor(s.tick / 60) % 60).padStart(2, '0')}`;
+  const count = (f: (l: Record<string, unknown>) => boolean) => [0, 1].map((t) => m.log.filter((l) => l.t === 'ev' && f(l as Record<string, unknown>) && (l as Record<string, unknown>).team === TEAM[t]).length);
+  const kills = [0, 1].map((t) => m.log.filter((l) => l.t === 'ev' && (l as Record<string, unknown>).e === 'kill' && s.players[(l as Record<string, unknown>).by as number]?.team === t).length);
+  const deps = count((l) => l.e === 'deposit');
+  const stones = count((l) => l.e === 'stone_lit');
+  $('#endStats').innerHTML = `<tr><th></th><th style="color:var(--color-dusk)">Dusk</th><th style="color:var(--color-dawn)">Dawn</th></tr>
+    <tr><th>Takedowns</th><td>${kills[0]}</td><td>${kills[1]}</td></tr>
+    <tr><th>Seeds deposited</th><td>${deps[0]}</td><td>${deps[1]}</td></tr>
+    <tr><th>Moonstones lit</th><td>${stones[0]}</td><td>${stones[1]}</td></tr>
+    <tr><th>Wicks left</th><td>${s.wicks[0]}</td><td>${s.wicks[1]}</td></tr>`;
+  resetButtons();
+  $('#end').hidden = false;
+}
+
+function saveLog(m: Match) {
+  const logs = store.get<string[]>('logs', []);
+  logs.unshift(m.ndjson());
+  store.set('logs', logs.slice(0, 3));
+}
+
+// ------------------------------------------------------------------ agent hooks (AGENTS.md §5)
+Object.assign(window, {
+  lanternfall: {
+    get match() { return match; },
+    ascii: () => match && observeAscii(match.s, match.w),
+    hash: () => match && hashState(match.s),
+    log: () => match?.ndjson(),
+    pause: () => { paused = true; }, resume: () => { paused = false; },
+    step: (n = 1) => { for (let i = 0; i < n; i++) tick(); ren.draw(match!.s, 1, viewerTeam); return match!.s.tick; },
+    savedLogs: () => store.get<string[]>('logs', []),
+  },
+});
+
+boot().catch((e) => { $('#loadMsg').textContent = `Failed to load: ${e instanceof Error ? e.message : String(e)}`; console.error(e); });

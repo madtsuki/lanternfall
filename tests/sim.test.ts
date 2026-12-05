@@ -1,0 +1,92 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { makeWorld, WIDTH, wrapX } from '../src/sim/world';
+import { createState, step, hashState, cloneState, B } from '../src/sim/sim';
+import { runHeadless } from '../src/net/match';
+import { verify } from '../src/net/replay';
+
+test('same seed => identical match (determinism)', () => {
+  const a = runHeadless(42, 5, 3600), b = runHeadless(42, 5, 3600);
+  assert.equal(hashState(a.s), hashState(b.s));
+  assert.equal(a.ndjson(), b.ndjson());
+});
+
+test('a recorded log replays to the same hashes', () => {
+  const m = runHeadless(7, 5, 4000);
+  const res = verify(m.ndjson());
+  assert.ok(res.ok, `mismatch at ${res.mismatchAt}`);
+  assert.ok(res.checked > 10);
+});
+
+test('golden replays still reproduce', () => {
+  const dir = path.join(import.meta.dirname, 'golden');
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.ndjson'));
+  assert.ok(files.length > 0, 'no golden logs');
+  for (const f of files) {
+    const res = verify(fs.readFileSync(path.join(dir, f), 'utf8'));
+    assert.ok(res.ok, `${f}: first mismatch at tick ${res.mismatchAt}`);
+  }
+});
+
+test('rollback: a cloned state re-simulates identically', () => {
+  const w = makeWorld();
+  const m = runHeadless(9, 5, 900);
+  const snap = cloneState(m.s);
+  const inputs = m.inputs.slice();
+  const a = cloneState(snap), b = cloneState(snap);
+  for (let i = 0; i < 300; i++) { step(a, inputs, w); step(b, inputs, w); }
+  assert.equal(hashState(a), hashState(b));
+});
+
+test('mirror symmetry: left/right swapped inputs give mirrored states', () => {
+  const w = makeWorld();
+  const slots = [{ team: 0, role: 'matriarch' }, { team: 0, role: 'glimmer' }, { team: 0, role: 'glimmer' }, { team: 1, role: 'matriarch' }, { team: 1, role: 'glimmer' }, { team: 1, role: 'glimmer' }] as const;
+  const a = createState(w, slots as any), b = createState(w, slots.map((s) => ({ ...s, team: 1 - s.team })) as any);
+  for (const s of [a, b]) { s.players[1].form = 'lance'; s.players[4].form = 'flare'; }
+  let r = 777; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  const flip = (m: number) => (m & ~(B.L | B.R)) | (m & B.L ? B.R : 0) | (m & B.R ? B.L : 0);
+  let inputs = slots.map(() => 0);
+  for (let t = 0; t < 6000 && a.winner < 0; t++) {
+    if (t % 6 === 0) inputs = slots.map(() => Math.floor(rnd() * 64));
+    step(a, inputs, w); step(b, inputs.map(flip), w);
+    for (let i = 0; i < slots.length; i++) {
+      assert.ok(Math.abs(a.players[i].x - wrapX(WIDTH - b.players[i].x)) <= 2, `x diverged at tick ${a.tick} slot ${i}`);
+      assert.equal(a.players[i].y, b.players[i].y);
+      assert.equal(a.players[i].alive, b.players[i].alive);
+    }
+  }
+});
+
+test('kiln upgrades stack: speed then weapon, or weapon then speed without a seed', () => {
+  const w = makeWorld();
+  const fresh = () => { const s = createState(w, [{ team: 0, role: 'glimmer' }, { team: 1, role: 'glimmer' }] as any); for (const k of s.kilns) k.owner = 0; return s; };
+  const kiln = (s: ReturnType<typeof fresh>, type: string) => s.kilns.findIndex((k) => k.type === type);
+  const use = (s: ReturnType<typeof fresh>, i: number) => {
+    const k = s.kilns[i], p = s.players[0]; p.x = k.x; p.y = k.y; p.vx = 0; p.vy = 0; p.onGround = true;
+    for (let t = 0; t < 70; t++) step(s, [B.U, 0], w);
+  };
+  let s = fresh();
+  s.players[0].carrying = true; use(s, kiln(s, 'gossamer'));
+  assert.deepEqual([s.players[0].form, s.players[0].swift], ['gossamer', true]);
+  s.players[0].carrying = true; use(s, kiln(s, 'lance'));
+  assert.deepEqual([s.players[0].form, s.players[0].swift], ['lance', true]);
+  s = fresh();
+  s.players[0].carrying = true; use(s, kiln(s, 'flare'));
+  assert.deepEqual([s.players[0].form, s.players[0].swift], ['flare', false]);
+  use(s, kiln(s, 'gossamer'));
+  assert.deepEqual([s.players[0].form, s.players[0].swift], ['flare', true]);
+});
+
+test('depositing a seed takes a second and holds the carrier in place', () => {
+  const w = makeWorld();
+  const s = createState(w, [{ team: 0, role: 'glimmer' }, { team: 1, role: 'glimmer' }] as any);
+  const p = s.players[0], h = w.hearths[0];
+  p.x = h.x; p.y = h.y; p.carrying = true;
+  let at = -1;
+  for (let t = 1; t <= 90 && at < 0; t++) { if (step(s, [B.R, 0], w).some((e) => e.e === 'deposit')) at = t; }
+  assert.equal(s.hearth[0], 1);
+  assert.ok(at >= w.tun.depositTicks && at <= w.tun.depositTicks + 2, `deposited at tick ${at}`);
+  assert.ok(Math.abs(p.x - h.x) <= 4 * 256, 'held in place while depositing (one step on the arrival tick)');
+});

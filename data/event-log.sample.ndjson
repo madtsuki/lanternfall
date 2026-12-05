@@ -1,0 +1,12 @@
+{"t":"header","v":1,"game":"lanternfall","sim":"0.1.0+3f9c2ab","tuning":"sha256:41d0…","map":"night_garden","seed":918273,"transport":"relay","players":[{"slot":0,"team":"dusk","role":"matriarch","kind":"human","pid":"p_7f3a"},{"slot":1,"team":"dusk","role":"glimmer","kind":"bot","bot":"forager/silver"},{"slot":5,"team":"dawn","role":"matriarch","kind":"bot","bot":"usurper/gold"}]}
+{"t":"input","tick":0,"slot":0,"b":0}
+{"t":"input","tick":31,"slot":0,"b":17}
+{"t":"ev","tick":412,"e":"seed_picked","slot":1,"pod":"pod_floor_l"}
+{"t":"ev","tick":530,"e":"kiln_claimed","slot":0,"kiln":"kiln_lance_l"}
+{"t":"hash","tick":540,"h":"9c1e04b2d7aa31f0"}
+{"t":"snap","tick":600,"ref":"snap/000600.json.gz"}
+{"t":"ev","tick":1880,"e":"kill","killer":6,"victim":2,"cause":"lance","x":812,"y":506}
+{"t":"ev","tick":2210,"e":"beetle_mount","slot":7,"x":964}
+{"t":"marker","tick":2301,"slot":0,"kind":"report","note":"beetle froze when two of us touched it at once"}
+{"t":"net","tick":2400,"rollbackMax":4,"rttMs":71}
+{"t":"end","tick":13920,"winner":"dawn","by":"procession","hash":"d41f7a0e99b23c51"}

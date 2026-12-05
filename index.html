@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lanternfall</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,700&display=swap" rel="stylesheet">
+</head>
+<body class="h-full overflow-hidden overscroll-none bg-night font-sans text-base/normal text-ink [color-scheme:dark]">
+<div id="app" class="fixed inset-0 grid place-items-center pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
+
+  <!-- game frame: always 16:9, as large as the viewport allows; HUD sizes follow the frame width (cqw) -->
+  <div id="frame" class="@container relative aspect-video w-[min(100vw,calc(100dvh*16/9))] overflow-hidden rounded-[clamp(0px,1cqw,12px)] shadow-[0_0_0_1px_#12232c,0_30px_80px_-30px_#000]">
+    <div id="stageHost"></div>
+
+    <div id="hud" hidden class="pointer-events-none absolute inset-x-0 top-0 z-30 grid grid-cols-[1fr_auto_1fr] items-start gap-[1cqw] px-[1.2cqw] py-[.6cqw] text-[clamp(9px,1.05cqw,16px)]">
+      <div class="side flex w-max items-center gap-[.7cqw] rounded-[1cqw] bg-[#040a10]/70 px-[.8cqw] py-[.4cqw]" data-team="0"><img class="size-[3cqw]" src="ui/crest_dusk.svg" alt="Dusk"><div class="wicks flex gap-[.15cqw]"></div><div class="races flex gap-[.8cqw]"></div></div>
+      <div class="flex flex-col items-center">
+        <div class="rounded-[1cqw] bg-[#040a10]/70 px-[1.2cqw] py-[.3cqw] text-center">
+          <div id="clock" class="font-display text-[clamp(14px,2.2cqw,34px)] leading-none font-bold">0:00</div>
+          <div id="sub" class="min-h-[1.2em] text-[clamp(8px,.9cqw,14px)] text-mute"></div>
+        </div>
+      </div>
+      <div class="side flex w-max items-center gap-[.7cqw] justify-self-end rounded-[1cqw] bg-[#040a10]/70 px-[.8cqw] py-[.4cqw]" data-team="1"><div class="races flex gap-[.8cqw]"></div><div class="wicks flex gap-[.15cqw]"></div><img class="size-[3cqw]" src="ui/crest_dawn.svg" alt="Dawn"></div>
+    </div>
+
+    <!-- activity feed: small, under the clock, over open sky -->
+    <div id="toasts" aria-live="polite" class="pointer-events-none absolute top-[4.9cqw] left-1/2 z-30 flex w-[30cqw] -translate-x-1/2 flex-col items-center gap-[.25cqw]"></div>
+    <div id="banner" aria-live="polite" class="pointer-events-none absolute inset-x-0 top-[34%] z-30 text-center font-display text-[clamp(28px,5cqw,90px)] leading-[1.05] font-bold opacity-0 transition-opacity duration-300 [text-shadow:0_.3cqw_1.5cqw_#000] motion-reduce:transition-none"></div>
+    <pre id="debug" hidden class="pointer-events-none absolute top-[6cqw] right-[.6cqw] z-40 m-0 max-h-[80%] overflow-auto rounded-lg bg-black/70 p-2 font-mono text-[11px]/tight text-[#bfe]"></pre>
+
+    <section id="loading" class="absolute inset-0 z-50 grid place-content-center justify-items-center gap-4 bg-[#07101e] p-6">
+      <img src="ui/logo.svg" alt="Lanternfall" class="w-[min(70vw,560px)]">
+      <p id="loadMsg" class="m-0">Loading the garden…</p>
+      <div class="h-2 w-[min(50vw,360px)] overflow-hidden rounded-full bg-[#17303b]"><i id="loadBar" class="block h-full w-0 bg-seed"></i></div>
+    </section>
+  </div>
+
+  <!-- menus are viewport overlays, so they stay usable on phones where the 16:9 frame is small -->
+  <section id="menu" hidden class="fixed inset-0 z-50 overflow-y-auto bg-night/55 lg:bg-transparent">
+    <div class="flex min-h-full items-center justify-center p-4 lg:justify-start lg:pl-[5vw]">
+      <div class="panel flex w-full max-w-lg flex-col gap-4 p-5 sm:p-7 short:max-w-3xl short:flex-row short:gap-6 short:p-4">
+        <div class="flex flex-col gap-4 short:flex-1 short:gap-2">
+        <img src="ui/logo.svg" alt="Lanternfall" class="mx-auto w-full max-w-sm short:max-w-[220px]">
+        <p class="m-0 text-center text-[15px] sm:text-base short:text-sm">Two firefly colonies. The first team to finish any one of these four wins:</p>
+        <ul class="m-0 grid list-none grid-cols-1 gap-2 p-0 text-sm sm:grid-cols-2 short:grid-cols-1 short:gap-1 short:text-xs">
+          <li class="flex items-start gap-2 rounded-xl bg-deep p-2.5 short:p-1.5"><img class="size-7 shrink-0 short:size-5" src="ui/icon_win_snuff.svg" alt=""><span><b class="block font-display text-ink">Snuff</b>Take out the rival Matriarch three times.</span></li>
+          <li class="flex items-start gap-2 rounded-xl bg-deep p-2.5 short:p-1.5"><img class="size-7 shrink-0 short:size-5" src="ui/icon_win_harvest.svg" alt=""><span><b class="block font-display text-ink">Harvest</b>Carry 16 glowseeds into your hearth.</span></li>
+          <li class="flex items-start gap-2 rounded-xl bg-deep p-2.5 short:p-1.5"><img class="size-7 shrink-0 short:size-5" src="ui/icon_win_procession.svg" alt=""><span><b class="block font-display text-ink">Procession</b>Ride the beetle all the way to your gate.</span></li>
+          <li class="flex items-start gap-2 rounded-xl bg-deep p-2.5 short:p-1.5"><img class="size-7 shrink-0 short:size-5" src="ui/icon_win_constellation.svg" alt=""><span><b class="block font-display text-ink">Constellation</b>Stand on each moonstone for 4 s to light it; hold all three for 15 s.</span></li>
+        </ul>
+        </div>
+        <div class="flex flex-col gap-4 short:flex-1 short:gap-3">
+        <div class="grid grid-cols-1 items-center gap-x-4 gap-y-2 sm:grid-cols-[auto_1fr]">
+          <label class="text-sm text-mute">Mode</label><div class="seg" data-k="mode"><button type="button" data-v="solo">Play vs bots</button><button type="button" data-v="couch">Couch 2P</button><button type="button" data-v="watch">Watch bots</button></div>
+          <label class="text-sm text-mute">Your team</label><div class="seg" data-k="team"><button type="button" data-v="0">Dusk</button><button type="button" data-v="1">Dawn</button></div>
+          <label class="text-sm text-mute">Your role</label><div class="seg" data-k="role"><button type="button" data-v="glimmer">Glimmer</button><button type="button" data-v="matriarch">Matriarch</button></div>
+          <label class="text-sm text-mute">Team size</label><div class="seg" data-k="size"><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button><button type="button" data-v="4">4</button><button type="button" data-v="5">5</button></div>
+          <label class="text-sm text-mute">Bot skill</label><div class="seg" data-k="tier"><button type="button" data-v="bronze">Bronze</button><button type="button" data-v="silver">Silver</button><button type="button" data-v="gold">Gold</button></div>
+        </div>
+        <p class="m-0 hidden text-center text-sm text-mute portrait:max-sm:block">Tip: turn your phone sideways for a bigger view.</p>
+        <button id="play" class="btn btn-primary sticky bottom-3 z-10 shadow-[0_8px_24px_#000a] sm:static sm:shadow-none" type="button">Play</button>
+        <details class="text-sm text-mute">
+          <summary class="min-h-7 cursor-pointer font-bold text-ink">Controls and rules</summary>
+          <div class="overflow-x-auto">
+            <table class="my-2 w-full border-collapse text-left [&_td]:border-b [&_td]:border-white/12 [&_td]:px-1.5 [&_td]:py-1 [&_th]:border-b [&_th]:border-white/12 [&_th]:px-1.5 [&_th]:py-1">
+              <tr><th></th><th>Move</th><th>Jump / flap</th><th>Action</th></tr>
+              <tr><td>Solo</td><td>WASD or arrows</td><td>J, Space, Z</td><td>K, F, X</td></tr>
+              <tr><td>Couch P1</td><td>WASD</td><td>J or Space</td><td>K or F</td></tr>
+              <tr><td>Couch P2</td><td>Arrows</td><td>. or Enter</td><td>/ or Right Shift</td></tr>
+              <tr><td>Gamepad</td><td>Stick or d-pad</td><td>A</td><td>X or B</td></tr>
+            </table>
+          </div>
+          <ul class="my-1 list-disc space-y-1 pl-5">
+            <li><b class="text-ink">Glimmer:</b> walk into pods to pick up a seed, walk into your hearth to deposit. Hold <b>up</b> at a kiln your Matriarch has claimed, while carrying a seed, to become a Lance or Flare Ember (warriors can fly and fight but can't carry seeds, ride or light stones) or a Gossamer (faster, still carries). Upgrades stack: a Gossamer that takes a seed to a weapon kiln keeps its speed, and an Ember can hold Up at the Gossamer kiln, no seed needed, to add speed. Armed fireflies can't carry seeds. When taken out you start over as a Glimmer. Touch the beetle to ride it to your gate; touch an enemy rider to tug them off. Stand on a moonstone for 4 s to light it for your team; hold all three for 15 s to win. Down + jump drops through branches.</li>
+            <li><b class="text-ink">Matriarch:</b> flap to fly. Action dives the way you face; hold any direction while pressing action to dive that way: up, down or diagonally. A dive kills anything; against the rival Matriarch only a dive from clearly above lands. Touch kilns to claim them.</li>
+            <li><b class="text-ink">Esc</b> pause · <b class="text-ink">F1</b> debug overlay · <b class="text-ink">F8</b> mark a bug in the replay log · <b class="text-ink">1/2/3</b> speed when watching</li>
+          </ul>
+        </details>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="pause" hidden class="fixed inset-0 z-50 overflow-y-auto bg-night/60">
+    <div class="flex min-h-full items-center justify-center p-4">
+      <div class="panel flex w-full max-w-sm flex-col gap-3 p-6 text-center">
+        <h2 class="m-0 font-display text-4xl font-semibold">Paused</h2>
+        <button class="btn btn-primary" data-act="resume" type="button">Resume</button>
+        <button class="btn" data-act="restart" type="button">Restart</button>
+        <button class="btn" data-act="copy" type="button">Copy match log</button>
+        <button class="btn" data-act="download" type="button">Download match log</button>
+        <button class="btn" data-act="menu" type="button">Main menu</button>
+        <p class="m-0 text-[13px] text-mute">The log is the whole match: an agent can replay it to any tick.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="end" hidden class="fixed inset-0 z-50 overflow-y-auto bg-night/60">
+    <div class="flex min-h-full items-center justify-center p-4">
+      <div class="panel flex w-full max-w-sm flex-col gap-3 p-6 text-center">
+        <img id="endCrest" alt="" class="mx-auto -mb-1 w-20">
+        <h2 id="endTitle" class="m-0 font-display text-3xl/tight font-semibold text-balance sm:text-4xl"></h2>
+        <p id="endSub" class="m-0 text-mute"></p>
+        <table id="endStats" class="mx-auto border-collapse text-sm [&_td]:px-3 [&_td]:py-0.5 [&_td]:text-right [&_th]:px-3 [&_th]:py-0.5 [&_th]:text-left [&_th]:font-normal [&_th]:text-mute"></table>
+        <button class="btn btn-primary" data-act="restart" type="button">Rematch</button>
+        <button class="btn" data-act="copy" type="button">Copy match log</button>
+        <button class="btn" data-act="download" type="button">Download match log</button>
+        <button class="btn" data-act="menu" type="button">Main menu</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="touch" hidden class="pointer-events-none fixed inset-x-0 bottom-0 z-40 h-[38vh]"></div>
+</div>
+<script type="module" src="/src/client/main.ts"></script>
+</body>
+</html>

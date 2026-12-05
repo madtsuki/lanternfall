@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lanternfall Design</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,700&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a game pitch that is also the working design bible
+   IDEA the arcade cabinet's night-garden attract screen, then the studio's build sheet
+   PICTURE the posed Night Garden map, full width, every race mid-swing
+   COLOUR night teal ground, moon cream ink, Dusk violet, Dawn amber, seed lime as the one accent
+   TYPE Fredoka display + Nunito Sans text
+   LAYOUT title across the top, map beneath edge to edge; phone: title, map, race cards stacked */
+:root{color-scheme:dark;--bg:#0b1820;--bg2:#10232d;--panel:#142c38;--line:#24414e;--ink:#efe9d8;--mute:#a9b7b5;--dusk:#9a82ff;--dusk2:#7a5cff;--dawn:#ffa04a;--dawn2:#ff8a1e;--seed:#c8ff3c}
+:root[data-theme=light]{color-scheme:dark}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,"Trebuchet MS",sans-serif;line-height:1.05;letter-spacing:-.01em;text-wrap:balance;margin:0}
+h1{font-size:clamp(44px,7vw,84px);font-weight:700}
+h2{font-size:clamp(30px,3.6vw,44px);font-weight:600;margin-bottom:12px}
+h3{font-size:21px;font-weight:600;margin-bottom:6px}
+p{margin:0 0 12px;max-width:68ch}
+a{color:var(--seed)}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding:clamp(32px,4.5vw,72px) max(5vw,16px)}
+.alt{background:var(--bg2)}
+nav{position:sticky;top:0;z-index:5;background:rgba(11,24,32,.94);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:4px;overflow-x:auto;padding:6px max(5vw,16px)}
+nav a{flex:none;color:var(--ink);text-decoration:none;padding:10px 12px;border-radius:10px;font-weight:700;font-size:14px}
+nav a:hover,nav a:focus-visible{background:var(--panel);outline:none}
+.hero{padding-bottom:0}
+.lede{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px 48px;align-items:end;margin-bottom:24px}
+.lede p{font-size:18px;color:var(--ink)}
+.tag{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.tag span{padding:5px 12px;border-radius:99px;background:var(--panel);font-size:14px;color:var(--mute);white-space:nowrap}
+.mapimg{display:block;width:100%;height:auto;border-radius:18px;border:1px solid var(--line);box-shadow:0 20px 60px -30px #000}
+.cap{font-size:14px;color:var(--mute);margin-top:10px}
+.races{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:22px}
+.race{background:var(--panel);border-radius:16px;padding:18px;display:grid;grid-template-columns:52px minmax(0,1fr);gap:4px 14px;align-items:start}
+.race img{width:52px;height:52px;grid-row:span 3}
+.race b{font-family:Fredoka,sans-serif;font-size:22px;font-weight:600}
+.race small{color:var(--seed);font-weight:700;font-size:13px}
+.race p{font-size:15px;margin:0;color:var(--mute)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px 48px}
+.roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:20px}
+.role{background:var(--panel);border-radius:16px;padding:16px}
+.role .spr{display:flex;gap:4px;align-items:flex-end;height:96px;margin-bottom:10px}
+.role .spr img{height:100%;width:auto}
+.role p{font-size:15px;color:var(--mute);margin:0}
+.role ul{margin:8px 0 0;padding-left:18px;font-size:15px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700;color:var(--mute);font-size:14px}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+pre{overflow-x:auto;background:#06121a;border:1px solid var(--line);border-radius:12px;padding:14px;font:13px/1.5 ui-monospace,Consolas,monospace;margin:0}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em;overflow-wrap:anywhere}
+.ascii{font-size:11px;line-height:1.12;color:#7f97a0}
+.ascii i{font-style:normal;color:var(--seed)}
+.legend{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.legend li{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;align-items:center;background:var(--panel);padding:8px 12px;border-radius:12px;font-size:15px}
+.legend img{width:56px;height:48px;object-fit:contain}
+.sys{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px}
+.sys article{background:var(--panel);border-radius:16px;padding:18px}
+.sys article p{font-size:15px;color:var(--mute);margin:0}
+.sys .pics{display:flex;gap:6px;height:72px;margin-bottom:10px;align-items:flex-end}
+.sys .pics img{height:100%;width:auto}
+.bar{display:block;height:8px;border-radius:4px;background:#22404c;min-width:60px}
+.bar i{display:block;height:100%;border-radius:4px;background:var(--seed)}
+.obj{display:flex;gap:3px;height:28px;align-items:flex-end;min-width:96px}
+.obj i{flex:1;border-radius:3px 3px 0 0}
+.keys{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--mute);margin:6px 0 12px}
+.keys span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:var(--c)}
+.stack-arch{display:grid;gap:6px}
+.layer{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;align-items:center;padding:10px 14px;border-radius:12px;background:var(--panel)}
+.layer b{font-family:ui-monospace,Consolas,monospace;font-size:14px;color:var(--seed)}
+.layer span{font-size:15px;color:var(--mute)}
+.layer.core{background:#1d3a2a;outline:2px solid var(--seed)}
+.btn{font:700 15px "Nunito Sans",sans-serif;color:#0b1820;background:var(--ink);border:0;border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer}
+.btn:focus-visible{outline:3px solid var(--seed);outline-offset:2px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0 10px}
+.group{margin-top:26px}
+.group h3 span{color:var(--mute);font:400 15px "Nunito Sans",sans-serif;margin-left:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
+.tile{background:var(--panel);border-radius:12px;padding:8px;display:grid;gap:6px;align-content:start}
+.tile .box{height:84px;display:grid;place-items:center;background:repeating-conic-gradient(#183440 0 25%,#14303a 0 50%) 0 0/16px 16px;border-radius:8px}
+.tile img{max-width:100%;max-height:80px}
+.tile code{font-size:11px;color:var(--mute);line-height:1.3}
+.tile.wide{grid-column:span 2}
+.tile.wide .box{height:120px}
+.tile.wide img{max-height:116px}
+.snd{background:var(--panel);border:0;color:var(--ink);border-radius:12px;padding:10px 12px;text-align:left;cursor:pointer;min-height:44px;font:15px "Nunito Sans",sans-serif;display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:center}
+.snd:hover,.snd:focus-visible{outline:2px solid var(--seed)}
+.snd::before{content:"";width:0;height:0;border-left:12px solid var(--seed);border-top:8px solid transparent;border-bottom:8px solid transparent;margin-left:8px}
+.snd small{display:block;color:var(--mute);font-size:13px}
+.sounds{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.miles{counter-reset:m;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;padding:0;list-style:none}
+.miles li{background:var(--panel);border-radius:14px;padding:16px;font-size:15px;color:var(--mute)}
+.miles b{display:block;color:var(--ink);font-family:Fredoka,sans-serif;font-size:19px;font-weight:600;margin-bottom:4px}
+.files{display:flex;flex-wrap:wrap;gap:8px}
+.files code{background:var(--panel);padding:6px 10px;border-radius:8px}
+footer{color:var(--mute);font-size:14px}
+@media(max-width:1000px){.races{grid-template-columns:repeat(2,minmax(0,1fr))}.miles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.lede,.cols{grid-template-columns:minmax(0,1fr)}.tile.wide{grid-column:span 1}}
+@media(max-width:600px){.races,.miles{grid-template-columns:minmax(0,1fr)}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mute);font-size:13px}.layer{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){.mapimg{animation:rise .9s ease-out both}@keyframes rise{from{opacity:0;transform:translateY(14px)}}}
+</style>
+</head>
+<body>
+<nav aria-label="Sections"><div class="wrap">
+<a href="#races">Four races</a><a href="#roles">Roles</a><a href="#map">Map</a><a href="#systems">Systems</a><a href="#tuning">Tuning</a><a href="#bots">Bot playtesters</a><a href="#tech">Built for agents</a><a href="#assets">Asset library</a><a href="#plan">Milestones</a>
+</div></nav>
+
+<header class="band hero"><div class="wrap">
+  <div class="lede">
+    <div>
+      <h1>Lanternfall</h1>
+      <div class="tag"><span>2v2 to 5v5</span><span>3–6 min matches</span><span>Web, desktop, mobile</span><span>Humans + bots</span></div>
+    </div>
+    <p>Two firefly colonies, Dusk and Dawn, fight over a night garden in a one-screen arcade platformer. A match can end four ways, so the smallest bug on the screen is always one good decision from winning it.</p>
+  </div>
+  <img class="mapimg" src="../assets/maps/night_garden_preview.svg" alt="The Night Garden map mid-match: Dusk's Matriarch dives at a Dawn lance ember in the centre, a Dawn glimmer rides the lamp beetle toward the Dawn gate, Dusk holds two of three moonstones, and both hearths are more than half full." width="1920" height="1080">
+  <p class="cap">Posed moment at 3:42. Dawn needs 3 more seeds or about 650 px of beetle; Dusk needs one more moonstone; Dawn's Matriarch is down to her last wick.</p>
+  <div class="races" id="races">
+    <div class="race"><img src="../assets/ui/icon_win_snuff.svg" alt=""><b>Snuff</b><small>Military</small><p>Put out all 3 wicks of the enemy Matriarch.</p></div>
+    <div class="race"><img src="../assets/ui/icon_win_harvest.svg" alt=""><b>Harvest</b><small>Economic</small><p>Fill the 12 sockets of your hearth with glowseeds.</p></div>
+    <div class="race"><img src="../assets/ui/icon_win_procession.svg" alt=""><b>Procession</b><small>Objective</small><p>Ride the Lamp Beetle along the floor into your gate.</p></div>
+    <div class="race"><img src="../assets/ui/icon_win_constellation.svg" alt=""><b>Constellation</b><small>Control, new</small><p>Light all 3 moonstones in your colour and hold them 5 s.</p></div>
+  </div>
+</div></header>
+
+<section class="band" id="pillars"><div class="wrap cols">
+  <div>
+    <h2>Four races run at once, and players switch between them</h2>
+    <p>Every second at least two races should be close. A team losing the fight can still win by walking a beetle, and a team ahead on seeds can lose to three Glimmers standing still on stones. That tension is the whole game.</p>
+    <p><b>Moonset</b> at 5:00 doubles every deposit and speeds the beetle by half, so no match drags.</p>
+  </div>
+  <div>
+    <h3>Design pillars</h3>
+    <ul>
+      <li><b>Four races at once.</b> Read the board, pick the race, switch fast.</li>
+      <li><b>Small bodies, big moments.</b> The weakest unit wins by walking, carrying or standing.</li>
+      <li><b>Light is information.</b> Glowing things are seen; the dark hides you. A seed makes you a target.</li>
+      <li><b>Readable at a glance</b> on a phone or a bar TV: silhouettes, two team colours, one lime for seeds.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="band alt" id="roles"><div class="wrap">
+  <h2>One Matriarch and up to four Glimmers per team</h2>
+  <p>Glimmers become Embers in kilns and fall back to Glimmers when they die. Every role can decide the match.</p>
+  <div class="roles">
+    <div class="role"><div class="spr"><img src="../assets/characters/dusk/matriarch_idle.svg" alt="Dusk Matriarch"><img src="../assets/characters/dawn/matriarch_dive.svg" alt="Dawn Matriarch diving"></div><h3>Matriarch</h3><p>Moth queen. Flies freely, kills anything with a dive, claims kilns by touch.</p><ul><li>3 wicks (lives), 3 s respawn</li><li>Higher diver wins a Matriarch clash</li></ul></div>
+    <div class="role"><div class="spr"><img src="../assets/characters/dusk/glimmer_carry.svg" alt="Dusk Glimmer carrying a seed"><img src="../assets/characters/dawn/glimmer_run.svg" alt="Dawn Glimmer running"></div><h3>Glimmer</h3><p>Worker. Runs and jumps, carries one seed, rides the beetle, lights moonstones.</p><ul><li>Hidden in the dark unless carrying</li><li>2.5 s respawn on the hearth ledge</li></ul></div>
+    <div class="role"><div class="spr"><img src="../assets/characters/dusk/ember_lance_strike.svg" alt="Dusk Lance Ember thrusting"><img src="../assets/characters/dawn/ember_lance_fly.svg" alt="Dawn Lance Ember flying"></div><h3>Lance Ember</h3><p>Flying melee warrior. Short thrust; two lances meeting head-on bounce apart.</p><ul><li>Can hurt the Matriarch</li><li>Blocks flare bolts</li></ul></div>
+    <div class="role"><div class="spr"><img src="../assets/characters/dusk/ember_flare_shoot.svg" alt="Dusk Flare Ember firing"><img src="../assets/characters/dawn/ember_flare_idle.svg" alt="Dawn Flare Ember"></div><h3>Flare Ember</h3><p>Flying ranged warrior. One lantern bolt across a third of the screen, 1.5 s recharge.</p><ul><li>Punishes riders and carriers</li><li>Weak up close</li></ul></div>
+    <div class="role"><div class="spr"><img src="../assets/characters/dusk/gossamer_run.svg" alt="Dusk Gossamer Glimmer"><img src="../assets/characters/dawn/gossamer_carry.svg" alt="Dawn Gossamer Glimmer carrying"></div><h3>Gossamer Glimmer</h3><p>A Glimmer from the centre kiln: 40% faster and glides while jump is held.</p><ul><li>Keeps the upgrade until death</li><li>Best seed runner and stone flipper</li></ul></div>
+  </div>
+</div></section>
+
+<section class="band" id="map"><div class="wrap">
+  <h2>Night Garden: 48 by 27 tiles, mirror symmetric, wraps left to right</h2>
+  <p>Hearths in the top corners, moonstones on three tiers, Lance kilns high, Flare kilns low, the Gossamer kiln in the middle, and the beetle track along the whole floor. The grid below is the map file itself; lime marks objects.</p>
+  <div class="cols" style="margin-top:18px">
+    <div class="scroll"><pre class="ascii" id="ascii" aria-label="Map tile grid">Loading map…</pre></div>
+    <ul class="legend">
+      <li><img src="../assets/world/hearth_dusk.svg" alt=""><span><b>Hearths</b> hold 12 seeds each. Fill yours to win Harvest.</span></li>
+      <li><img src="../assets/world/kiln_neutral_lance.svg" alt=""><span><b>5 kilns</b> start neutral. A Matriarch's touch claims one.</span></li>
+      <li><img src="../assets/world/moonstone_neutral.svg" alt=""><span><b>3 moonstones</b>: top centre, mid left, mid right.</span></li>
+      <li><img src="../assets/world/beetle_idle.svg" alt=""><span><b>Lamp Beetle</b> starts centre floor and walks toward its rider's gate.</span></li>
+      <li><img src="../assets/world/seedpod.svg" alt=""><span><b>5 seed pods</b> regrow one seed every 6 s, up to 3.</span></li>
+      <li><img src="../assets/world/lantern_post.svg" alt=""><span><b>Lantern posts</b> reveal anyone near them in the dark.</span></li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="band alt" id="systems"><div class="wrap">
+  <h2>Systems that make every race contestable</h2>
+  <div class="sys">
+    <article><div class="pics"><img src="../assets/world/kiln_neutral_flare.svg" alt=""><img src="../assets/world/kiln_dusk_flare.svg" alt=""><img src="../assets/world/kiln_dawn_gossamer.svg" alt=""></div><h3>Kilns</h3><p>A Matriarch claims a kiln by touch. A Glimmer with a seed enters a kiln of its own colour, spends 0.75 s inside and leaves as that upgrade. Spending seeds on warriors slows your Harvest.</p></article>
+    <article><div class="pics"><img src="../assets/world/beetle_walk.svg" alt=""></div><h3>Lamp Beetle and the tug</h3><p>A Glimmer mounts by touch. An enemy Glimmer touching the beetle starts a 1.5 s tug: both are frozen and exposed, and the challenger wins unless someone interrupts.</p></article>
+    <article><div class="pics"><img src="../assets/world/moonstone_neutral.svg" alt=""><img src="../assets/world/moonstone_dusk.svg" alt=""><img src="../assets/world/moonstone_dawn.svg" alt=""></div><h3>Moonstones</h3><p>Stand on one for 2 s to light it; the enemy needs 2 s to flip it. When all three match, a 5 s ring fills on the HUD. Only Glimmers can light stones.</p></article>
+    <article><div class="pics"><img src="../assets/bg/moon.svg" alt=""><img src="../assets/fx/glow_halo.svg" alt=""></div><h3>Darkness</h3><p>The moon crosses the sky every 90 s. In the dark half, seedless Glimmers are drawn only within 140 px of an enemy, a lantern or anything glowing. Visual only: the sim knows all, and bots see what players see.</p></article>
+    <article><div class="pics"><img src="../assets/ui/wick_lit.svg" alt=""><img src="../assets/ui/wick_lit.svg" alt=""><img src="../assets/ui/wick_out.svg" alt=""><img src="../assets/fx/wick_smoke.svg" alt=""></div><h3>Wicks and Moonset</h3><p>Each Matriarch has 3 wicks shown on the HUD. At 5:00 Moonset doubles deposits and speeds the beetle by 50% so stalemates resolve.</p></article>
+    <article><div class="pics"><img src="../assets/ui/prompt_jump.svg" alt=""><img src="../assets/ui/prompt_action.svg" alt=""></div><h3>Two buttons</h3><p>Move, jump/flap, action (dive, thrust, fire, dismount). One input mask per player per tick: <code>L R U D JUMP ACT START REPORT</code>. Touch gets a thumb pad and two buttons.</p></article>
+  </div>
+</div></section>
+
+<section class="band" id="tuning"><div class="wrap cols">
+  <div>
+    <h2>Every number lives in one tuning file</h2>
+    <p>Values are per tick at 60 Hz in pixels; the sim stores them as fixed-point. Bots tune against the balance targets beside it, and a person approves each change.</p>
+    <h3 style="margin-top:20px">Balance targets</h3>
+    <ul>
+      <li>Each win condition ends 15–35% of bot games</li>
+      <li>Median match 3:30–4:30</li>
+      <li>The team behind on all four races at 2:00 still wins at least 20%</li>
+      <li>Removing any role moves win rate by at least 10 points</li>
+    </ul>
+  </div>
+  <div class="scroll"><table class="stack" id="tune"><thead><tr><th>Group</th><th>Parameter</th><th style="text-align:right">Value</th></tr></thead><tbody><tr><td colspan="3">Loading…</td></tr></tbody></table></div>
+</div></section>
+
+<section class="band alt" id="bots"><div class="wrap">
+  <h2>Eleven bot personalities play, test and tune every build</h2>
+  <p>Bots press the same buttons as people and see what people see. Personality decides what a bot wants; a skill tier (bronze, silver, gold) decides reaction time, aim and actions per minute.</p>
+  <div class="keys"><span style="--c:#e5484d">Snuff</span><span style="--c:var(--seed)">Harvest</span><span style="--c:#f2c14e">Procession</span><span style="--c:#7ec8ff">Constellation</span></div>
+  <div class="scroll"><table class="stack" id="botTable"><thead><tr><th>Bot</th><th>Plays like</th><th>Aggression</th><th>Risk</th><th>Focus</th><th>Objective weights</th></tr></thead><tbody><tr><td colspan="6">Loading…</td></tr></tbody></table></div>
+</div></section>
+
+<section class="band" id="tech"><div class="wrap">
+  <h2>Built so an AI agent can play, replay and debug any match</h2>
+  <p>The studio standard lives in <code>AGENTS.md</code> and applies to every game we make. The short version for Lanternfall:</p>
+  <div class="cols" style="margin-top:18px">
+    <div>
+      <h3>Stack</h3>
+      <div class="scroll"><table class="stack"><thead><tr><th>Layer</th><th>Choice</th></tr></thead><tbody>
+        <tr><td data-l="Layer">Simulation</td><td data-l="Choice">Pure TypeScript, fixed-point, seeded RNG in state, 60 Hz</td></tr>
+        <tr><td data-l="Layer">Netcode</td><td data-l="Choice">Rollback, 1–2 frame input delay; only inputs travel</td></tr>
+        <tr><td data-l="Layer">Transport</td><td data-l="Choice">Server relay over WebSocket by default, WebRTC P2P option</td></tr>
+        <tr><td data-l="Layer">Server</td><td data-l="Choice">Relay + headless sim that checks hashes and stores logs</td></tr>
+        <tr><td data-l="Layer">Render</td><td data-l="Choice">PixiJS v8, reads state only</td></tr>
+        <tr><td data-l="Layer">Ship</td><td data-l="Choice">Static web, Tauri desktop and Steam, Capacitor mobile</td></tr>
+      </tbody></table></div>
+      <p style="margin-top:12px"><b>Why not Godot?</b> Its physics is not deterministic across platforms, C# does not export to web, and driving it headless from an agent is harder than calling a function. Bevy with GGRS and matchbox is the runner-up for simulation-heavy games.</p>
+    </div>
+    <div>
+      <h3>Layers depend only downward</h3>
+      <div class="stack-arch">
+        <div class="layer"><b>tools/</b><span>CLI, MCP server, asset generators, tournaments, tuning sweeps</span></div>
+        <div class="layer"><b>ai/</b><span>bots: observe(state) to input mask, same as a player</span></div>
+        <div class="layer"><b>render/ audio/</b><span>read state and events, never write them</span></div>
+        <div class="layer"><b>net/ input/</b><span>rollback session over relay, P2P, local or replay</span></div>
+        <div class="layer core"><b>sim/</b><span>step(state, inputs, tuning) returns state and events. Pure and deterministic.</span></div>
+        <div class="layer"><b>data/</b><span>tuning, maps, bots, palette, all versioned and hashed</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="cols" style="margin-top:28px">
+    <div>
+      <h3>A match is its input log</h3>
+      <p>Header plus inputs rebuild everything. Hashes every second prove a replay is exact; snapshots every 10 s make seeking instant; markers come from the in-game report button, crashes and desyncs.</p>
+      <div class="row"><span class="cap" style="margin:0">Sample log, one record per line</span><button class="btn" id="copyLog" type="button">Copy</button></div>
+      <pre id="log">Loading…</pre>
+    </div>
+    <div>
+      <h3>Agent verbs (CLI and MCP)</h3>
+      <div class="scroll"><table class="stack"><thead><tr><th>Verb</th><th>Does</th></tr></thead><tbody>
+        <tr><td data-l="Verb"><code>match new</code></td><td data-l="Does">Headless match with any mix of humans and bots</td></tr>
+        <tr><td data-l="Verb"><code>match step</code></td><td data-l="Does">Advance N ticks, return events</td></tr>
+        <tr><td data-l="Verb"><code>match observe</code></td><td data-l="Does">State as JSON, a 3 KB ASCII grid, or a rendered PNG</td></tr>
+        <tr><td data-l="Verb"><code>match act</code></td><td data-l="Does">Set a slot's input mask</td></tr>
+        <tr><td data-l="Verb"><code>replay seek</code></td><td data-l="Does">Jump to any tick of any user's log</td></tr>
+        <tr><td data-l="Verb"><code>replay diff</code></td><td data-l="Does">First diverging tick between two logs, field by field</td></tr>
+        <tr><td data-l="Verb"><code>bots tournament</code></td><td data-l="Does">Roster × maps × tiers at full speed, with stats</td></tr>
+        <tr><td data-l="Verb"><code>tune sweep</code></td><td data-l="Does">Parameter sweeps scored against balance targets</td></tr>
+      </tbody></table></div>
+      <p style="margin-top:12px">Bug flow: load the player's log, seek to 5 s before their marker, observe and render, fix, then commit the log as a golden replay so it never regresses.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band alt" id="assets"><div class="wrap">
+  <h2>Asset library</h2>
+  <p>Everything below is generated by <code>tools/gen-assets.mjs</code> and <code>tools/gen-sfx.mjs</code> from the team palette, so an agent can restyle the whole game by editing code. Sprites face right; the engine flips them. Pivots and world scale are in <code>assets/manifest.json</code>.</p>
+  <p class="cap" id="assetCount"></p>
+  <div id="gallery"></div>
+</div></section>
+
+<section class="band" id="plan"><div class="wrap">
+  <h2>Milestones</h2>
+  <ol class="miles">
+    <li><b>1. Headless core</b>Sim, CLI, ASCII observe, Forager and Harrier bots, golden replay in CI.</li>
+    <li><b>2. Playable couch</b>Pixi renderer with these assets, 4 local players, debug overlay.</li>
+    <li><b>3. Online</b>Relay server, rollback, log upload, report button.</li>
+    <li><b>4. Bot lab</b>Full roster, nightly tournaments, tuning sweeps, Mirror bot.</li>
+    <li><b>5. Ship</b>Tauri and Capacitor builds, second map, final art and music.</li>
+  </ol>
+  <h3 style="margin-top:28px">Project files</h3>
+  <div class="files"><code>AGENTS.md</code><code>docs/GDD.md</code><code>data/tuning.json</code><code>data/balance-targets.json</code><code>data/bots.json</code><code>data/event-log.sample.ndjson</code><code>assets/manifest.json</code><code>assets/palette.json</code><code>assets/maps/night_garden.json</code><code>tools/gen-assets.mjs</code><code>tools/gen-sfx.mjs</code></div>
+</div></section>
+
+<footer class="band"><div class="wrap">Lanternfall is a working title. Theme, roles, art and the Constellation and Darkness mechanics are original; the multi-win-condition team arcade structure is the genre it belongs to. Sound effects are procedural placeholders; music is a brief, not yet composed.</div></footer>
+
+<script>
+{
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const getJSON = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u); return r.json(); });
+const getText = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u); return r.text(); });
+
+getJSON('../assets/maps/night_garden.json').then((m) => {
+  const g = m.tiles.map((r) => r.split(''));
+  const mark = { hearth: 'H', kiln: 'K', moonstone: 'M', seedpod: 'S', lantern_post: 'L', beetle_gate: 'G', beetle: 'B' };
+  for (const o of m.objects) {
+    const x = Math.floor(o.x / m.tileSize), y = Math.max(0, Math.round(o.y / m.tileSize) - 1);
+    if (g[y] && g[y][x] !== undefined) g[y][x] = '\u0001' + (mark[o.type] || '?');
+  }
+  document.getElementById('ascii').innerHTML = g.map((r) => r.map((c) => c[0] === '\u0001' ? '<i>' + esc(c[1]) + '</i>' : esc(c)).join('')).join('\n')
+    + '\n\n<i>H</i> hearth  <i>K</i> kiln  <i>M</i> moonstone  <i>S</i> seed pod  <i>L</i> lantern  <i>G</i> gate  <i>B</i> beetle';
+}).catch(() => { document.getElementById('ascii').textContent = 'Map file did not load.'; });
+
+getJSON('../data/tuning.json').then((t) => {
+  const rows = [];
+  for (const [grp, vals] of Object.entries(t)) {
+    if (typeof vals !== 'object') continue;
+    for (const [k, v] of Object.entries(vals)) rows.push(`<tr><td data-l="Group">${esc(grp)}</td><td data-l="Parameter">${esc(k)}</td><td class="n" data-l="Value">${esc(v)}</td></tr>`);
+  }
+  document.querySelector('#tune tbody').innerHTML = rows.join('');
+}).catch(() => { document.querySelector('#tune tbody').innerHTML = '<tr><td colspan="3">Tuning file did not load.</td></tr>'; });
+
+const OBJ = [['snuff', '#e5484d'], ['harvest', 'var(--seed)'], ['procession', '#f2c14e'], ['constellation', '#7ec8ff']];
+const bar = (v) => v == null ? '<span class="cap">learned</span>' : `<span class="bar" title="${esc(v)}"><i style="width:${Math.round(Number(v) * 100)}%"></i></span>`;
+getJSON('../data/bots.json').then((b) => {
+  document.querySelector('#botTable tbody').innerHTML = b.personalities.map((p) => `<tr>
+    <td data-l="Bot"><b>${esc(p.name)}</b>${p.adaptive ? ' <span class="cap">adaptive</span>' : ''}</td>
+    <td data-l="Plays like">${esc(p.blurb)}</td>
+    <td data-l="Aggression">${bar(p.aggression)}</td><td data-l="Risk">${bar(p.risk)}</td><td data-l="Focus">${bar(p.focus)}</td>
+    <td data-l="Objectives">${p.objectives ? `<span class="obj">${OBJ.map(([k, c]) => `<i style="background:${c};height:${Math.max(6, Math.round(Number(p.objectives[k]) * 100))}%" title="${k} ${esc(p.objectives[k])}"></i>`).join('')}</span>` : '<span class="cap">from human logs</span>'}</td></tr>`).join('');
+}).catch(() => { document.querySelector('#botTable tbody').innerHTML = '<tr><td colspan="6">Bot roster did not load.</td></tr>'; });
+
+let logText = '';
+getText('../data/event-log.sample.txt').then((t) => { logText = t; document.getElementById('log').textContent = t; })
+  .catch(() => { document.getElementById('log').textContent = 'Sample log did not load.'; });
+document.getElementById('copyLog').addEventListener('click', (e) => {
+  navigator.clipboard.writeText(logText).then(() => { e.target.textContent = 'Copied'; }, () => { e.target.textContent = 'Copy blocked'; });
+});
+
+const GROUPS = [['characters', 'Characters'], ['world', 'World objects'], ['tiles', 'Tiles'], ['fx', 'Effects'], ['ui', 'Interface'], ['background', 'Backgrounds'], ['maps', 'Maps'], ['audio', 'Sound effects']];
+let current = null;
+getJSON('../assets/manifest.json').then((m) => {
+  const a = m.assets;
+  document.getElementById('assetCount').textContent = `${a.length} assets: ${a.filter((x) => x.kind === 'svg').length} vector images, ${a.filter((x) => x.kind === 'wav').length} sounds, ${a.filter((x) => x.kind === 'map').length} map file.`;
+  document.getElementById('gallery').innerHTML = GROUPS.map(([g, label]) => {
+    const items = a.filter((x) => x.group === g);
+    if (!items.length) return '';
+    let inner;
+    if (g === 'audio') inner = `<div class="sounds">${items.map((x) => `<button class="snd" type="button" data-src="../assets/${esc(x.path)}"><span>${esc(x.desc)}<small>${esc(x.id.replace('audio.sfx.', ''))}.wav · ${esc(x.seconds)} s</small></span></button>`).join('')}</div>`;
+    else inner = `<div class="grid">${items.filter((x) => x.kind === 'svg').map((x) => `<figure class="tile${x.w >= 200 ? ' wide' : ''}" style="margin:0"><div class="box"><img loading="lazy" src="../assets/${esc(x.path)}" alt="${esc(x.id)}"></div><code>${esc(x.path.split('/').slice(-2).join('/'))}</code></figure>`).join('')}</div>`;
+    return `<div class="group"><h3>${label}<span>${items.length}</span></h3>${inner}</div>`;
+  }).join('');
+  document.getElementById('gallery').addEventListener('click', (e) => {
+    const b = e.target.closest('.snd'); if (!b) return;
+    if (current) current.pause();
+    current = new Audio(b.dataset.src);
+    current.play().catch(() => { b.querySelector('small').textContent = 'Playback blocked here'; });
+  });
+}).catch(() => { document.getElementById('gallery').textContent = 'Asset manifest did not load.'; });
+}
+</script>
+</body>
+</html>

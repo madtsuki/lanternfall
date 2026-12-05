@@ -1,0 +1,194 @@
+[
+ {
+  "id": "audio.sfx.jump",
+  "path": "audio/sfx/jump.wav",
+  "kind": "wav",
+  "group": "audio",
+  "desc": "Glimmer jump",
+  "seconds": 0.12
+ },
+ {
+  "id": "audio.sfx.flap",
+  "path": "audio/sfx/flap.wav",
+  "kind": "wav",
+  "group": "audio",
+  "desc": "Wing flap (Matriarch/Ember)",
+  "seconds": 0.12
+ },
+ {
+  "id": "audio.sfx.seed_pickup",
+  "path": "audio/sfx/seed_pickup.wav",
+  "kind": "wav",
+  "group": "audio",
+  "desc": "Pick up a glowseed",
+  "seconds": 0.25
+ },
+ {
+  "id": "audio.sfx.seed_deposit",
+  "path": "audio/sfx/seed_deposit.wav",
+  "kind": "wav",
+  "group": "audio",
+  "desc": "Seed into hearth socket",
+  "seconds": 0.45
+ },
+ {
+  "id": "audio.sfx.transform",
+  "path": "audio/sfx/transform.wav",
+  "kind": "wav",
+  "group": "audio",
+  "desc": "Glimmer becomes Ember",
+  "seconds": 0.7
+ },
+ {
+  "id": "audio.sfx.lance_strike",
+  "path": "audio/sfx/lance_strike.wav",
+  "kind": "wav",
+  "group": "audio",
+  "desc": "Lance thrust",
+  "seconds": 0.2
+ },
+ {
+  "id": "audio.sfx.flare_shot",
+  "path": "audio/sfx/flare_shot.wav",
+  "kind": "wav",
+  "group": "audio",
+  "desc": "Flare bolt fired",
+  "seconds": 0.35
+ },
+ {
+  "id": "audio.sfx.clash",
+  "path": "audio/sfx/clash.wav",
+  "kind": "wav",
+  "group": "audio",
+  "desc": "Two lances bounce",
+  "seconds": 0.4
+ },
+ {
+  "id": "audio.sfx.glimmer_death",
+  "path": "audio/sfx/glimmer_death.wav",
+  "kind": "wav",
+  "group": "audio",
+  "desc": "Glimmer/Ember dies",
+  "seconds": 0.4
+ },
+ {
+  "id": "audio.sfx.matriarch_death",
+  "path": "audio/sfx/matriarch_death.wav",
+  "kind": "wav",
+  "group": "audio",
+  "desc": "Matriarch loses a wick",
+  "seconds": 1
+ },
+ {
+  "id": "audio.sfx.wick_snuff",
+  "path": "audio/sfx/wick_snuff.wav",
+  "kind": "wav",
+  "group": "audio",
+  "desc": "Wick goes out (HUD)",
+  "seconds": 0.45
+ },
+ {
+  "id": "audio.sfx.beetle_step",
+  "path": "audio/sfx/beetle_step.wav",
+  "kind": "wav",
+  "group": "audio",
+  "desc": "Lamp Beetle footstep",
+  "seconds": 0.12
+ },
+ {
+  "id": "audio.sfx.beetle_mount",
+  "path": "audio/sfx/beetle_mount.wav",
+  "kind": "wav",
+  "group": "audio",
+  "desc": "Mount the beetle",
+  "seconds": 0.3
+ },
+ {
+  "id": "audio.sfx.beetle_tug",
+  "path": "audio/sfx/beetle_tug.wav",
+  "kind": "wav",
+  "group": "audio",
+  "desc": "Tug-of-war on the beetle",
+  "seconds": 1.5
+ },
+ {
+  "id": "audio.sfx.kiln_claim",
+  "path": "audio/sfx/kiln_claim.wav",
+  "kind": "wav",
+  "group": "audio",
+  "desc": "Matriarch claims a kiln",
+  "seconds": 0.6
+ },
+ {
+  "id": "audio.sfx.moonstone_lit",
+  "path": "audio/sfx/moonstone_lit.wav",
+  "kind": "wav",
+  "group": "audio",
+  "desc": "Moonstone lights up",
+  "seconds": 1.2
+ },
+ {
+  "id": "audio.sfx.countdown_tick",
+  "path": "audio/sfx/countdown_tick.wav",
+  "kind": "wav",
+  "group": "audio",
+  "desc": "Countdown tick",
+  "seconds": 0.06
+ },
+ {
+  "id": "audio.sfx.countdown_go",
+  "path": "audio/sfx/countdown_go.wav",
+  "kind": "wav",
+  "group": "audio",
+  "desc": "Match start",
+  "seconds": 0.35
+ },
+ {
+  "id": "audio.sfx.moonset",
+  "path": "audio/sfx/moonset.wav",
+  "kind": "wav",
+  "group": "audio",
+  "desc": "Moonset (sudden death)",
+  "seconds": 1.6
+ },
+ {
+  "id": "audio.sfx.win_stinger",
+  "path": "audio/sfx/win_stinger.wav",
+  "kind": "wav",
+  "group": "audio",
+  "desc": "Victory stinger",
+  "seconds": 1.4
+ },
+ {
+  "id": "audio.sfx.lose_stinger",
+  "path": "audio/sfx/lose_stinger.wav",
+  "kind": "wav",
+  "group": "audio",
+  "desc": "Defeat stinger",
+  "seconds": 1.4
+ },
+ {
+  "id": "audio.sfx.ui_select",
+  "path": "audio/sfx/ui_select.wav",
+  "kind": "wav",
+  "group": "audio",
+  "desc": "Menu select",
+  "seconds": 0.05
+ },
+ {
+  "id": "audio.sfx.ui_back",
+  "path": "audio/sfx/ui_back.wav",
+  "kind": "wav",
+  "group": "audio",
+  "desc": "Menu back",
+  "seconds": 0.07
+ },
+ {
+  "id": "audio.sfx.report_marker",
+  "path": "audio/sfx/report_marker.wav",
+  "kind": "wav",
+  "group": "audio",
+  "desc": "Bug-report marker saved",
+  "seconds": 0.3
+ }
+]

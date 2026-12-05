@@ -1,0 +1,251 @@
+// PixiJS renderer. Reads State only (AGENTS.md §3): never writes it.
+import { Application, Assets, Container, Sprite, Graphics, Texture } from 'pixi.js';
+import { State, Player, Ev, TEAM, isDark, visibleTo, dims } from '../sim/sim';
+import { World, FP, TILE, WIDTH, wdx } from '../sim/world';
+
+export interface Asset { id: string; path: string; kind: string; w?: number; h?: number; pivot?: [number, number]; worldScale?: number; group?: string; desc?: string; team?: string }
+
+const px = (v: number) => v / FP;
+const TEAM_COL = [0x9a82ff, 0xffa04a];
+const SEED_COL = 0xc8ff3c;
+
+interface Fx { s: Sprite; life: number; max: number; vy: number; grow: number }
+
+export class Renderer {
+  app = new Application();
+  private tex = new Map<string, Texture>();
+  private meta = new Map<string, Asset>();
+  private root = new Container();
+  private world!: World;
+  private moon!: Sprite;
+  private kilns: Sprite[] = []; private stones: Sprite[] = []; private pods: Sprite[] = [];
+  private sockets: Sprite[][] = [[], []];
+  private beetle!: Sprite;
+  private players: Sprite[] = [];
+  private halos: Sprite[] = [];
+  private bolts: Sprite[] = []; private loose: Sprite[] = [];
+  private fx: Fx[] = [];
+  private dynamic = new Container(); private fxLayer = new Container();
+  private overlay = new Graphics(); private dark = new Graphics(); private debugG = new Graphics();
+  private prev: { x: number; y: number }[] = [];
+  debug = false;
+  /** slots controlled on this device: marked with an arrow */
+  locals: number[] = [];
+
+  async init(el: HTMLElement, assets: Asset[], base: string, onProgress: (f: number) => void) {
+    await this.app.init({ width: 1920, height: 1080, background: '#07101e', antialias: true, autoStart: false, sharedTicker: false });
+    this.app.canvas.id = 'stage';
+    el.appendChild(this.app.canvas);
+    const svgs = assets.filter((a) => a.kind === 'svg' && a.group !== 'maps');
+    let done = 0;
+    await Promise.all(svgs.map(async (a) => {
+      const t = await Assets.load<Texture>({ alias: a.id, src: base + a.path, data: { resolution: a.group === 'characters' || a.group === 'fx' ? 2 : 1 } });
+      this.tex.set(a.id, t); this.meta.set(a.id, a);
+      onProgress(++done / svgs.length);
+    }));
+    this.app.stage.addChild(this.root);
+  }
+
+  private spr(id: string, scale = 1): Sprite {
+    const t = this.tex.get(id);
+    if (!t) throw new Error(`missing texture ${id}`);
+    const s = new Sprite(t);
+    const m = this.meta.get(id);
+    if (m?.pivot && m.w && m.h) s.anchor.set(m.pivot[0] / m.w, m.pivot[1] / m.h);
+    s.scale.set(scale);
+    return s;
+  }
+  private setTex(s: Sprite, id: string) { const t = this.tex.get(id); if (t && s.texture !== t) s.texture = t; }
+
+  /** Build the static scene for a match. */
+  setup(w: World, s: State) {
+    this.world = w;
+    this.root.removeChildren();
+    this.kilns = []; this.stones = []; this.pods = []; this.sockets = [[], []]; this.players = []; this.halos = []; this.bolts = []; this.loose = []; this.fx = [];
+    this.dynamic = new Container(); this.fxLayer = new Container();
+    const bg = new Container();
+    bg.addChild(this.spr('bg.sky'));
+    this.moon = this.spr('bg.moon', 0.9); bg.addChild(this.moon);
+    const trees = this.spr('bg.far_trees'); trees.y = 540; bg.addChild(trees);
+    this.root.addChild(bg);
+
+    const tiles = new Container();
+    w.map.tiles.forEach((row, r) => [...row].forEach((ch, c) => {
+      if (ch === '#') { const t = this.spr(r > 0 && w.map.tiles[r - 1][c] === '#' ? 'world.tile_stone' : 'world.tile_stone_top'); t.position.set(c * 40, r * 40); tiles.addChild(t); }
+      if (ch === '=') { const t = this.spr('world.tile_branch'); t.position.set(c * 40, r * 40); tiles.addChild(t); }
+    }));
+    this.root.addChild(tiles);
+
+    const objs = new Container();
+    for (const o of w.map.objects) {
+      if (o.type === 'lantern_post') { const l = this.spr('world.lantern_post'); l.position.set(o.x, o.y); objs.addChild(l); }
+      if (o.type === 'beetle_gate') { const g = this.spr(`world.beetle_gate_${o.team}`); g.position.set(o.x, o.y); if (o.team === 'dawn') g.scale.x = -1; objs.addChild(g); }
+      if (o.type === 'hearth') {
+        const t = o.team === 'dusk' ? 0 : 1;
+        const h = this.spr(`world.hearth_${o.team}`); h.position.set(o.x, o.y); objs.addChild(h);
+        for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+          const sd = this.spr('world.glowseed', 1.05); sd.anchor.set(0.5); sd.position.set(o.x - 120 + 60 + i * 40, o.y - 200 + 74 + j * 32); sd.visible = false;
+          objs.addChild(sd); this.sockets[t].push(sd);
+        }
+      }
+    }
+    s.kilns.forEach((k) => { const sp = this.spr(`world.kiln_neutral_${k.type}`); sp.position.set(px(k.x), px(k.y)); objs.addChild(sp); this.kilns.push(sp); });
+    s.stones.forEach((k) => { const sp = this.spr('world.moonstone_neutral'); sp.position.set(px(k.x), px(k.y)); objs.addChild(sp); this.stones.push(sp); });
+    s.pods.forEach((k) => { const sp = this.spr('world.seedpod_1'); sp.position.set(px(k.x), px(k.y)); objs.addChild(sp); this.pods.push(sp); });
+    this.root.addChild(objs);
+
+    this.beetle = this.spr('world.beetle_idle', 0.9);
+    this.dynamic.addChild(this.beetle);
+    for (const p of s.players) {
+      const halo = this.spr('fx.glow_halo', 0.7); halo.anchor.set(0.5); halo.tint = TEAM_COL[p.team]; halo.alpha = 0.35; halo.visible = false;
+      this.dynamic.addChild(halo); this.halos.push(halo);
+      const sp = this.spr(`characters.${TEAM[p.team]}.${p.role === 'matriarch' ? 'matriarch_idle' : 'glimmer_idle'}`);
+      this.dynamic.addChild(sp); this.players.push(sp);
+    }
+    const frame = this.spr('bg.leaf_frame'); frame.alpha = 0.85; this.root.addChild(frame);
+    this.root.addChild(this.dynamic, this.overlay, this.fxLayer);
+    this.root.addChild(this.dark, this.debugG);
+    this.capture(s);
+  }
+
+  /** Call before each sim step so frames can interpolate between ticks. */
+  capture(s: State) { this.prev = s.players.map((p) => ({ x: p.x, y: p.y })); }
+
+  events(evs: Ev[], s: State) {
+    for (const e of evs) {
+      const at = (slot: number) => s.players[slot];
+      if (e.e === 'kill') {
+        this.burst('fx.hit_burst', e.x as number, (e.y as number) - 14, 18, 0.9, 0.02);
+        this.burst('fx.death_puff', e.x as number, (e.y as number) - 14, 34, 1, 0.015, -0.4);
+      } else if (e.e === 'transform') { const p = at(e.slot as number); this.burst(`fx.transform_burst_${TEAM[p.team]}`, px(p.x), px(p.y) - 16, 26, 0.6, 0.04); }
+      else if (e.e === 'deposit') { const p = at(e.slot as number); this.burst('fx.deposit_ring', px(p.x), px(p.y) - 14, 24, 0.8, 0.05); }
+      else if (e.e === 'stone_lit') { const st = s.stones[e.stone as number]; for (let i = 0; i < 6; i++) this.burst('fx.spark', px(st.x) + (i - 2.5) * 14, px(st.y) - 60 - (i % 2) * 20, 30, 1, 0.01, -0.8); }
+      else if (e.e === 'clash' || e.e === 'block') { const p = at((e.a ?? e.slot) as number); this.burst('fx.spark', px(p.x), px(p.y) - 16, 16, 1.4, 0.03); }
+      else if (e.e === 'kiln_claimed') { const k = s.kilns[e.kiln as number]; this.burst(`fx.transform_burst_${e.team}`, px(k.x), px(k.y) - 90, 22, 0.5, 0.03); }
+      else if (e.e === 'wick_lost') { const t = e.team === 'dusk' ? 0 : 1; const p = s.players.find((q) => q.team === t && q.role === 'matriarch'); if (p) this.burst('fx.wick_smoke', px(p.x), px(p.y) - 30, 50, 2, 0.01, -1); }
+    }
+  }
+
+  private burst(id: string, x: number, y: number, life: number, scale: number, grow: number, vy = 0) {
+    const s = this.spr(id, scale); s.anchor.set(0.5); s.position.set(x, y);
+    this.fxLayer.addChild(s);
+    this.fx.push({ s, life, max: life, vy, grow });
+  }
+
+  draw(s: State, alpha: number, viewerTeam: number) {
+    const w = this.world, t = w.tun;
+    // moon crosses the sky during the lit half of the cycle
+    const ph = (s.tick % t.darkCycle) / t.darkCycle;
+    this.moon.visible = ph < 0.5;
+    this.moon.position.set(-160 + ph * 2 * 2000, 60 + Math.pow(ph * 2 - 0.5, 2) * 500);
+
+    s.kilns.forEach((k, i) => this.setTex(this.kilns[i], `world.kiln_${k.owner < 0 ? 'neutral' : TEAM[k.owner]}_${k.type}`));
+    s.stones.forEach((k, i) => this.setTex(this.stones[i], `world.moonstone_${k.owner < 0 ? 'neutral' : TEAM[k.owner]}`));
+    s.pods.forEach((k, i) => this.setTex(this.pods[i], `world.seedpod_${Math.min(3, k.seeds)}`));
+    for (const tm of [0, 1]) this.sockets[tm].forEach((sd, i) => { sd.visible = i < s.hearth[tm]; });
+
+    const bt = s.beetle;
+    this.setTex(this.beetle, bt.rider >= 0 && bt.tugBy < 0 && (bt.steps >> 4) & 1 ? 'world.beetle_walk' : 'world.beetle_idle');
+    this.beetle.position.set(px(bt.x), 1040);
+    const riderTeam = bt.rider >= 0 ? s.players[bt.rider].team : -1;
+    this.beetle.scale.x = (riderTeam === 0 ? -1 : 1) * 0.9;
+
+    const g = this.overlay; g.clear();
+    const ring = (x: number, y: number, r: number, f: number, col: number) => {
+      g.circle(x, y, r).stroke({ width: 6, color: 0x000000, alpha: 0.35 });
+      g.moveTo(x, y - r).arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2).stroke({ width: 6, color: col });
+    };
+    s.stones.forEach((st) => { if (st.progTeam >= 0 && st.prog > 0) ring(px(st.x), px(st.y) - 120, 16, st.prog / t.stoneLight, TEAM_COL[st.progTeam]); });
+    if (bt.tugBy >= 0) ring(px(bt.x), 1040 - 150, 18, 1 - bt.tugT / t.tugTicks, TEAM_COL[s.players[bt.tugBy].team]);
+    for (const p of s.players) if (p.dep > 0 && p.alive) ring(px(p.x), px(p.y) - 56, 13, p.dep / t.depositTicks, SEED_COL);
+    for (const p of s.players) if (p.kiln >= 0) { const k = s.kilns[p.kiln]; ring(px(k.x), px(k.y) - 140, 16, 1 - p.kilnT / t.kilnTicks, TEAM_COL[p.team]); }
+    if (s.cTeam >= 0) for (const st of s.stones) ring(px(st.x), px(st.y) - 50, 40, s.cT / t.stoneHold, TEAM_COL[s.cTeam]);
+
+    // players
+    const dark = isDark(s, w);
+    s.players.forEach((p, i) => {
+      const sp = this.players[i], halo = this.halos[i];
+      const visible = p.alive && p.kiln < 0;
+      const seen = visibleTo(s, w, viewerTeam, p);
+      sp.visible = visible && seen; halo.visible = sp.visible && (p.form === 'matriarch' || p.carrying || p.swift || dark);
+      if (!sp.visible) return;
+      const pr = this.prev[i] ?? p;
+      const dx = wdx(pr.x, p.x);
+      const ix = Math.abs(dx) > WIDTH / 4 ? p.x : pr.x + dx * alpha;
+      const iy = Math.abs(p.y - pr.y) > 40 * FP ? p.y : pr.y + (p.y - pr.y) * alpha;
+      const id = this.pose(p, s);
+      this.setTex(sp, id);
+      const m = this.meta.get(id)!;
+      if (m.pivot && m.w && m.h) sp.anchor.set(m.pivot[0] / m.w, m.pivot[1] / m.h);
+      const sc = m.worldScale ?? 0.8;
+      sp.scale.set(p.facing * sc, sc);
+      const bob = p.onGround && p.vx !== 0 && p.form !== 'matriarch' ? -Math.abs(Math.sin(s.tick / 4)) * 2 : 0;
+      sp.position.set(((ix / FP) % 1920 + 1920) % 1920, iy / FP + bob);
+      sp.alpha = p.shield > 0 ? (s.tick >> 2) & 1 ? 0.35 : 0.9 : 1;
+      sp.tint = p.tug ? 0xffd0d0 : 0xffffff;
+      halo.position.set(sp.x, sp.y - 16);
+      halo.scale.set(p.carrying ? 0.6 : p.form === 'matriarch' ? 0.9 : 0.5);
+      halo.tint = p.carrying ? SEED_COL : p.swift && p.form !== 'gossamer' ? 0x7fe8ff : TEAM_COL[p.team];
+    });
+    for (const i of this.locals) {
+      const sp = this.players[i], p = s.players[i];
+      if (!sp?.visible) continue;
+      const top = sp.y - px(dims(p.form)[1]) - 26 - Math.abs(Math.sin(s.tick / 12)) * 6;
+      g.poly([sp.x - 11, top - 14, sp.x + 11, top - 14, sp.x, top]).fill({ color: TEAM_COL[p.team] }).stroke({ width: 3, color: 0xffffff });
+    }
+
+    // bolts & loose seeds (pooled)
+    this.pool(this.bolts, s.bolts.length, (i) => this.spr(`fx.flare_bolt_${TEAM[s.bolts[i].team]}`));
+    s.bolts.forEach((b, i) => { const sp = this.bolts[i]; this.setTex(sp, `fx.flare_bolt_${TEAM[b.team]}`); sp.anchor.set(0.8, 0.5); sp.position.set(px(b.x), px(b.y)); sp.scale.x = b.vx > 0 ? 1 : -1; });
+    this.pool(this.loose, s.loose.length, () => this.spr('world.glowseed', 1.2));
+    s.loose.forEach((sd, i) => { const sp = this.loose[i]; sp.anchor.set(0.5, 1); sp.position.set(px(sd.x), px(sd.y)); });
+
+    // fx
+    for (let i = this.fx.length - 1; i >= 0; i--) {
+      const f = this.fx[i];
+      f.life--; f.s.alpha = Math.min(1, f.life / (f.max * 0.6)); f.s.y += f.vy; f.s.scale.set(f.s.scale.x + f.grow);
+      if (f.life <= 0) { f.s.destroy(); this.fx.splice(i, 1); }
+    }
+
+    // darkness
+    const d = this.dark; d.clear();
+    const edge = Math.min(1, Math.abs(ph - 0.5) * 30, Math.abs(ph - 1) * 30, ph * 30);
+    const a = (dark ? 0.42 : 0) * (dark ? Math.min(1, edge) : 1);
+    if (a > 0) d.rect(0, 0, 1920, 1080).fill({ color: 0x02060c, alpha: a });
+
+    // debug: hitboxes
+    const dg = this.debugG; dg.clear();
+    if (this.debug) {
+      for (const p of s.players) {
+        if (!p.alive) continue;
+        const [hw, h] = dims(p.form);
+        dg.rect(px(p.x - hw), px(p.y - h), px(hw * 2), px(h)).stroke({ width: 2, color: TEAM_COL[p.team] });
+        if (p.form === 'lance' && p.strike > 0) dg.rect(px(p.x) + (p.facing > 0 ? px(hw) : -px(hw) - px(t.lReach)), px(p.y - h), px(t.lReach), px(h)).stroke({ width: 2, color: 0xff3355 });
+      }
+      for (let c = 0; c <= 48; c++) dg.moveTo(c * 40, 0).lineTo(c * 40, 1080).stroke({ width: 1, color: 0xffffff, alpha: 0.06 });
+      void TILE;
+    }
+    this.app.render();
+  }
+
+  private pool(arr: Sprite[], n: number, make: (i: number) => Sprite) {
+    while (arr.length < n) { const s = make(arr.length); this.dynamic.addChild(s); arr.push(s); }
+    arr.forEach((s, i) => { s.visible = i < n; });
+  }
+
+  private pose(p: Player, s: State): string {
+    const team = TEAM[p.team];
+    const moving = p.onGround && p.vx !== 0;
+    const step = (s.tick >> 3) & 1;
+    switch (p.form) {
+      case 'matriarch': {
+        const pose = p.dive > 0 ? 'dive' : p.shield > 60 ? 'hurt' : (!p.onGround && (p.vy < 0 || step)) ? 'flap' : 'idle';
+        return `characters.${team}.matriarch_${pose}`;
+      }
+      case 'gossamer': return `characters.${team}.gossamer_${p.carrying ? 'carry' : 'run'}`;
+      case 'lance': return `characters.${team}.ember_lance_${p.strike > 0 ? 'strike' : !p.onGround ? 'fly' : 'idle'}`;
+      case 'flare': return `characters.${team}.ember_flare_${p.recharge > this.world.tun.fRecharge - 10 ? 'shoot' : !p.onGround ? 'fly' : 'idle'}`;
+      default: return `characters.${team}.glimmer_${p.carrying ? 'carry' : p.riding ? 'idle' : !p.onGround ? 'jump' : moving && step ? 'run' : 'idle'}`;
+    }
+  }
+}

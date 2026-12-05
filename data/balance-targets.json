@@ -1,0 +1,7 @@
+{
+  "winShare": { "snuff": [0.15, 0.35], "harvest": [0.15, 0.35], "procession": [0.15, 0.35], "constellation": [0.15, 0.35] },
+  "medianMatchSeconds": [210, 270],
+  "comebackRateAt120s": { "min": 0.20 },
+  "roleImpactPoints": { "min": 10 },
+  "firstBloodWinCorrelation": { "max": 0.62 }
+}

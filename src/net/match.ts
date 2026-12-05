@@ -1,0 +1,85 @@
+// Match = world + state + one input source per slot + an event-sourced log.
+// The same class runs headless (CLI, tests, tournaments) and in the browser client.
+import { World, makeWorld } from '../sim/world';
+import { State, Ev, SlotCfg, Team, createState, step, hashState, SIM_VERSION, TEAM } from '../sim/sim';
+import { Bot, Tier, pickBots } from '../ai/bot';
+
+export interface SlotSpec extends SlotCfg { kind: 'human' | 'bot'; bot?: string; tier?: Tier; device?: string }
+export interface Header {
+  t: 'header'; v: 1; game: 'lanternfall'; sim: string; tuning: string; tuningHash: string; map: string; seed: number;
+  slots: SlotSpec[]; hashEvery: number; platform?: string; created?: string;
+}
+export type LogLine = Header | { t: 'input'; tick: number; slot: number; b: number } | { t: 'ev'; tick: number; [k: string]: unknown }
+  | { t: 'hash'; tick: number; h: string } | { t: 'marker'; tick: number; slot: number; kind: string; note?: string } | { t: 'end'; tick: number; winner: string; by: string; hash: string };
+
+const HASH_EVERY = 60;
+
+/** Build a standard line-up: `size` players per team (1 Matriarch + size-1 Glimmers), humans placed by request, bots fill. */
+export function lineup(seed: number, size: number, humans: { team: Team; role: 'matriarch' | 'glimmer'; device?: string }[] = [], tiers: [Tier, Tier] = ['silver', 'silver']): SlotSpec[] {
+  const slots: SlotSpec[] = [];
+  for (const team of [0, 1] as Team[]) {
+    const picks = pickBots(seed, team, size - 1);
+    const mine = humans.filter((h) => h.team === team);
+    const hm = mine.find((h) => h.role === 'matriarch');
+    slots.push(hm ? { team, role: 'matriarch', kind: 'human', device: hm.device } : { team, role: 'matriarch', kind: 'bot', bot: picks.matriarch, tier: tiers[team] });
+    const hg = mine.filter((h) => h.role === 'glimmer');
+    for (let i = 0; i < size - 1; i++) {
+      const h = hg[i];
+      slots.push(h ? { team, role: 'glimmer', kind: 'human', device: h.device } : { team, role: 'glimmer', kind: 'bot', bot: picks.glimmers[i], tier: tiers[team] });
+    }
+  }
+  return slots;
+}
+
+export class Match {
+  readonly w: World;
+  readonly s: State;
+  readonly bots: (Bot | null)[];
+  readonly log: LogLine[] = [];
+  readonly inputs: number[];
+  private last: number[];
+  constructor(readonly header: Header, w?: World) {
+    this.w = w ?? makeWorld();
+    this.s = createState(this.w, header.slots, header.seed);
+    this.bots = header.slots.map((sl, i) => sl.kind === 'bot' ? new Bot(i, sl.bot ?? 'opportunist', sl.tier ?? 'silver', header.seed) : null);
+    this.inputs = header.slots.map(() => 0);
+    this.last = header.slots.map(() => -1);
+    this.log.push(header);
+  }
+  static create(seed: number, slots: SlotSpec[], platform = 'node'): Match {
+    const w = makeWorld();
+    return new Match({ t: 'header', v: 1, game: 'lanternfall', sim: SIM_VERSION, tuning: w.tuningVersion, tuningHash: w.tuningHash, map: w.map.id, seed, slots, hashEvery: HASH_EVERY, platform }, w);
+  }
+
+  /** Advance one tick. `human` supplies masks for human slots. Returns events. */
+  tick(human: (slot: number) => number = () => 0): Ev[] {
+    const { s, w } = this;
+    if (s.winner >= 0) return [];
+    for (let i = 0; i < this.inputs.length; i++) {
+      const b = this.bots[i];
+      this.inputs[i] = b ? b.act(s, w) : human(i);
+    }
+    const tick = s.tick + 1;
+    for (let i = 0; i < this.inputs.length; i++) {
+      if (this.inputs[i] !== this.last[i]) { this.log.push({ t: 'input', tick, slot: i, b: this.inputs[i] }); this.last[i] = this.inputs[i]; }
+    }
+    const ev = step(s, this.inputs, w);
+    for (const e of ev) {
+      if (e.noisy) continue;
+      if (e.e === 'report') this.log.push({ t: 'marker', tick, slot: e.slot as number, kind: 'report' });
+      else this.log.push({ t: 'ev', ...e });
+    }
+    if (tick % HASH_EVERY === 0) this.log.push({ t: 'hash', tick, h: hashState(s) });
+    if (s.winner >= 0) this.log.push({ t: 'end', tick, winner: TEAM[s.winner], by: s.winBy, hash: hashState(s) });
+    return ev;
+  }
+
+  mark(slot: number, kind: string, note?: string) { this.log.push({ t: 'marker', tick: this.s.tick, slot, kind, note }); }
+  ndjson(): string { return this.log.map((l) => JSON.stringify(l)).join('\n') + '\n'; }
+}
+
+export function runHeadless(seed: number, size = 5, maxTicks = 60 * 60 * 8, tiers: [Tier, Tier] = ['silver', 'silver']): Match {
+  const m = Match.create(seed, lineup(seed, size, [], tiers));
+  while (m.s.winner < 0 && m.s.tick < maxTicks) m.tick();
+  return m;
+}

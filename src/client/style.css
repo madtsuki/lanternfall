@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+/* short viewports: landscape phones */
+@custom-variant short (@media (max-height: 520px));
+
+/* Lanternfall theme: everything else is Tailwind utilities in index.html and the client scripts. */
+@theme {
+  --color-ink: #efe9d8;
+  --color-mute: #a9b7b5;
+  --color-dusk: #9a82ff;
+  --color-dawn: #ffa04a;
+  --color-seed: #c8ff3c;
+  --color-night: #03070c;
+  --color-deep: #0b1820;
+  --font-sans: "Nunito Sans", system-ui, sans-serif;
+  --font-display: Fredoka, "Trebuchet MS", sans-serif;
+  --animate-toast: toast 3.2s ease forwards;
+  @keyframes toast {
+    0% { opacity: 0; transform: translateY(-4px); }
+    8% { opacity: 1; transform: none; }
+    80% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+}
+
+@layer base {
+  [hidden] { display: none !important; }
+  #stage { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
+}
+
+/* shared pieces used by several screens */
+@utility btn {
+  @apply w-full min-h-11 rounded-xl bg-[#1a3340] px-5 py-2.5 font-display text-lg font-semibold text-ink cursor-pointer transition hover:brightness-125 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-seed;
+}
+@utility btn-primary {
+  @apply bg-seed text-[#10200a] text-xl;
+}
+@utility seg {
+  @apply flex flex-wrap gap-1 rounded-xl bg-deep p-1 w-max max-w-full;
+  & button {
+    @apply min-h-9 rounded-lg px-3 py-1.5 text-sm font-bold text-ink cursor-pointer disabled:opacity-35 disabled:cursor-default focus-visible:outline-2 focus-visible:outline-seed;
+  }
+  & button[aria-pressed="true"] { @apply bg-ink text-deep; }
+  &[data-k="team"] button[data-v="0"][aria-pressed="true"] { @apply bg-dusk text-[#120a33]; }
+  &[data-k="team"] button[data-v="1"][aria-pressed="true"] { @apply bg-dawn text-[#2a1300]; }
+}
+@utility panel {
+  @apply rounded-2xl border border-white/12 bg-[#08121a]/90 backdrop-blur-md shadow-2xl;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-toast { animation: none; }
+}

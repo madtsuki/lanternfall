@@ -1,0 +1,44 @@
+{
+  "teams": {
+    "dusk": {
+      "name": "Dusk",
+      "pri": "#7a5cff",
+      "lite": "#b9a8ff",
+      "dark": "#33237f",
+      "glow": "#d6cbff",
+      "deep": "#1c1345"
+    },
+    "dawn": {
+      "name": "Dawn",
+      "pri": "#ff8a1e",
+      "lite": "#ffc477",
+      "dark": "#94400a",
+      "glow": "#ffe6a3",
+      "deep": "#4b1f02"
+    }
+  },
+  "neutral": {
+    "shell": "#2b2535",
+    "shell2": "#433a52",
+    "eye": "#fffaf0",
+    "pupil": "#140f1c",
+    "wing": "#eaf3ff",
+    "clay": "#9a8574",
+    "clay2": "#5f5047",
+    "clayLite": "#c2ab95",
+    "stone": "#4c5863",
+    "stone2": "#35404a",
+    "stoneLite": "#71808c",
+    "moss": "#3f7c45",
+    "mossLite": "#79c26a",
+    "bark": "#5a3d2b",
+    "barkLite": "#86603f",
+    "seed": "#efff8a",
+    "seedCore": "#ffffff",
+    "seedGlow": "#c8ff3c",
+    "moon": "#f4eed8",
+    "cream": "#efe9d8",
+    "fur": "#eae0cc",
+    "night": "#08121c"
+  }
+}

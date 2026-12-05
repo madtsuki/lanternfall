@@ -1,0 +1,78 @@
+// Devices -> one InputMask per local player per tick (AGENTS.md §2).
+import { B } from '../sim/sim';
+
+export type Device = 'kb1' | 'kb2' | 'kbAny' | 'pad0' | 'pad1' | 'pad2' | 'pad3' | 'touch';
+
+const KB1: Record<string, number> = { KeyA: B.L, KeyD: B.R, KeyW: B.U, KeyS: B.D, KeyJ: B.JUMP, KeyK: B.ACT, Space: B.JUMP, KeyF: B.ACT };
+const KB2: Record<string, number> = { ArrowLeft: B.L, ArrowRight: B.R, ArrowUp: B.U, ArrowDown: B.D, Period: B.JUMP, Slash: B.ACT, Enter: B.JUMP, ShiftRight: B.ACT };
+const SOLO: Record<string, number> = { ...KB1, ...KB2, KeyZ: B.JUMP, KeyX: B.ACT };
+
+export class Input {
+  private keys = new Set<string>();
+  /** keys pressed since the last read, so a tap shorter than one tick still counts */
+  private tapped = new Set<string>();
+  private touch = 0;
+  private oneShot = new Map<string, number>();
+  onKey: (code: string) => void = () => {};
+  constructor() {
+    addEventListener('keydown', (e) => {
+      if (e.code in SOLO || e.code === 'F1' || e.code === 'F8') e.preventDefault();
+      if (!e.repeat) this.onKey(e.code);
+      this.keys.add(e.code); this.tapped.add(e.code);
+    });
+    addEventListener('keyup', (e) => this.keys.delete(e.code));
+    addEventListener('blur', () => { this.keys.clear(); this.tapped.clear(); });
+  }
+  /** add a bit to a device's next mask only (e.g. REPORT) */
+  pulse(dev: Device, bit: number) { this.oneShot.set(dev, (this.oneShot.get(dev) ?? 0) | bit); }
+  setTouch(m: number) { this.touch = m; }
+
+  read(devs: Device[]): number {
+    let m = 0;
+    for (const d of devs) {
+      if (d === 'touch') m |= this.touch;
+      else if (d.startsWith('pad')) m |= this.pad(Number(d.slice(3)));
+      else { const map = d === 'kb1' ? KB1 : d === 'kb2' ? KB2 : SOLO; for (const k of this.keys) m |= map[k] ?? 0; for (const k of this.tapped) m |= map[k] ?? 0; }
+      const os = this.oneShot.get(d); if (os) { m |= os; this.oneShot.delete(d); }
+    }
+    if ((m & B.L) && (m & B.R)) m &= ~(B.L | B.R);
+    return m;
+  }
+  /** call once per sim tick, after every device has been read */
+  endTick() { this.tapped.clear();
+  }
+
+  private pad(i: number): number {
+    const pads = navigator.getGamepads?.() ?? [];
+    const g = [...pads].filter(Boolean)[i];
+    if (!g) return 0;
+    const b = (n: number) => !!g.buttons[n]?.pressed;
+    let m = 0;
+    const ax = g.axes[0] ?? 0, ay = g.axes[1] ?? 0;
+    if (ax < -0.4 || b(14)) m |= B.L;
+    if (ax > 0.4 || b(15)) m |= B.R;
+    if (ay < -0.5 || b(12)) m |= B.U;
+    if (ay > 0.5 || b(13)) m |= B.D;
+    if (b(0)) m |= B.JUMP;
+    if (b(1) || b(2) || b(5) || b(7)) m |= B.ACT;
+    if (b(9)) m |= B.START;
+    return m;
+  }
+  padCount(): number { return [...(navigator.getGamepads?.() ?? [])].filter(Boolean).length; }
+}
+
+const POS: Record<string, string> = {
+  l: 'left-4 bottom-14', r: 'left-[136px] bottom-14', u: 'left-[76px] bottom-[116px]', d: 'left-[76px] bottom-0',
+  j: 'right-5 bottom-10 size-20 bg-[#3fbf6a]/55', a: 'right-28 bottom-24 size-[70px] bg-[#e5484d]/55',
+};
+/** On-screen controls for touch devices. */
+export function mountTouch(el: HTMLElement, input: Input) {
+  const btns: [string, number, string][] = [['◀', B.L, 'l'], ['▶', B.R, 'r'], ['▲', B.U, 'u'], ['▼', B.D, 'd'], ['Jump', B.JUMP, 'j'], ['Act', B.ACT, 'a']];
+  el.innerHTML = btns.map(([t, , c]) => `<button class="tb pointer-events-auto absolute grid size-16 touch-none select-none place-items-center rounded-full border-2 border-white/35 bg-[#0a141c]/55 text-[15px] font-bold text-white ${POS[c]}" data-c="${c}" type="button">${t}</button>`).join('');
+  const held = new Map<number, number>();
+  const update = () => { let m = 0; for (const v of held.values()) m |= v; input.setTouch(m); };
+  const bit = (c?: string) => btns.find((x) => x[2] === c)?.[1] ?? 0;
+  el.addEventListener('pointerdown', (e) => { const t = (e.target as HTMLElement).closest('.tb') as HTMLElement | null; if (!t) return; e.preventDefault(); t.setPointerCapture(e.pointerId); held.set(e.pointerId, bit(t.dataset.c)); update(); });
+  const up = (e: PointerEvent) => { held.delete(e.pointerId); update(); };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+}

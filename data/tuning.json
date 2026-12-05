@@ -1,0 +1,19 @@
+{
+  "version": "0.2.0",
+  "units": "per tick @60Hz, px (sim stores 1/256 px fixed-point)",
+  "tickRate": 60,
+  "spawnShieldTicks": 120,
+  "glimmer":   { "run": 3.2, "runCarrying": 2.6, "jumpVel": -10.5, "gravity": 0.42, "maxFall": 9, "respawnTicks": 150 },
+  "gossamer":  { "run": 4.4, "glideMaxFall": 2.5 },
+  "ember":     { "run": 3.4, "swiftRun": 4.4, "flapVel": -6.2, "gravity": 0.38, "maxFall": 8 },
+  "lance":     { "reach": 28, "cooldownTicks": 18, "clashBounce": 7 },
+  "flare":     { "boltSpeed": 8, "boltRange": 640, "rechargeTicks": 90 },
+  "matriarch": { "run": 4.2, "flapVel": -6.8, "gravity": 0.34, "diveSpeed": 9, "diveTicks": 14, "diveCooldownTicks": 36, "wicks": 3, "respawnTicks": 240 },
+  "kiln":      { "transformTicks": 45 },
+  "pod":       { "regrowTicks": 600, "maxSeeds": 2, "startSeeds": 2 },
+  "hearth":    { "sockets": 16, "depositTicks": 60 },
+  "beetle":    { "speed": 0.4, "tugTicks": 90 },
+  "moonstone": { "lightTicks": 240, "holdAllTicks": 900 },
+  "darkness":  { "cycleTicks": 5400, "revealRadius": 140 },
+  "moonset":   { "startTicks": 18000, "depositMultiplier": 2, "beetleSpeedMultiplier": 1.5 }
+}

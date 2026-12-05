@@ -1,0 +1,463 @@
+// Lanternfall deterministic simulation.
+// Rules (AGENTS.md §3): integers only (1/256 px), no Math.random/Date/IO, stable iteration order,
+// state is plain JSON. step() advances the state in place; clone with cloneState() to branch or roll back.
+import { World, FP, TILE, FLOOR, fp, fdiv, tileAt, wdx, wrapX, boxHit, strHash } from './world';
+
+export const SIM_VERSION = '0.7.0';
+export const B = { L: 1, R: 2, U: 4, D: 8, JUMP: 16, ACT: 32, START: 64, REPORT: 128 } as const;
+export const TEAM = ['dusk', 'dawn'] as const;
+export type Team = 0 | 1;
+export type Form = 'matriarch' | 'glimmer' | 'gossamer' | 'lance' | 'flare';
+export type Role = 'matriarch' | 'glimmer';
+export type WinBy = 'snuff' | 'harvest' | 'procession' | 'constellation' | '';
+
+export interface Player {
+  slot: number; team: Team; role: Role; form: Form; idx: number;
+  /** Gossamer speed upgrade; stacks with a weapon (Lance/Flare) until the player is taken out */
+  swift: boolean;
+  /** ticks spent pushing a seed into the hearth; held in place and hittable meanwhile */
+  dep: number;
+  x: number; y: number; vx: number; vy: number; facing: 1 | -1; onGround: boolean; drop: number;
+  alive: boolean; respawn: number; carrying: boolean; riding: boolean; tug: boolean;
+  kiln: number; kilnT: number; kb: number; kvx: number;
+  dive: number; dvx: number; dvy: number; diveCd: number; strike: number; cd: number; recharge: number; prev: number; shield: number;
+}
+export interface State {
+  v: 1; tick: number; /** xorshift32 state; rolls back with the rest of State */ rng: number; players: Player[]; wicks: [number, number]; hearth: [number, number];
+  pods: { x: number; y: number; seeds: number; t: number }[];
+  loose: { x: number; y: number; vx: number; vy: number; onGround: boolean; drop: number }[];
+  kilns: { x: number; y: number; type: 'lance' | 'flare' | 'gossamer'; owner: number }[];
+  stones: { x: number; y: number; owner: number; prog: number; progTeam: number }[];
+  beetle: { x: number; rider: number; tugBy: number; tugT: number; steps: number };
+  bolts: { x: number; y: number; vx: number; team: Team; owner: number; ttl: number }[];
+  cTeam: number; cT: number; winner: number; winBy: WinBy; endTick: number;
+}
+export interface Ev { e: string; tick: number; [k: string]: unknown }
+export interface SlotCfg { team: Team; role: Role }
+
+// Body sizes in fp: [half width, height]
+const DIMS: Record<Form, [number, number]> = {
+  glimmer: [fp(11), fp(22)], gossamer: [fp(11), fp(22)], lance: [fp(13), fp(26)], flare: [fp(13), fp(26)], matriarch: [fp(17), fp(30)],
+};
+export const dims = (f: Form) => DIMS[f];
+export const isWalker = (f: Form) => f === 'glimmer' || f === 'gossamer';
+const SADDLE = fp(80);
+const MATRIARCH_EDGE = fp(28);
+const Z = {
+  hearth: [fp(110), fp(190)], kiln: [fp(30), fp(100)], stone: [fp(28), fp(90)], pod: [fp(26), fp(60)],
+  beetle: [fp(80), fp(90)], seed: [fp(8), fp(16)], bolt: [fp(8), fp(10)],
+} as const;
+
+export function cloneState(s: State): State { return structuredClone(s); }
+export function hashState(s: State): string { return strHash(JSON.stringify(s)); }
+
+export function createState(w: World, slots: SlotCfg[], seed = 1): State {
+  const m = w.map;
+  const count = [0, 0];
+  const players: Player[] = slots.map((c, slot) => {
+    const idx = c.role === 'glimmer' ? count[c.team]++ : -1;
+    const p: Player = {
+      slot, team: c.team, role: c.role, form: c.role === 'matriarch' ? 'matriarch' : 'glimmer', idx, swift: false, dep: 0,
+      x: 0, y: 0, vx: 0, vy: 0, facing: c.team === 0 ? 1 : -1, onGround: false, drop: 0,
+      alive: true, respawn: 0, carrying: false, riding: false, tug: false, kiln: -1, kilnT: 0, kb: 0, kvx: 0,
+      dive: 0, dvx: 0, dvy: 0, diveCd: 0, strike: 0, cd: 0, recharge: 0, prev: 0, shield: 0,
+    };
+    placeAtSpawn(w, p);
+    return p;
+  });
+  const o = (t: string) => m.objects.filter((x) => x.type === t);
+  const beetle = o('beetle')[0];
+  return {
+    v: 1, tick: 0, rng: (Math.imul(seed | 0, 0x9e3779b1) ^ 0x2545f491) >>> 0 || 1, players, wicks: [w.tun.wicks, w.tun.wicks], hearth: [0, 0],
+    pods: o('seedpod').map((p) => ({ x: fp(p.x), y: fp(p.y), seeds: w.tun.podStart, t: 0 })),
+    loose: [],
+    kilns: o('kiln').map((k) => ({ x: fp(k.x), y: fp(k.y), type: k.kiln!, owner: -1 })),
+    stones: o('moonstone').map((k) => ({ x: fp(k.x), y: fp(k.y), owner: -1, prog: 0, progTeam: -1 })),
+    beetle: { x: fp(beetle.x), rider: -1, tugBy: -1, tugT: 0, steps: 0 },
+    bolts: [], cTeam: -1, cT: 0, winner: -1, winBy: '', endTick: 0,
+  };
+}
+
+function placeAtSpawn(w: World, p: Player) {
+  const sp = w.map.spawns[TEAM[p.team]];
+  const [x, y] = p.role === 'matriarch' ? sp.matriarch : sp.glimmers[p.idx % sp.glimmers.length];
+  p.x = fp(x); p.y = fp(y); p.vx = 0; p.vy = 0; p.onGround = false;
+}
+
+// ------------------------------------------------------------------ movement
+export interface Body { x: number; y: number; vx: number; vy: number; onGround: boolean; drop: number }
+
+export function moveBody(w: World, b: Body, hw: number, h: number) {
+  const m = w.map;
+  b.x += b.vx;
+  const r0 = fdiv(b.y - h, TILE), r1 = fdiv(b.y - 1, TILE);
+  if (b.vx > 0) {
+    const c = fdiv(b.x + hw - 1, TILE);
+    for (let r = r0; r <= r1; r++) if (tileAt(m, c, r) === '#') { b.x = c * TILE - hw; b.vx = 0; break; }
+  } else if (b.vx < 0) {
+    const c = fdiv(b.x - hw, TILE);
+    for (let r = r0; r <= r1; r++) if (tileAt(m, c, r) === '#') { b.x = (c + 1) * TILE + hw; b.vx = 0; break; }
+  }
+  b.x = wrapX(b.x);
+  const oldY = b.y;
+  b.y += b.vy;
+  b.onGround = false;
+  const c0 = fdiv(b.x - hw, TILE), c1 = fdiv(b.x + hw - 1, TILE);
+  if (b.vy >= 0) {
+    for (let r = Math.ceil(oldY / TILE); r <= fdiv(b.y, TILE); r++) {
+      let hit = false;
+      for (let c = c0; c <= c1; c++) { const t = tileAt(m, c, r); if (t === '#' || (t === '=' && b.drop <= 0)) { hit = true; break; } }
+      if (hit) { b.y = r * TILE; b.vy = 0; b.onGround = true; break; }
+    }
+  } else {
+    const nr = fdiv(b.y - h, TILE), or = fdiv(oldY - h, TILE);
+    if (nr < or) for (let c = c0; c <= c1; c++) if (tileAt(m, c, nr) === '#') { b.y = (nr + 1) * TILE + h; b.vy = 0; break; }
+    if (b.y - h < 0) { b.y = h; b.vy = 0; }
+  }
+}
+
+export function onPlatform(w: World, b: Body, hw: number): boolean {
+  if (!b.onGround) return false;
+  const r = fdiv(b.y, TILE);
+  for (let c = fdiv(b.x - hw, TILE); c <= fdiv(b.x + hw - 1, TILE); c++) if (tileAt(w.map, c, r) === '#') return false;
+  return true;
+}
+
+const dirOf = (m: number) => ((m & B.R) ? 1 : 0) - ((m & B.L) ? 1 : 0);
+
+/** Glimmer / Gossamer controls. Shared with the bot nav builder so bots plan with the real physics. */
+export function walkerControl(w: World, p: Player | (Body & { facing: 1 | -1; kb: number; kvx: number }), m: number, pressed: number, carrying: boolean, gossamer: boolean) {
+  const t = w.tun;
+  const dir = dirOf(m);
+  if (p.kb > 0) { p.kb--; p.vx = p.kvx; } else { p.vx = dir * (gossamer ? t.sRun : carrying ? t.gRunCarry : t.gRun); if (dir) p.facing = dir as 1 | -1; }
+  if (p.drop > 0) p.drop--;
+  if ((pressed & B.JUMP) && p.onGround) {
+    if ((m & B.D) && onPlatform(w, p, DIMS.glimmer[0])) p.drop = 10; else p.vy = t.gJump;
+  }
+  p.vy += t.gGrav;
+  const cap = gossamer && (m & B.JUMP) && p.vy > 0 ? t.sGlide : t.gMaxFall;
+  if (p.vy > cap) p.vy = cap;
+}
+
+function flyerControl(w: World, p: Player, m: number, pressed: number, run: number, flap: number, grav: number, maxFall: number, ev: Ev[], tick: number) {
+  const dir = dirOf(m);
+  if (p.kb > 0) { p.kb--; p.vx = p.kvx; } else { p.vx = dir * run; if (dir) p.facing = dir as 1 | -1; }
+  if (p.drop > 0) p.drop--;
+  // flyers sink through branches while holding Down (walkers still need Down + jump)
+  if (m & B.D) p.drop = Math.max(p.drop, 2);
+  if (pressed & B.JUMP) {
+    if ((m & B.D) && onPlatform(w, p, DIMS[p.form][0])) p.drop = 10;
+    else { p.vy = flap; ev.push({ e: 'flap', tick, slot: p.slot, noisy: true }); }
+  }
+  p.vy += grav;
+  if (p.vy > maxFall) p.vy = maxFall;
+}
+
+// ------------------------------------------------------------------ step
+export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
+  const ev: Ev[] = [];
+  if (s.winner >= 0) return ev;
+  const t = w.tun;
+  const tick = ++s.tick;
+  const moonset = tick >= t.moonsetStart;
+  if (tick === t.moonsetStart) ev.push({ e: 'moonset', tick });
+  const win = (team: number, by: WinBy) => {
+    if (s.winner >= 0) return;
+    s.winner = team; s.winBy = by; s.endTick = tick;
+    ev.push({ e: 'win', tick, team: TEAM[team], by });
+  };
+
+  // Fair tie-breaks: a seeded coin flip each tick picks the processing order, so no slot or team always moves,
+  // claims or strikes first. (Tick parity is not enough: symmetric spawns make contested arrivals land on the same tick.)
+  let x = s.rng; x ^= x << 13; x ^= x >>> 17; x ^= x << 5; s.rng = x >>> 0;
+  const order = s.rng & 0x100 ? s.players.slice().reverse() : s.players;
+
+  // 1. controls + movement
+  for (const p of order) {
+    const m = inputs[p.slot] | 0;
+    const pressed = m & ~p.prev;
+    p.prev = m;
+    if (pressed & B.REPORT) ev.push({ e: 'report', tick, slot: p.slot });
+    if (!p.alive) {
+      if (p.respawn > 0 && --p.respawn === 0) { placeAtSpawn(w, p); p.alive = true; p.shield = w.tun.shield; ev.push({ e: 'spawn', tick, slot: p.slot }); }
+      continue;
+    }
+    if (p.shield > 0) p.shield--;
+    if (p.kiln >= 0) {
+      if (--p.kilnT <= 0) {
+        // upgrades layer: the Gossamer kiln adds speed (a walker becomes a Gossamer, an Ember keeps its weapon),
+        // a weapon kiln sets the weapon and keeps any speed already earned
+        const k = s.kilns[p.kiln]; p.kiln = -1; p.vy = 0;
+        if (k.type === 'gossamer') { p.swift = true; if (isWalker(p.form)) p.form = 'gossamer'; } else p.form = k.type;
+        ev.push({ e: 'transform', tick, slot: p.slot, form: p.form, swift: p.swift });
+      }
+      continue;
+    }
+    if (p.riding) {
+      if ((pressed & (B.ACT | B.JUMP)) && s.beetle.tugBy < 0) {
+        p.riding = false; s.beetle.rider = -1; p.vy = t.gJump; p.y -= fp(4);
+        ev.push({ e: 'dismount', tick, slot: p.slot });
+      }
+      continue;
+    }
+    if (p.tug) continue;
+    if (p.dep > 0) { p.vx = 0; p.vy = 0; continue; }
+    if (p.form === 'matriarch') {
+      if (p.dive > 0) {
+        p.dive--; p.vx = p.dvx; p.vy = p.dvy;
+        if (p.dvy > 0) p.drop = Math.max(p.drop, 2); // a downward dive punches through branches
+        if (p.dive === 0) { p.diveCd = t.mDiveCd; if (p.vy < 0) p.vy = 0; }
+      } else {
+        if (p.diveCd > 0) p.diveCd--;
+        if ((pressed & B.ACT) && p.diveCd === 0) {
+          // 8-way dive: held directions aim it; with none held it goes the way she faces
+          const dy = (m & B.D) ? 1 : (m & B.U) ? -1 : 0;
+          const dx = dirOf(m) || (dy ? 0 : p.facing);
+          if (dx) p.facing = dx as 1 | -1;
+          const sp = dx && dy ? t.mDiveDiag : t.mDive;
+          p.dvx = dx * sp; p.dvy = dy * sp; p.dive = t.mDiveTicks; p.vx = p.dvx; p.vy = p.dvy;
+          ev.push({ e: 'dive', tick, slot: p.slot });
+        } else flyerControl(w, p, m, pressed, t.mRun, t.mFlap, t.mGrav, t.mMaxFall, ev, tick);
+      }
+    } else if (p.form === 'lance' || p.form === 'flare') {
+      flyerControl(w, p, m, pressed, p.swift ? t.eRunSwift : t.eRun, t.eFlap, t.eGrav, t.eMaxFall, ev, tick);
+      if (p.strike > 0) p.strike--;
+      if (p.cd > 0) p.cd--;
+      if (p.recharge > 0) p.recharge--;
+      if (pressed & B.ACT) {
+        if (p.form === 'lance' && p.cd === 0) { p.strike = t.strikeTicks; p.cd = t.lCd + t.strikeTicks; ev.push({ e: 'strike', tick, slot: p.slot }); }
+        if (p.form === 'flare' && p.recharge === 0) {
+          const [hw, h] = DIMS.flare;
+          s.bolts.push({ x: wrapX(p.x + p.facing * hw), y: p.y - (h >> 1), vx: p.facing * t.fSpeed, team: p.team, owner: p.slot, ttl: t.fTtl });
+          p.recharge = t.fRecharge; ev.push({ e: 'shot', tick, slot: p.slot });
+        }
+      }
+    } else {
+      const wasGround = p.onGround;
+      walkerControl(w, p, m, pressed, p.carrying, p.form === 'gossamer');
+      if (wasGround && p.vy < 0) ev.push({ e: 'jump', tick, slot: p.slot, noisy: true });
+    }
+    const [hw, h] = DIMS[p.form];
+    moveBody(w, p, hw, h);
+  }
+
+  // 2. beetle: tug resolution, movement, riders
+  const bt = s.beetle;
+  const kills = new Map<number, { by: number; cause: string }>();
+  if (bt.tugBy >= 0) {
+    if (--bt.tugT <= 0) {
+      const ch = s.players[bt.tugBy];
+      ch.tug = false; bt.tugBy = -1;
+      if (bt.rider >= 0) { die(s, w, s.players[bt.rider], ch.slot, 'tug', ev, win); }
+      mount(s, ch, ev);
+    }
+  } else if (bt.rider >= 0) {
+    const r = s.players[bt.rider];
+    bt.x += (r.team === 0 ? -1 : 1) * (moonset ? t.beetleFast : t.beetle);
+    bt.steps++;
+    if (bt.x <= w.gateX[0]) win(0, 'procession');
+    if (bt.x >= w.gateX[1]) win(1, 'procession');
+  }
+  if (bt.rider >= 0) {
+    const r = s.players[bt.rider];
+    r.x = bt.x; r.y = FLOOR - SADDLE; r.vx = 0; r.vy = 0; r.facing = r.team === 0 ? -1 : 1;
+  }
+
+  // 3. objectives: beetle mount/tug, pickups, deposits, kilns, stones
+  const [bhw, bh] = Z.beetle;
+  for (const p of order) {
+    if (!p.alive || p.kiln >= 0 || p.riding || p.tug) continue;
+    const [hw, h] = DIMS[p.form];
+    if (p.form === 'matriarch') {
+      for (let i = 0; i < s.kilns.length; i++) {
+        const k = s.kilns[i];
+        if (k.owner !== p.team && boxHit(p.x, p.y, hw, h, k.x, k.y, Z.kiln[0], Z.kiln[1])) {
+          k.owner = p.team; ev.push({ e: 'kiln_claimed', tick, slot: p.slot, kiln: i, team: TEAM[p.team] });
+        }
+      }
+      continue;
+    }
+    if (!isWalker(p.form)) {
+      // an Ember can add speed at its team's Gossamer kiln without a seed
+      if (!p.swift && (p.prev & B.U)) for (let i = 0; i < s.kilns.length; i++) {
+        const k = s.kilns[i];
+        if (k.owner === p.team && k.type === 'gossamer' && boxHit(p.x, p.y, hw, h, k.x, k.y, Z.kiln[0], Z.kiln[1])) {
+          p.kiln = i; p.kilnT = t.kilnTicks; p.x = k.x; p.y = k.y; p.vx = 0; p.vy = 0;
+          ev.push({ e: 'kiln_enter', tick, slot: p.slot, kiln: i }); break;
+        }
+      }
+      continue;
+    }
+    if (boxHit(p.x, p.y, hw, h, bt.x, FLOOR, bhw, bh)) {
+      if (bt.rider < 0 && !p.carrying) { mount(s, p, ev); continue; }
+      if (bt.rider >= 0 && bt.tugBy < 0 && s.players[bt.rider].team !== p.team) {
+        bt.tugBy = p.slot; bt.tugT = t.tugTicks; p.tug = true; p.vx = 0; p.vy = 0;
+        ev.push({ e: 'tug', tick, slot: p.slot, rider: bt.rider });
+        continue;
+      }
+    }
+    if (!p.carrying) {
+      for (let i = 0; i < s.pods.length; i++) {
+        const pod = s.pods[i];
+        if (pod.seeds > 0 && boxHit(p.x, p.y, hw, h, pod.x, pod.y, Z.pod[0], Z.pod[1])) {
+          pod.seeds--; p.carrying = true; ev.push({ e: 'seed_picked', tick, slot: p.slot, pod: i }); break;
+        }
+      }
+      if (!p.carrying) for (let i = 0; i < s.loose.length; i++) {
+        const sd = s.loose[i];
+        if (boxHit(p.x, p.y, hw, h, sd.x, sd.y, Z.seed[0], Z.seed[1])) {
+          s.loose.splice(i, 1); p.carrying = true; ev.push({ e: 'seed_picked', tick, slot: p.slot, pod: -1 }); break;
+        }
+      }
+    } else {
+      const hz = w.hearths[p.team];
+      if (boxHit(p.x, p.y, hw, h, hz.x, hz.y, Z.hearth[0], Z.hearth[1])) {
+        // like dropping a berry in a hive: it takes a moment, and the carrier can be hit meanwhile
+        if (p.dep === 0) ev.push({ e: 'deposit_start', tick, slot: p.slot });
+        if (++p.dep < t.depositTicks) continue;
+        p.dep = 0; p.carrying = false;
+        s.hearth[p.team] = Math.min(t.sockets, s.hearth[p.team] + (moonset ? t.moonsetDep : 1));
+        ev.push({ e: 'deposit', tick, slot: p.slot, team: TEAM[p.team], total: s.hearth[p.team] });
+        if (s.hearth[p.team] >= t.sockets) win(p.team, 'harvest');
+      } else if (p.prev & B.U) {
+        for (let i = 0; i < s.kilns.length; i++) {
+          const k = s.kilns[i];
+          if (k.owner === p.team && !(k.type === 'gossamer' && p.swift) && boxHit(p.x, p.y, hw, h, k.x, k.y, Z.kiln[0], Z.kiln[1])) {
+            p.kiln = i; p.kilnT = t.kilnTicks; p.carrying = false; p.x = k.x; p.y = k.y; p.vx = 0; p.vy = 0;
+            ev.push({ e: 'kiln_enter', tick, slot: p.slot, kiln: i }); break;
+          }
+        }
+      }
+    }
+  }
+  for (let i = 0; i < s.stones.length; i++) {
+    const st = s.stones[i];
+    let teams = 0;
+    for (const p of s.players) {
+      if (!p.alive || !isWalker(p.form) || p.riding || p.kiln >= 0) continue;
+      const [hw, h] = DIMS[p.form];
+      if (boxHit(p.x, p.y, hw, h, st.x, st.y, Z.stone[0], Z.stone[1])) teams |= 1 << p.team;
+    }
+    const tm: number = teams === 1 ? 0 : teams === 2 ? 1 : -1;
+    if (tm >= 0 && st.owner !== tm) {
+      if (st.progTeam !== tm) { st.progTeam = tm; st.prog = 0; }
+      if (++st.prog >= t.stoneLight) { st.owner = tm; st.prog = 0; st.progTeam = -1; ev.push({ e: 'stone_lit', tick, stone: i, team: TEAM[tm as Team] }); }
+    } else { st.prog = 0; st.progTeam = -1; }
+  }
+
+  // 4. combat
+  const kill = (victim: Player, by: number, cause: string) => { if (victim.shield <= 0 && !kills.has(victim.slot)) kills.set(victim.slot, { by, cause }); };
+  const live = order.filter((p) => p.alive && p.kiln < 0);
+  const lanceBox = (a: Player): [number, number, number, number] => {
+    const [hw, h] = DIMS[a.form];
+    const half = t.lReach >> 1;
+    return [wrapX(a.x + a.facing * (hw + half)), a.y - fp(2), half, h - fp(4)];
+  };
+  for (const a of live) for (const b of live) {
+    if (a.team === b.team) continue;
+    const [ahw, ah] = DIMS[a.form], [bhw2, bh2] = DIMS[b.form];
+    if (a.form === 'matriarch' && a.dive > 0 && boxHit(a.x, a.y, ahw, ah, b.x, b.y, bhw2, bh2)) {
+      if (b.form === 'matriarch') {
+        // Matriarch duels: only a dive from clearly above lands; anything else bounces both apart.
+        const above = a.y + MATRIARCH_EDGE < b.y;
+        const bAbove = b.dive > 0 && b.y + MATRIARCH_EDGE < a.y;
+        if (above) kill(b, a.slot, 'dive');
+        else if (!bAbove && (a.slot < b.slot || b.dive === 0)) {
+          for (const q of [a, b]) { q.dive = 0; q.diveCd = t.mDiveCd; q.kb = 10; q.kvx = (q === a ? -a.facing : a.facing) * t.lBounce; }
+          ev.push({ e: 'clash', tick, a: a.slot, b: b.slot });
+        }
+      } else kill(b, a.slot, 'dive');
+    }
+    if (a.form === 'lance' && a.strike > 0) {
+      const [lx, ly, lhw, lh] = lanceBox(a);
+      if (boxHit(lx, ly, lhw, lh, b.x, b.y, bhw2, bh2)) {
+        const clashing = b.form === 'lance' && b.strike > 0 && b.facing !== a.facing && (() => { const [x2, y2, w2, h2] = lanceBox(b); return boxHit(x2, y2, w2, h2, a.x, a.y, ahw, ah); })();
+        if (clashing) {
+          if (a.slot < b.slot) {
+            for (const q of [a, b]) { q.strike = 0; q.kb = 8; q.kvx = -q.facing * t.lBounce; }
+            ev.push({ e: 'clash', tick, a: a.slot, b: b.slot });
+          }
+        } else kill(b, a.slot, 'lance');
+      }
+    }
+  }
+  for (let i = s.bolts.length - 1; i >= 0; i--) {
+    const bo = s.bolts[i];
+    bo.x = wrapX(bo.x + bo.vx);
+    let gone = --bo.ttl <= 0 || tileAt(w.map, fdiv(bo.x, TILE), fdiv(bo.y, TILE)) === '#';
+    if (!gone) for (const b of live) {
+      if (b.team === bo.team) continue;
+      if (b.form === 'lance' && b.strike > 0) {
+        const [lx, ly, lhw, lh] = lanceBox(b);
+        if (boxHit(lx, ly, lhw, lh, bo.x, bo.y + Z.bolt[1] / 2, Z.bolt[0], Z.bolt[1])) { gone = true; ev.push({ e: 'block', tick, slot: b.slot }); break; }
+      }
+      const [hw, h] = DIMS[b.form];
+      if (boxHit(b.x, b.y, hw, h, bo.x, bo.y + Z.bolt[1] / 2, Z.bolt[0], Z.bolt[1])) { kill(b, bo.owner, 'flare'); gone = true; break; }
+    }
+    if (gone) s.bolts.splice(i, 1);
+  }
+  for (const [slot, k] of kills) die(s, w, s.players[slot], k.by, k.cause, ev, win);
+
+  // 5. world upkeep
+  for (const pod of s.pods) if (pod.seeds < t.podMax && ++pod.t >= t.podRegrow) { pod.seeds++; pod.t = 0; }
+  for (const sd of s.loose) { if (!sd.onGround) { sd.vy = Math.min(sd.vy + t.gGrav, t.gMaxFall); moveBody(w, sd, Z.seed[0], Z.seed[1]); } }
+  const o0 = s.stones.length > 0 ? s.stones[0].owner : -1;
+  if (o0 >= 0 && s.stones.every((st) => st.owner === o0)) {
+    if (s.cTeam !== o0) { s.cTeam = o0; s.cT = 0; }
+    if (++s.cT >= t.stoneHold) win(o0, 'constellation');
+  } else { s.cTeam = -1; s.cT = 0; }
+
+  for (const e of ev) e.tick = tick;
+  return ev;
+}
+
+function mount(s: State, p: Player, ev: Ev[]) {
+  s.beetle.rider = p.slot; p.riding = true; p.vx = 0; p.vy = 0;
+  ev.push({ e: 'beetle_mount', tick: s.tick, slot: p.slot });
+}
+
+function die(s: State, w: World, p: Player, by: number, cause: string, ev: Ev[], win: (t: number, b: WinBy) => void) {
+  if (!p.alive) return;
+  ev.push({ e: 'kill', tick: s.tick, victim: p.slot, by, cause, form: p.form, x: Math.round(p.x / FP), y: Math.round(p.y / FP) });
+  p.alive = false; p.dep = 0; p.dive = 0; p.strike = 0; p.kb = 0; p.vx = 0; p.vy = 0;
+  const bt = s.beetle;
+  if (bt.tugBy === p.slot) { bt.tugBy = -1; bt.tugT = 0; }
+  if (bt.rider === p.slot) {
+    bt.rider = -1;
+    if (bt.tugBy >= 0) { s.players[bt.tugBy].tug = false; bt.tugBy = -1; bt.tugT = 0; }
+  }
+  p.riding = false; p.tug = false;
+  if (p.form === 'matriarch') {
+    s.wicks[p.team]--;
+    ev.push({ e: 'wick_lost', tick: s.tick, team: TEAM[p.team], left: s.wicks[p.team] });
+    if (s.wicks[p.team] <= 0) win(1 - p.team, 'snuff');
+    p.respawn = w.tun.mRespawn;
+  } else {
+    if (p.carrying && s.loose.length < 24) s.loose.push({ x: p.x, y: p.y - fp(6), vx: 0, vy: -fp(3), onGround: false, drop: 0 });
+    p.carrying = false; p.form = 'glimmer'; p.swift = false; p.respawn = w.tun.gRespawn;
+  }
+}
+
+/** Darkness is visual only. Used by the renderer and by bots so they see what players see. */
+export function isDark(s: State, w: World): boolean { return s.tick % w.tun.darkCycle >= w.tun.darkCycle >> 1; }
+export function visibleTo(s: State, w: World, viewerTeam: number, p: Player): boolean {
+  if (viewerTeam < 0 || p.team === viewerTeam || !isDark(s, w)) return true;
+  if (!isWalker(p.form) || p.carrying || p.riding) return true;
+  const R2 = w.tun.revealR * w.tun.revealR;
+  const near = (x: number, y: number) => { const dx = wdx(x, p.x), dy = y - p.y; return dx * dx + dy * dy < R2; };
+  for (const q of s.players) if (q.alive && q.team === viewerTeam && near(q.x, q.y)) return true;
+  for (const l of w.lanterns) if (near(l.x, l.y)) return true;
+  return false;
+}
+
+/** Race progress 0..1 per team, used by HUD, bots and stats. */
+export function progress(s: State, w: World) {
+  const start = fp(960);
+  const proc = (team: number) => team === 0 ? Math.max(0, start - s.beetle.x) / (start - w.gateX[0]) : Math.max(0, s.beetle.x - start) / (w.gateX[1] - start);
+  return [0, 1].map((tm) => ({
+    snuff: (w.tun.wicks - s.wicks[1 - tm]) / w.tun.wicks,
+    harvest: s.hearth[tm] / w.tun.sockets,
+    procession: proc(tm),
+    constellation: s.stones.filter((x) => x.owner === tm).length / Math.max(1, s.stones.length),
+  }));
+}
