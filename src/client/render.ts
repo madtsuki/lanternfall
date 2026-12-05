@@ -7,6 +7,7 @@ export interface Asset { id: string; path: string; kind: string; w?: number; h?:
 
 const px = (v: number) => v / FP;
 const TEAM_COL = [0x9a82ff, 0xffa04a];
+const PING_COL = 0xffd54a;
 const SEED_COL = 0xc8ff3c;
 
 interface Fx { s: Sprite; life: number; max: number; vy: number; grow: number }
@@ -165,6 +166,22 @@ export class Renderer {
     for (const p of s.players) if (p.dep > 0 && p.alive) ring(px(p.x), px(p.y) - 56, 13, p.dep / t.depositTicks, SEED_COL);
     for (const p of s.players) if (p.kiln >= 0) { const k = s.kilns[p.kiln]; ring(px(k.x), px(k.y) - 140, 16, 1 - p.kilnT / t.kilnTicks, TEAM_COL[p.team]); }
     if (s.cTeam >= 0) for (const st of s.stones) ring(px(st.x), px(st.y) - 50, 40, s.cT / t.stoneHold, TEAM_COL[s.cTeam]);
+    // pings: a pulsing gold ring on the caller and a faint line from its Matriarch, shown to the caller's team
+    s.calls.forEach((c, tm) => {
+      if (c.slot < 0 || (viewerTeam >= 0 && viewerTeam !== tm)) return;
+      const p = s.players[c.slot], q = s.players.find((x) => x.team === tm && x.form === 'matriarch');
+      if (!p.alive) return;
+      const cx = px(p.x), cy = px(p.y) - px(dims(p.form)[1]) / 2, pulse = (s.tick % 40) / 40;
+      g.circle(cx, cy, 22 + pulse * 30).stroke({ width: 4, color: PING_COL, alpha: 1 - pulse });
+      g.circle(cx, cy, 20).stroke({ width: 3, color: PING_COL });
+      const by = cy - 46;
+      g.poly([cx - 9, by - 22, cx + 9, by - 22, cx + 4, by, cx - 4, by]).fill({ color: PING_COL }).stroke({ width: 2, color: 0x1a1406 });
+      g.circle(cx, by + 7, 4).fill({ color: PING_COL });
+      if (q?.alive) {
+        const dx = wdx(q.x, p.x) / FP, qx = px(q.x), qy = px(q.y) - 15;
+        g.moveTo(qx, qy).lineTo(qx + dx, cy).stroke({ width: 2, color: PING_COL, alpha: 0.35 });
+      }
+    });
 
     // players
     const dark = isDark(s, w);

@@ -58,6 +58,6 @@ export type S2C =
   | { t: 'err'; msg: string };
 
 /** what a phone controller shows about its own firefly */
-export interface PadView { team: Team; form: string; alive: boolean; carrying: boolean; riding: boolean }
+export interface PadView { team: Team; form: string; alive: boolean; carrying: boolean; riding: boolean; /** your ping to the Matriarch */ call?: 'coming' | 'busy' }
 
 export const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

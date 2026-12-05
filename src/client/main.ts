@@ -60,6 +60,8 @@ let locals: Local[] = [];
 let phoneSlots = new Set<number>();
 const padHeld = new Map<number, number>(), padTap = new Map<number, number>();
 const padSent = new Map<number, string>(), padBuzz = new Map<number, number>();
+/** slot -> tick until which its phone shows 'Matriarch busy' after a ping she couldn't answer */
+const padBusy = new Map<number, number>();
 let attract = true;
 let paused = false;
 let countdown = 0;
@@ -357,6 +359,8 @@ function tipsForTick() {
   }
 }
 const NAME = ['Dusk', 'Dawn'];
+const BUSY: Record<string, string> = { down: 'taken out', answering: 'answering another call', diving: 'mid-dive', dueling: 'fighting the rival Matriarch' };
+const this_name = (slot: number) => ren.labels[slot] ?? `A ${NAME[match!.s.players[slot].team]} ${match!.s.players[slot].form === 'glimmer' ? 'Glimmer' : match!.s.players[slot].form === 'gossamer' ? 'Gossamer' : 'Ember'}`;
 const KILN = { lance: 'Lance kiln', flare: 'Flare kiln', gossamer: 'Gossamer kiln' };
 function narrate(ev: Ev[]) {
   const s = match!.s;
@@ -372,10 +376,17 @@ function narrate(ev: Ev[]) {
       case 'transform': if (you(e.slot as number)) {
         if (e.form === 'gossamer') tip('gossamer', 'Gossamer: you run faster and still carry seeds. Take a seed to a Lance or Flare kiln to add a weapon and keep the speed.');
         else if (e.swift && tipsShown.has('ember')) tip('swift-ember', 'Swift Ember: weapon and speed stacked.');
-        else tip('ember', `${e.form === 'lance' ? 'Lance' : 'Flare'} Ember: you fly and fight, but armed fireflies can't carry seeds, ride the beetle or light moonstones.${e.swift ? ' You kept your speed.' : ' Hold Up at your Gossamer kiln to add speed, no seed needed.'} Taken out, you start over as a Glimmer.`);
+        else tip('ember', `${e.form === 'lance' ? 'Lance' : 'Flare'} Ember: you fly and fight. You can still grab seeds: bring them home, or spend one at a kiln for speed or the other weapon (no attacking while you carry). Hold Down on the beetle to ride it; you can't light moonstones.${e.swift ? ' You kept your speed.' : ''} Taken out, you start over as a Glimmer.`);
       } break;
       case 'kill': if (you(e.victim as number)) toast(`You were taken out by ${e.cause}`); break;
       case 'moonset': banner('Moonset', 2200, 'Deposits count double, the beetle hurries'); break;
+      case 'ping': {
+        const sl = e.slot as number, tm = team(sl);
+        const queenIsYou = s.players.some((q) => q.team === tm && q.form === 'matriarch' && you(q.slot));
+        if (e.ok) { if (you(sl)) toast('Ping sent: your Matriarch is coming', tm); else if (queenIsYou) toast(`${this_name(sl)} needs you: follow the gold ring`, tm); }
+        else if (you(sl)) toast(`Your Matriarch is busy (${BUSY[e.why as string] ?? e.why})`, tm);
+      } break;
+      case 'ping_end': if (you(e.slot as number) && e.why === 'expired') toast('Your ping ran out', team(e.slot as number)); break;
       case 'report': if (you(e.slot as number)) toast(`Report marked at ${Math.floor(s.tick / 3600)}:${String(Math.floor(s.tick / 60) % 60).padStart(2, '0')} in the match log.`); break;
     }
   }
@@ -597,10 +608,12 @@ function padFeedback(ev: Ev[]) {
   for (const e of ev) {
     if (e.e === 'kill') { buzz(e.victim as number, 300); buzz(e.by as number, 60); }
     else if (e.e === 'deposit' || e.e === 'transform' || e.e === 'beetle_mount') buzz(e.slot as number, 50);
+    else if (e.e === 'ping') { buzz(e.slot as number, e.ok ? 40 : 120); if (!e.ok) padBusy.set(e.slot as number, s.tick + 120); }
   }
   for (const i of phoneSlots) {
     const p = s.players[i];
-    const d: PadView = { team: p.team, form: p.form, alive: p.alive, carrying: !!p.carrying, riding: !!p.riding };
+    const call = s.calls[p.team].slot === i ? 'coming' : (padBusy.get(i) ?? 0) > s.tick ? 'busy' : undefined;
+    const d: PadView = { team: p.team, form: p.form, alive: p.alive, carrying: !!p.carrying, riding: !!p.riding, ...(call ? { call } : {}) };
     const key = JSON.stringify(d), b = padBuzz.get(i);
     if (key === padSent.get(i) && !b) continue;
     padSent.set(i, key); padBuzz.delete(i);

@@ -63,7 +63,9 @@ All maps are 48 × 27 tiles (40 px), 1920 × 1080 logical, wrap left to right, a
 
 ## 6. Controls
 
-Stick/arrows move, **A/Space** jump/flap, **B/Shift** action (dive, thrust, fire, dismount). Touch: left thumb pad, two right buttons. One input mask per player per tick: `L R U D JUMP ACT START REPORT`.
+Stick/arrows move, **A/Space** jump/flap, **B/Shift** action (dive, thrust, fire, dismount). Touch: left thumb pad, two right buttons and Ping. One input mask per player per tick: `L R U D JUMP ACT START REPORT PING`.
+
+**Ping** (Q for P1 or solo, ' for P2, gamepad Y or LB, the Ping button on touch and phones): any firefly but the Matriarch calls her over, to protect a carrier or a moonstone holder or to flip a kiln. The call goes through only if she is alive, not diving, not dueling the rival Matriarch (within 220 px) and not already answering someone; otherwise the caller hears *busy* and why. An accepted call shows the caller's team a pulsing gold ring on the caller and a faint line from the Matriarch, and lasts 7 s. It ends when she gets within 100 px (*answered*), the caller or she is taken out, it times out, or the caller pings again to cancel. Pings are inputs, so they are in every log and replay. Bot Matriarchs answer (and go for enemies near the caller); bot Glimmers and Embers ping when an armed enemy closes in while they carry a seed or hold a moonstone, or when they bring a seed to a kiln their team doesn't own.
 
 ## 7. Tuning
 

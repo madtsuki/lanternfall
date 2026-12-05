@@ -32,7 +32,7 @@ export function compileTuning(t: TuningJson) {
     mRun: fp(t.matriarch.run), mFlap: fp(t.matriarch.flapVel), mGrav: fp(t.matriarch.gravity), mMaxFall: fp(t.ember.maxFall),
     mDive: fp(t.matriarch.diveSpeed), mDiveDiag: fp(t.matriarch.diveSpeed * 0.7071), mDiveTicks: t.matriarch.diveTicks,
     mDiveCd: t.matriarch.diveCooldownTicks, mDiveReach: fp(t.matriarch.diveReachBonus), wicks: t.matriarch.wicks, mRespawn: t.matriarch.respawnTicks,
-    kilnTicks: t.kiln.transformTicks, podRegrow: t.pod.regrowTicks, podMax: t.pod.maxSeeds, podStart: t.pod.startSeeds, shield: t.spawnShieldTicks, sockets: t.hearth.sockets, depositTicks: t.hearth.depositTicks,
+    kilnTicks: t.kiln.transformTicks, pingTicks: t.ping.ticks, pingAnswer: fp(t.ping.answerPx), pingDuel: fp(t.ping.duelPx), podRegrow: t.pod.regrowTicks, podMax: t.pod.maxSeeds, podStart: t.pod.startSeeds, shield: t.spawnShieldTicks, sockets: t.hearth.sockets, depositTicks: t.hearth.depositTicks,
     beetle: fp(t.beetle.speed), beetleFast: fp(t.beetle.speed * t.moonset.beetleSpeedMultiplier), tugTicks: t.beetle.tugTicks,
     stoneLight: t.moonstone.lightTicks, stoneHold: t.moonstone.holdAllTicks,
     darkCycle: t.darkness.cycleTicks, revealR: fp(t.darkness.revealRadius),

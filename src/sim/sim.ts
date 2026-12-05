@@ -3,7 +3,7 @@
 // state is plain JSON. step() advances the state in place; clone with cloneState() to branch or roll back.
 import { World, FP, TILE, FLOOR, fp, fdiv, tileAt, wdx, wrapX, boxHit, strHash } from './world';
 
-export const SIM_VERSION = '0.11.0';
+export const SIM_VERSION = '0.12.0';
 export { B } from './bits';
 import { B } from './bits';
 export const TEAM = ['dusk', 'dawn'] as const;
@@ -34,6 +34,8 @@ export interface State {
   beetle: { x: number; rider: number; tugBy: number; tugT: number; steps: number };
   bolts: { x: number; y: number; vx: number; team: Team; owner: number; ttl: number }[];
   cTeam: number; cT: number; winner: number; winBy: WinBy; endTick: number;
+  /** per team: the firefly that pinged its Matriarch to come over (-1 = none) and how long the call lasts */
+  calls: { slot: number; t: number }[];
 }
 export interface Ev { e: string; tick: number; [k: string]: unknown }
 export interface SlotCfg { team: Team; role: Role }
@@ -77,7 +79,7 @@ export function createState(w: World, slots: SlotCfg[], seed = 1): State {
     kilns: o('kiln').map((k) => ({ x: fp(k.x), y: fp(k.y), type: k.kiln!, owner: -1 })),
     stones: o('moonstone').map((k) => ({ x: fp(k.x), y: fp(k.y), owner: -1, prog: 0, progTeam: -1 })),
     beetle: { x: fp(beetle.x), rider: -1, tugBy: -1, tugT: 0, steps: 0 },
-    bolts: [], cTeam: -1, cT: 0, winner: -1, winBy: '', endTick: 0,
+    bolts: [], cTeam: -1, cT: 0, winner: -1, winBy: '', endTick: 0, calls: [{ slot: -1, t: 0 }, { slot: -1, t: 0 }],
   };
 }
 
@@ -185,6 +187,7 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
     const pressed = m & ~p.prev;
     p.prev = m;
     if (pressed & B.REPORT) ev.push({ e: 'report', tick, slot: p.slot });
+    if ((pressed & B.PING) && p.alive && p.form !== 'matriarch') ping(s, w, p, ev);
     if (!p.alive) {
       if (p.respawn > 0 && --p.respawn === 0) { placeAtSpawn(w, p); p.alive = true; p.shield = w.tun.shield; ev.push({ e: 'spawn', tick, slot: p.slot }); }
       continue;
@@ -273,6 +276,18 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
   if (bt.rider >= 0) {
     const r = s.players[bt.rider];
     r.x = bt.x; r.y = FLOOR - SADDLE; r.vx = 0; r.vy = 0; r.facing = r.team === 0 ? -1 : 1;
+  }
+
+  // 2b. pings: a call ends when the Matriarch arrives, the caller dies, either side runs out of time, or she dies
+  for (let tm = 0; tm < 2; tm++) {
+    const c = s.calls[tm]; if (c.slot < 0) continue;
+    const caller = s.players[c.slot], q = s.players.find((x) => x.team === tm && x.form === 'matriarch');
+    let end = '';
+    if (!caller.alive) end = 'caller_down';
+    else if (!q || !q.alive) end = 'matriarch_down';
+    else if (Math.abs(wdx(q.x, caller.x)) < t.pingAnswer && Math.abs(q.y - caller.y) < t.pingAnswer) end = 'answered';
+    else if (--c.t <= 0) end = 'expired';
+    if (end) { ev.push({ e: 'ping_end', tick, slot: c.slot, team: TEAM[tm], why: end }); c.slot = -1; c.t = 0; }
   }
 
   // 3. objectives: beetle mount/tug, pickups, deposits, kilns, stones
@@ -438,6 +453,22 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
 
   for (const e of ev) e.tick = tick;
   return ev;
+}
+
+/**
+ * A firefly asks its Matriarch to come by (protection, flipping a kiln...). She is busy while she is dead, diving,
+ * dueling the rival Matriarch, or already answering someone else; then the caller hears 'busy'. Pinging again cancels.
+ */
+function ping(s: State, w: World, p: Player, ev: Ev[]) {
+  const c = s.calls[p.team];
+  if (c.slot === p.slot) { c.slot = -1; c.t = 0; ev.push({ e: 'ping_end', tick: s.tick, slot: p.slot, team: TEAM[p.team], why: 'cancelled' }); return; }
+  const q = s.players.find((x) => x.team === p.team && x.form === 'matriarch');
+  const rival = s.players.find((x) => x.team !== p.team && x.form === 'matriarch');
+  const why = !q || !q.alive ? 'down' : c.slot >= 0 ? 'answering' : q.dive > 0 ? 'diving'
+    : rival && rival.alive && Math.abs(wdx(q.x, rival.x)) < w.tun.pingDuel && Math.abs(q.y - rival.y) < w.tun.pingDuel ? 'dueling' : '';
+  if (why) { ev.push({ e: 'ping', tick: s.tick, slot: p.slot, team: TEAM[p.team], ok: false, why }); return; }
+  c.slot = p.slot; c.t = w.tun.pingTicks;
+  ev.push({ e: 'ping', tick: s.tick, slot: p.slot, team: TEAM[p.team], ok: true, x: Math.round(p.x / FP), y: Math.round(p.y / FP) });
 }
 
 function mount(s: State, p: Player, ev: Ev[]) {

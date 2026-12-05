@@ -238,7 +238,7 @@ function onMessage(c: Client, raw: string) {
       const s = m.s | 0;
       if (!L.auth[s] || !Array.isArray(m.b) || m.b.length > 64) return;
       const f = m.f | 0; if (f < 1 || f > L.newest[s] + 1 + 64) return;
-      const b = m.b.map((x) => (x | 0) & 0xff);
+      const b = m.b.map((x) => (x | 0) & 0x1ff); // every bit in B (PING is 256)
       // keep only ticks this display is the authority for, and forward exactly those (in contiguous runs)
       let run: number[] = [], runF = 0;
       const flush = () => { if (run.length) for (const o of r!.displays) if (o !== c) send(o, { t: 'in', s, f: runF, b: run, a: typeof m.a === 'number' ? m.a : undefined }); run = []; };
@@ -264,7 +264,7 @@ function onMessage(c: Client, raw: string) {
       console.log(`[relay] report ${id}: ${note}`);
       return send(c, { t: 'saved', what: 'report', id });
     }
-    case 'p': { if (!r?.live || display) return; const s = r.claims.findIndex((k) => k?.by === c); if (s >= 0) send(r.claims[s]!.display, { t: 'p', s, b: (m.b | 0) & 0xff }); return; }
+    case 'p': { if (!r?.live || display) return; const s = r.claims.findIndex((k) => k?.by === c); if (s >= 0) send(r.claims[s]!.display, { t: 'p', s, b: (m.b | 0) & 0x1ff }); return; }
     case 'fb': { if (!r || !display) return; const k = r.claims[m.s | 0]; if (k && k.display === c && k.by.kind === 'phone') send(k.by, { t: 'fb', d: m.d, buzz: typeof m.buzz === 'number' ? m.buzz : undefined }); return; }
     case 'leave': leave(c); return;
   }

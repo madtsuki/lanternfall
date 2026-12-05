@@ -3,8 +3,8 @@ import { B } from '../sim/sim';
 
 export type Device = 'kb1' | 'kb2' | 'kbAny' | 'pad0' | 'pad1' | 'pad2' | 'pad3' | 'touch';
 
-const KB1: Record<string, number> = { KeyA: B.L, KeyD: B.R, KeyW: B.U, KeyS: B.D, KeyJ: B.JUMP, KeyK: B.ACT, Space: B.JUMP, KeyF: B.ACT };
-const KB2: Record<string, number> = { ArrowLeft: B.L, ArrowRight: B.R, ArrowUp: B.U, ArrowDown: B.D, Period: B.JUMP, Slash: B.ACT, Enter: B.JUMP, ShiftRight: B.ACT };
+const KB1: Record<string, number> = { KeyA: B.L, KeyD: B.R, KeyW: B.U, KeyS: B.D, KeyJ: B.JUMP, KeyK: B.ACT, Space: B.JUMP, KeyF: B.ACT, KeyQ: B.PING };
+const KB2: Record<string, number> = { ArrowLeft: B.L, ArrowRight: B.R, ArrowUp: B.U, ArrowDown: B.D, Period: B.JUMP, Slash: B.ACT, Enter: B.JUMP, ShiftRight: B.ACT, Quote: B.PING };
 const SOLO: Record<string, number> = { ...KB1, ...KB2, KeyZ: B.JUMP, KeyX: B.ACT };
 
 export class Input {
@@ -57,6 +57,7 @@ export class Input {
     if (ay > 0.5 || b(13)) m |= B.D;
     if (b(0)) m |= B.JUMP;
     if (b(1) || b(2) || b(5) || b(7)) m |= B.ACT;
+    if (b(3) || b(4)) m |= B.PING; // Y or LB: call your Matriarch
     if (b(9)) m |= B.START;
     return m;
   }
@@ -65,11 +66,11 @@ export class Input {
 
 const POS: Record<string, string> = {
   l: 'left-4 bottom-14', r: 'left-[136px] bottom-14', u: 'left-[76px] bottom-[116px]', d: 'left-[76px] bottom-0',
-  j: 'right-5 bottom-10 size-20 bg-[#3fbf6a]/55', a: 'right-28 bottom-24 size-[70px] bg-[#e5484d]/55',
+  j: 'right-5 bottom-10 size-20 bg-[#3fbf6a]/55', a: 'right-28 bottom-24 size-[70px] bg-[#e5484d]/55', p: 'right-5 bottom-[120px] size-14 bg-[#e8c547]/45 text-[13px]',
 };
 /** On-screen controls for touch devices. */
 export function mountTouch(el: HTMLElement, input: Input) {
-  const btns: [string, number, string][] = [['◀', B.L, 'l'], ['▶', B.R, 'r'], ['▲', B.U, 'u'], ['▼', B.D, 'd'], ['Jump', B.JUMP, 'j'], ['Act', B.ACT, 'a']];
+  const btns: [string, number, string][] = [['◀', B.L, 'l'], ['▶', B.R, 'r'], ['▲', B.U, 'u'], ['▼', B.D, 'd'], ['Jump', B.JUMP, 'j'], ['Act', B.ACT, 'a'], ['Ping', B.PING, 'p']];
   el.innerHTML = btns.map(([t, , c]) => `<button class="tb pointer-events-auto absolute grid size-16 touch-none select-none place-items-center rounded-full border-2 border-white/35 bg-[#0a141c]/55 text-[15px] font-bold text-white ${POS[c]}" data-c="${c}" type="button">${t}</button>`).join('');
   const held = new Map<number, number>();
   const update = () => { let m = 0; for (const v of held.values()) m |= v; input.setTouch(m); };

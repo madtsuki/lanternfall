@@ -24,7 +24,7 @@ function mulberry(seed: number) {
   return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
-type GoalKind = 'seed' | 'deposit' | 'kiln' | 'beetle' | 'stone' | 'hunt' | 'claim' | 'ride' | 'flee' | 'idle';
+type GoalKind = 'seed' | 'deposit' | 'kiln' | 'beetle' | 'stone' | 'hunt' | 'claim' | 'ride' | 'flee' | 'idle' | 'answer';
 interface Goal { k: GoalKind; x: number; y: number; target: number; score: number; hold?: number }
 
 export type BotMem = Record<string, unknown> & { goal: Goal; noise: number[]; hist: unknown[] };
@@ -45,6 +45,8 @@ export class Bot {
   private dodge = 0; private dodgeMask = 0; private calm = 0;
   /** duel fatigue: after a stalemate with the rival Matriarch, go do something else for a while */
   private duel = 0; private bored = 0; private boredOf = -1; private wary = -1;
+  /** ticks before this bot may ping its Matriarch again */
+  private pingCd = 0;
   private get lag() { return Math.max(3, Math.round(this.skill.reactionMs / 16.7)); }
   constructor(readonly slot: number, personalityId: string, tier: Tier, seed: number, readonly cheatVision = false) {
     this.p = personality(personalityId);
@@ -55,7 +57,7 @@ export class Bot {
   /** Everything act() mutates, so rollback netcode can rewind a bot with the state (AGENTS.md §3). */
   save(): BotMem {
     return { goal: { ...this.goal }, intent: this.intent, rs: this.rs, think: this.think, edge: this.edge, from: this.from, k: this.k, aligned: this.aligned, edgeNav: this.edgeNav,
-      stuck: this.stuck, lastX: this.lastX, noise: [this.noise[0], this.noise[1]], hist: this.hist.slice(), dodge: this.dodge, dodgeMask: this.dodgeMask, calm: this.calm, duel: this.duel, bored: this.bored, boredOf: this.boredOf, wary: this.wary };
+      stuck: this.stuck, lastX: this.lastX, noise: [this.noise[0], this.noise[1]], hist: this.hist.slice(), dodge: this.dodge, dodgeMask: this.dodgeMask, calm: this.calm, duel: this.duel, bored: this.bored, boredOf: this.boredOf, wary: this.wary, pingCd: this.pingCd };
   }
   load(m: BotMem) {
     Object.assign(this, m);
@@ -78,7 +80,26 @@ export class Bot {
     if (me.riding) return 0;
     let m = isWalker(me.form) ? this.walkTo(s, w, me, navs) : me.form === 'matriarch' ? this.matriarchAct(s, w, me) : this.emberAct(s, w, me);
     if (isWalker(me.form) && this.goal.k === 'kiln' && me.carrying) m |= B.U;
-    return m;
+    return m | this.maybePing(s, w, me);
+  }
+
+  /**
+   * Call the Matriarch over when she would help: an armed enemy closing on us while we carry a seed or hold a
+   * moonstone, or we bring a seed to a kiln our team doesn't own (she flips it by touch). Team players ping more.
+   */
+  private maybePing(s: State, w: World, me: Player): number {
+    if (this.pingCd > 0) { this.pingCd--; return 0; }
+    if (me.form === 'matriarch' || s.calls[me.team].slot >= 0) return 0;
+    const q = s.players.find((x) => x.team === me.team && x.form === 'matriarch');
+    if (!q || !q.alive || Math.abs(wdx(me.x, q.x)) + Math.abs(me.y - q.y) < fp(350)) return 0;
+    const near = (x: Player | { x: number; y: number }, r: number) => Math.abs(wdx(me.x, x.x)) < fp(r) && Math.abs(me.y - x.y) < fp(r);
+    const onStone = isWalker(me.form) && s.stones.some((st) => near(st, 40));
+    const threat = s.players.some((x) => x.team !== me.team && x.alive && (x.form === 'lance' || x.form === 'flare' || x.form === 'matriarch') && near(x, 260) && (this.cheatVision || visibleTo(s, w, me.team, x)));
+    const kilnNeed = me.carrying && !s.kilns.some((k) => k.owner === me.team) && s.kilns.some((k) => near(k, 120));
+    if (!((threat && (me.carrying || onStone)) || kilnNeed)) { this.pingCd = 15; return 0; }
+    if (this.rng() > 0.25 + this.p.teamwork * 0.6) { this.pingCd = 120; return 0; }
+    this.pingCd = 600;
+    return B.PING;
   }
 
   private chaos(): number {
@@ -177,9 +198,15 @@ export class Bot {
         else if (q.tug) v = 1.4;
         else if (q.form === 'matriarch') v = (0.2 + W.snuff) * (0.3 + this.p.aggression) * (me.form === 'matriarch' ? 0.8 : 0.45) * (0.4 + this.p.risk) * (this.bored > 0 && this.boredOf === q.slot ? 0.05 : 1);
         else if (q.form === 'lance' || q.form === 'flare') v = 0.5 * this.p.aggression;
+        // answering a ping means dealing with whoever threatens the caller
+        const call = s.calls[me.team];
+        if (me.form === 'matriarch' && call.slot >= 0) { const c = s.players[call.slot]; if (Math.abs(wdx(c.x, q.x)) < fp(260) && Math.abs(c.y - q.y) < fp(260)) v = Math.max(v, 3); }
         opts.push({ k: 'hunt', x: q.x, y: q.y, target: q.slot, score: v * near(dist(q.x, q.y)) });
       }
       if (me.form === 'matriarch') {
+        // a teammate pinged: go to them (the sim only lets the ping through when she isn't diving or dueling)
+        const call = s.calls[me.team];
+        if (call.slot >= 0) { const c = s.players[call.slot]; opts.push({ k: 'answer', x: c.x, y: c.y, target: call.slot, score: (1.2 + this.p.teamwork) * 1.4 * (danger >= 2.5 ? 0.5 : 1) }); }
         const owned = ownKilns.length;
         s.kilns.forEach((k, i) => {
           if (k.owner === me.team) return;
@@ -359,6 +386,7 @@ export class Bot {
       if (ay < fp(18) && ax < reach - fp(10)) return h | act;
       if (ax < diag && ay < diag && Math.abs(ax - ay) < fp(30)) return h | v | act;
     }
+    if (g.k === 'answer') { const c = s.players[g.target]; return this.fly(w, me, c.x, c.y - fp(30)); }
     if (g.k === 'claim') return this.fly(w, me, g.x, g.y - fp(20));
     if (g.k !== 'hunt' || g.target < 0) return this.fly(w, me, g.x || me.x, g.y || fp(300));
     const q = s.players[g.target], o = seen[g.target];

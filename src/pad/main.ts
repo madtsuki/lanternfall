@@ -134,7 +134,8 @@ function renderPad() {
   const [form, jump, action] = FORM[view?.form ?? sl.role] ?? FORM.glimmer;
   $('#who').innerHTML = `<span style="color:${COLORS[team]}">${team === 0 ? 'Dusk' : 'Dawn'} ${form}</span> · ${esc($('#me').textContent ?? '')}`;
   $<HTMLImageElement>('#crest').src = `ui/crest_${TEAM[team]}.svg`;
-  $('#status').textContent = !view ? 'Get ready…' : !view.alive ? 'Taken out: back in a moment' : view.riding ? 'Riding the beetle to your gate' : view.carrying ? 'Carrying a seed: bring it to your hearth' : 'Look for your name on the big screen';
+  $('#status').textContent = !view ? 'Get ready…' : !view.alive ? 'Taken out: back in a moment' : view.riding ? 'Riding the beetle to your gate' : view.call === 'coming' ? 'Your Matriarch is on her way' : view.call === 'busy' ? 'Your Matriarch is busy right now' : view.carrying ? 'Carrying a seed: bring it to your hearth' : 'Look for your name on the big screen';
+  $('#ping').hidden = (view?.form ?? sl.role) === 'matriarch';
   $('#padBg').style.background = `radial-gradient(120% 90% at 50% 120%, color-mix(in oklab, ${COLORS[team]} ${view && !view.alive ? 8 : 28}%, transparent), #03070c 70%)`;
   $('#jump').textContent = jump;
   $('#act').textContent = action;
@@ -147,7 +148,7 @@ function setMask(m: number) { if (m === mask) return; mask = m; net?.pad(m); }
 const update = () => setMask(stick | btns);
 
 const held = new Map<number, number>(); // pointer id -> button bit
-for (const [id, bit] of [['#jump', B.JUMP], ['#act', B.ACT]] as const) {
+for (const [id, bit] of [['#jump', B.JUMP], ['#act', B.ACT], ['#ping', B.PING]] as const) {
   const el = $(id);
   el.addEventListener('pointerdown', (e) => {
     e.preventDefault(); el.setPointerCapture(e.pointerId); held.set(e.pointerId, bit); el.dataset.on = '';
