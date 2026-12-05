@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0",
+  "version": "0.2.1",
   "units": "per tick @60Hz, px (sim stores 1/256 px fixed-point)",
   "tickRate": 60,
   "spawnShieldTicks": 120,
@@ -13,7 +13,7 @@
   "pod":       { "regrowTicks": 600, "maxSeeds": 2, "startSeeds": 2 },
   "hearth":    { "sockets": 16, "depositTicks": 60 },
   "beetle":    { "speed": 0.4, "tugTicks": 90 },
-  "moonstone": { "lightTicks": 240, "holdAllTicks": 900 },
+  "moonstone": { "lightTicks": 240, "holdAllTicks": 600 },
   "darkness":  { "cycleTicks": 5400, "revealRadius": 140 },
   "moonset":   { "startTicks": 18000, "depositMultiplier": 2, "beetleSpeedMultiplier": 1.5 }
 }

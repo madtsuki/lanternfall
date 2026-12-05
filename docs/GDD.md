@@ -30,7 +30,7 @@ Embers revert to Glimmers on death. Glimmers respawn on their hearth ledge after
 | **Snuff** (military) | Put out all 3 of the enemy Matriarch's wicks | Hunting, dogfights |
 | **Harvest** (economic) | Fill all 16 sockets of your hearth with glowseeds | Running relays under fire |
 | **Procession** (objective) | Ride the Lamp Beetle along the floor into your gate | Tug-of-war, escorts |
-| **Constellation** (control) — *new* | Light all 3 moonstones in your colour and hold them together for 5 s | King-of-the-hill, map splits |
+| **Constellation** (control) — *new* | Light all 3 moonstones in your colour and hold them together for 10 s | King-of-the-hill, map splits |
 
 **Moonset** (sudden death): after 5:00 every deposit counts double and the beetle walks 50% faster.
 
