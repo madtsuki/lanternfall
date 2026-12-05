@@ -257,7 +257,7 @@ function tipsForTick() {
   for (const l of locals) {
     const p = s.players[l.slot]; if (!p.alive) continue;
     const onStone = s.stones.some((st) => st.progTeam === p.team && st.prog > 0 && Math.abs(st.x - p.x) < 40 * 256 && Math.abs(st.y - p.y) < 30 * 256);
-    if (onStone) tip('stone', 'Lighting a moonstone: stay on it for 4 seconds. Light all three and hold them for 15 seconds to win (constellation).');
+    if (onStone) tip('stone', 'Lighting a moonstone: stay on it for 4 seconds. Light all three and hold them for 10 seconds to win (constellation).');
     if (p.carrying) tip('seed', 'Got a seed! Bring it to your hearth (16 fills it and wins), or hold Up at a kiln your Matriarch claimed to become a warrior.');
   }
 }
