@@ -45,7 +45,7 @@ Embers revert to Glimmers on death. Glimmers respawn on their hearth ledge after
 
 ## 5. Maps
 
-All maps are 48 × 27 tiles (40 px), 1920 × 1080 logical, wrap left to right, and are mirror-symmetric (only the left half is authored, in , which writes ). Each has 3 moonstones, 5 kilns (2 Lance, 2 Flare, 1 Gossamer in the centre), 7 seed pods and a beetle track along the whole floor with gates at each edge.
+All maps are 48 × 27 tiles (40 px), 1920 × 1080 logical, wrap left to right, and are mirror-symmetric (only the left half is authored, in `tools/gen-maps.mjs`, which writes `assets/maps/*.json`). Each has 3 moonstones, 5 kilns (2 Lance, 2 Flare, 1 Gossamer in the centre), 7 seed pods and a beetle track along the whole floor with gates at each edge.
 
 **Sheltered hearths.** Every hearth sits in an alcove: a stone wall on its outer (map-edge) side and a stone roof above, open toward the centre. A Matriarch can't wrap around the screen edge or drop in from above to catch carriers mid-deposit; she has to come in through the front, where defenders can see her.
 
@@ -55,7 +55,7 @@ All maps are 48 × 27 tiles (40 px), 1920 × 1080 logical, wrap left to right, a
 | **Hollow Oak** | Hearths low in the sides; a hollow stone trunk in the middle that the beetle walks through, Gossamer kiln on its crown, a moonstone high above. Short seed trips, so harvest is fast. |
 | **Firefly Steps** | Hearths at mid height; a ladder of branches up each side to moonstones on the top rungs; Gossamer kiln on a central stone shelf. |
 
-Unknown command: "test"
+`npm test` checks every map is mirror-symmetric and that a Glimmer (and a seed carrier) can reach every object and get back. `npx tsx tools/probe-map.ts <map>` shows how much bots use each pod, kiln and moonstone. The menu offers each map or Random; rooms play Night Garden for now.
 
 
 Did you mean this?
