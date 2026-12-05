@@ -89,7 +89,7 @@ export class Bot {
    */
   private maybePing(s: State, w: World, me: Player): number {
     if (this.pingCd > 0) { this.pingCd--; return 0; }
-    if (me.form === 'matriarch' || s.calls[me.team].slot >= 0) return 0;
+    if (me.form === 'matriarch' || me.ping > 0) return 0;
     const q = s.players.find((x) => x.team === me.team && x.form === 'matriarch');
     if (!q || !q.alive || Math.abs(wdx(me.x, q.x)) + Math.abs(me.y - q.y) < fp(350)) return 0;
     const near = (x: Player | { x: number; y: number }, r: number) => Math.abs(wdx(me.x, x.x)) < fp(r) && Math.abs(me.y - x.y) < fp(r);
@@ -199,14 +199,16 @@ export class Bot {
         else if (q.form === 'matriarch') v = (0.2 + W.snuff) * (0.3 + this.p.aggression) * (me.form === 'matriarch' ? 0.8 : 0.45) * (0.4 + this.p.risk) * (this.bored > 0 && this.boredOf === q.slot ? 0.05 : 1);
         else if (q.form === 'lance' || q.form === 'flare') v = 0.5 * this.p.aggression;
         // answering a ping means dealing with whoever threatens the caller
-        const call = s.calls[me.team];
-        if (me.form === 'matriarch' && call.slot >= 0) { const c = s.players[call.slot]; if (Math.abs(wdx(c.x, q.x)) < fp(260) && Math.abs(c.y - q.y) < fp(260)) v = Math.max(v, 3); }
+        if (me.form === 'matriarch' && s.players.some((c) => c.team === me.team && c.ping > 0 && Math.abs(wdx(c.x, q.x)) < fp(260) && Math.abs(c.y - q.y) < fp(260))) v = Math.max(v, 3);
         opts.push({ k: 'hunt', x: q.x, y: q.y, target: q.slot, score: v * near(dist(q.x, q.y)) });
       }
       if (me.form === 'matriarch') {
-        // a teammate pinged: go to them (the sim only lets the ping through when she isn't diving or dueling)
-        const call = s.calls[me.team];
-        if (call.slot >= 0) { const c = s.players[call.slot]; opts.push({ k: 'answer', x: c.x, y: c.y, target: call.slot, score: (1.2 + this.p.teamwork) * 1.4 * (danger >= 2.5 ? 0.5 : 1) }); }
+        // teammates pinged: go to one, the nearest and neediest first (a carrier or a moonstone holder in trouble)
+        for (const c of s.players) {
+          if (c.team !== me.team || c.ping <= 0 || !c.alive) continue;
+          const needy = c.carrying || c.riding || s.stones.some((st) => Math.abs(wdx(c.x, st.x)) < fp(40) && Math.abs(c.y - st.y) < fp(30)) ? 1.3 : 1;
+          opts.push({ k: 'answer', x: c.x, y: c.y, target: c.slot, score: (1.2 + this.p.teamwork) * 1.6 * needy * (danger >= 2.5 ? 0.5 : 1) / (1 + dist(c.x, c.y) / 1400) });
+        }
         const owned = ownKilns.length;
         s.kilns.forEach((k, i) => {
           if (k.owner === me.team) return;

@@ -271,7 +271,7 @@ test('branches are solid from below for flyers; walkers jump up through; Down si
   assert.ok(q.y > 480 * 256, 'holding Down did not sink the Matriarch through the branch');
 });
 
-test('ping: a firefly calls its Matriarch; busy when she is diving or answering; ends when she arrives', async () => {
+test('ping: any number of fireflies can ping at once, busy or not; arrival answers, a second ping cancels', async () => {
   const { lineup } = await import('../src/net/match');
   const w = makeWorld();
   const slots = lineup(9, 3, [{ team: 0, role: 'matriarch' }]);
@@ -280,25 +280,21 @@ test('ping: a firefly calls its Matriarch; busy when she is diving or answering;
   const [g1, g2] = s.players.filter((p) => p.team === 0 && p.role === 'glimmer');
   for (const p of s.players) if (p.team === 1) { p.alive = false; p.respawn = 9999; }
   q.x = 300 * 256; q.y = 200 * 256; g1.x = 1000 * 256; g2.x = 1200 * 256;
-  const tap = (who: { slot: number } | null, extra = 0) => { const m = new Array(slots.length).fill(0); if (who) m[who.slot] = B.PING | extra; q.y = 200 * 256; q.vy = 0; return step(s, m, w); };
-  let ev = tap(g1);
-  assert.ok(ev.some((e) => e.e === 'ping' && e.slot === g1.slot && e.ok), 'ping was not accepted');
-  assert.equal(s.calls[0].slot, g1.slot);
-  tap(null);
-  ev = tap(g2);
-  assert.ok(ev.some((e) => e.e === 'ping' && e.slot === g2.slot && !e.ok && e.why === 'answering'), 'second caller should hear busy');
-  tap(null);
-  ev = tap(g1);
-  assert.ok(ev.some((e) => e.e === 'ping_end' && e.why === 'cancelled') && s.calls[0].slot === -1, 'pinging again did not cancel');
-  tap(null);
-  // she dives: busy
-  const m = new Array(slots.length).fill(0); m[q.slot] = B.ACT | B.R; step(s, m, w);
-  ev = tap(g1);
-  assert.ok(ev.some((e) => e.e === 'ping' && !e.ok && e.why === 'diving'), 'a diving Matriarch should be busy');
-  for (let i = 0; i < 60; i++) tap(null);
-  ev = tap(g1); assert.ok(ev.some((e) => e.e === 'ping' && e.ok));
-  // she arrives: answered
-  q.x = g1.x; q.y = g1.y;
+  const tap = (who: { slot: number }[], extra = 0) => { const m = new Array(slots.length).fill(0); for (const x of who) m[x.slot] = B.PING; if (extra) m[q.slot] = extra; q.y = 200 * 256; q.vy = 0; return step(s, m, w); };
+  // she dives; both ping in that moment: both go through, flagged busy
+  tap([], B.ACT | B.R);
+  let ev = tap([g1, g2]);
+  assert.ok(g1.ping > 0 && g2.ping > 0, 'two fireflies could not ping at once');
+  assert.ok(ev.filter((e) => e.e === 'ping').every((e) => e.busy === 'diving'), 'pings during a dive should say she is busy');
+  tap([]);
+  ev = tap([g1]);
+  assert.ok(ev.some((e) => e.e === 'ping_end' && e.slot === g1.slot && e.why === 'cancelled') && g1.ping === 0 && g2.ping > 0, 'pinging again did not cancel only that ping');
+  // she arrives at g2: answered
+  q.x = g2.x; q.y = g2.y;
   ev = step(s, new Array(slots.length).fill(0), w);
-  assert.ok(ev.some((e) => e.e === 'ping_end' && e.why === 'answered') && s.calls[0].slot === -1, 'arrival did not answer the ping');
+  assert.ok(ev.some((e) => e.e === 'ping_end' && e.slot === g2.slot && e.why === 'answered') && g2.ping === 0, 'arrival did not answer the ping');
+  // an unanswered ping runs out
+  tap([g1]);
+  ev = []; for (let i = 0; i < w.tun.pingTicks + 2; i++) ev.push(...tap([]));
+  assert.ok(ev.some((e) => e.e === 'ping_end' && e.slot === g1.slot && e.why === 'expired'), 'ping never expired');
 });

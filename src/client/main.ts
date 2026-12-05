@@ -383,8 +383,8 @@ function narrate(ev: Ev[]) {
       case 'ping': {
         const sl = e.slot as number, tm = team(sl);
         const queenIsYou = s.players.some((q) => q.team === tm && q.form === 'matriarch' && you(q.slot));
-        if (e.ok) { if (you(sl)) toast('Ping sent: your Matriarch is coming', tm); else if (queenIsYou) toast(`${this_name(sl)} needs you: follow the gold ring`, tm); }
-        else if (you(sl)) toast(`Your Matriarch is busy (${BUSY[e.why as string] ?? e.why})`, tm);
+        if (you(sl)) toast(e.busy ? `Pinged, but your Matriarch is busy (${BUSY[e.busy as string] ?? e.busy})` : 'Pinged your Matriarch', tm);
+        else if (queenIsYou) toast(`${this_name(sl)} needs you`, tm);
       } break;
       case 'ping_end': if (you(e.slot as number) && e.why === 'expired') toast('Your ping ran out', team(e.slot as number)); break;
       case 'report': if (you(e.slot as number)) toast(`Report marked at ${Math.floor(s.tick / 3600)}:${String(Math.floor(s.tick / 60) % 60).padStart(2, '0')} in the match log.`); break;
@@ -608,11 +608,11 @@ function padFeedback(ev: Ev[]) {
   for (const e of ev) {
     if (e.e === 'kill') { buzz(e.victim as number, 300); buzz(e.by as number, 60); }
     else if (e.e === 'deposit' || e.e === 'transform' || e.e === 'beetle_mount') buzz(e.slot as number, 50);
-    else if (e.e === 'ping') { buzz(e.slot as number, e.ok ? 40 : 120); if (!e.ok) padBusy.set(e.slot as number, s.tick + 120); }
+    else if (e.e === 'ping') { buzz(e.slot as number, e.busy ? 120 : 40); if (e.busy) padBusy.set(e.slot as number, s.tick + 120); }
   }
   for (const i of phoneSlots) {
     const p = s.players[i];
-    const call = s.calls[p.team].slot === i ? 'coming' : (padBusy.get(i) ?? 0) > s.tick ? 'busy' : undefined;
+    const call = (padBusy.get(i) ?? 0) > s.tick ? 'busy' : p.ping > 0 ? 'coming' : undefined;
     const d: PadView = { team: p.team, form: p.form, alive: p.alive, carrying: !!p.carrying, riding: !!p.riding, ...(call ? { call } : {}) };
     const key = JSON.stringify(d), b = padBuzz.get(i);
     if (key === padSent.get(i) && !b) continue;
