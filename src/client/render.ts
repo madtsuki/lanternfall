@@ -190,7 +190,7 @@ export class Renderer {
     const dark = isDark(s, w);
     s.players.forEach((p, i) => {
       const sp = this.players[i], halo = this.halos[i];
-      const visible = p.alive && p.kiln < 0;
+      const visible = p.alive; // in a kiln too: upgrading is visible and hittable
       const seen = visibleTo(s, w, viewerTeam, p);
       sp.visible = visible && seen; halo.visible = sp.visible && (p.form === 'matriarch' || p.carrying || p.swift || dark);
       if (!sp.visible) return;
@@ -207,7 +207,8 @@ export class Renderer {
       const bob = p.onGround && p.vx !== 0 && p.form !== 'matriarch' ? -Math.abs(Math.sin(s.tick / 4)) * 2 : 0;
       sp.position.set(((ix / FP) % 1920 + 1920) % 1920, iy / FP + bob);
       sp.alpha = p.shield > 0 ? (s.tick >> 2) & 1 ? 0.35 : 0.9 : 1;
-      sp.tint = p.tug ? 0xffd0d0 : 0xffffff;
+      // inside a kiln: flickers warm while it transforms (and can still be hit)
+      sp.tint = p.tug ? 0xffd0d0 : p.kiln >= 0 ? ((s.tick >> 3) & 1 ? 0xffe08a : 0xffffff) : 0xffffff;
       halo.position.set(sp.x, sp.y - 16);
       halo.scale.set(p.carrying ? 0.6 : p.form === 'matriarch' ? 0.9 : 0.5);
       halo.tint = p.carrying ? SEED_COL : p.swift && p.form !== 'gossamer' ? 0x7fe8ff : TEAM_COL[p.team];

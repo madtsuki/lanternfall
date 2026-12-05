@@ -3,7 +3,7 @@
 // state is plain JSON. step() advances the state in place; clone with cloneState() to branch or roll back.
 import { World, FP, TILE, FLOOR, fp, fdiv, tileAt, wdx, wrapX, boxHit, strHash } from './world';
 
-export const SIM_VERSION = '0.13.0';
+export const SIM_VERSION = '0.14.0';
 export { B } from './bits';
 import { B } from './bits';
 export const TEAM = ['dusk', 'dawn'] as const;
@@ -364,7 +364,8 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
 
   // 4. combat
   const kill = (victim: Player, by: number, cause: string) => { if (victim.shield <= 0 && !kills.has(victim.slot)) kills.set(victim.slot, { by, cause }); };
-  const live = order.filter((p) => p.alive && p.kiln < 0);
+  // a firefly inside a kiln can't attack, but it can be hit: upgrading is a risk
+  const live = order.filter((p) => p.alive);
   const lanceBox = (a: Player): [number, number, number, number] => {
     const [hw, h] = DIMS[a.form];
     const half = t.lReach >> 1;
@@ -379,7 +380,7 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
     return [x, y, bw, bh];
   };
   for (const a of live) for (const b of live) {
-    if (a.team === b.team) continue;
+    if (a.team === b.team || a.kiln >= 0) continue;
     const [ahw, ah] = DIMS[a.form], [bhw2, bh2] = DIMS[b.form];
     if (a.form === 'matriarch' && b.form === 'matriarch') {
       // Matriarch duels are settled once per pair, so they never both die: one wins, or they bounce apart.
@@ -477,7 +478,7 @@ function mount(s: State, p: Player, ev: Ev[]) {
 function die(s: State, w: World, p: Player, by: number, cause: string, ev: Ev[], win: (t: number, b: WinBy) => void) {
   if (!p.alive) return;
   ev.push({ e: 'kill', tick: s.tick, victim: p.slot, by, cause, form: p.form, x: Math.round(p.x / FP), y: Math.round(p.y / FP) });
-  p.alive = false; p.dep = 0; p.dive = 0; p.strike = 0; p.kb = 0; p.vx = 0; p.vy = 0;
+  p.alive = false; p.dep = 0; p.dive = 0; p.strike = 0; p.kb = 0; p.vx = 0; p.vy = 0; p.kiln = -1; p.kilnT = 0;
   const bt = s.beetle;
   if (bt.tugBy === p.slot) { bt.tugBy = -1; bt.tugT = 0; }
   if (bt.rider === p.slot) {

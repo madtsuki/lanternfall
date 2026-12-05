@@ -18,7 +18,7 @@ export function observeAscii(s: State, w: World): string {
   put(s.beetle.x, 1040 * FP, 'B');
   s.bolts.forEach((b) => put(b.x, b.y + FP, b.team === 0 ? '~' : '='));
   for (const p of s.players) {
-    if (!p.alive || p.kiln >= 0) continue;
+    if (!p.alive) continue;
     const ch = FORM_CH[p.form];
     put(p.x, p.y, p.team === 0 ? ch : ch.toUpperCase());
   }

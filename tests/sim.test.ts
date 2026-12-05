@@ -298,3 +298,22 @@ test('ping: any number of fireflies can ping at once, busy or not; arrival answe
   ev = []; for (let i = 0; i < w.tun.pingTicks + 2; i++) ev.push(...tap([]));
   assert.ok(ev.some((e) => e.e === 'ping_end' && e.slot === g1.slot && e.why === 'expired'), 'ping never expired');
 });
+
+test('a firefly upgrading in a kiln can be hit', async () => {
+  const { lineup } = await import('../src/net/match');
+  const w = makeWorld();
+  const slots = lineup(10, 2, [{ team: 0, role: 'glimmer' }, { team: 1, role: 'matriarch' }]);
+  const s = createState(w, slots, 10);
+  const g = s.players.find((p) => p.team === 0 && p.role === 'glimmer')!, q = s.players.find((p) => p.team === 1 && p.role === 'matriarch')!;
+  for (const p of s.players) if (p !== g && p !== q) { p.alive = false; p.respawn = 9999; }
+  const ki = s.kilns.findIndex((k) => k.type === 'lance'); s.kilns[ki].owner = 0;
+  g.shield = 0; q.shield = 0; g.carrying = true; g.x = s.kilns[ki].x; g.y = s.kilns[ki].y;
+  const m = new Array(slots.length).fill(0); m[g.slot] = B.U; step(s, m, w);
+  assert.ok(g.kiln >= 0, 'did not enter the kiln');
+  // the Matriarch dives down onto the kiln
+  q.x = g.x; q.y = g.y - 80 * 256; q.vy = 0;
+  const ev = [];
+  for (let i = 0; i < 20 && g.alive; i++) { const mm = new Array(slots.length).fill(0); if (i === 0) mm[q.slot] = B.D | B.ACT; ev.push(...step(s, mm, w)); }
+  assert.ok(ev.some((e) => e.e === 'kill' && e.victim === g.slot), 'an upgrading firefly could not be hit');
+  assert.equal(g.kiln, -1); assert.equal(g.form, 'glimmer');
+});
