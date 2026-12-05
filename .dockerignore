@@ -1,0 +1,11 @@
+node_modules
+dist
+build
+logs
+.git
+.claude
+design
+*.log
+Dockerfile
+docker-compose.yml
+.dockerignore
