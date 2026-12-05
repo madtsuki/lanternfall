@@ -78,7 +78,8 @@ export class Bot {
     }
     this.hist.push(s.players.map((q) => ({ x: q.x, y: q.y, dive: q.dive, diveCd: q.diveCd, alive: q.alive })));
     if (this.hist.length > 40) this.hist.shift();
-    if (me.riding) return 0;
+    // walkers ride the beetle home; an Ember rides while that's still its best plan, and hops off when it isn't
+    if (me.riding) return isWalker(me.form) || this.goal.k === 'ride' || me.prev & B.JUMP ? 0 : B.JUMP;
     let m = isWalker(me.form) ? this.walkTo(s, w, me, navs) : me.form === 'matriarch' ? this.matriarchAct(s, w, me) : this.emberAct(s, w, me);
     if (isWalker(me.form) && this.goal.k === 'kiln' && me.carrying) m |= B.U;
     return m | this.maybePing(s, w, me);
@@ -186,7 +187,8 @@ export class Bot {
           for (const pod of s.pods) if (pod.seeds > 0) opts.push({ k: 'seed', x: pod.x, y: pod.y, target: -1, score: want * near(dist(pod.x, pod.y)) });
           for (const sd of s.loose) opts.push({ k: 'seed', x: sd.x, y: sd.y, target: -1, score: want * 1.2 * near(dist(sd.x, sd.y)) });
         }
-        if (!rider || rider.team === enemyTeam) opts.push({ k: 'beetle', x: s.beetle.x, y: FLOOR, target: -1, score: (0.1 + W.procession) * 0.6 * (0.5 + this.p.risk * 0.5) * (rider ? 1.6 : 1) * near(dist(s.beetle.x, FLOOR)) });
+        if (me.riding) opts.push({ k: 'ride', x: me.x, y: me.y, target: -1, score: (0.6 + W.procession) * 1.5 });
+        else if (!rider || rider.team === enemyTeam) opts.push({ k: 'beetle', x: s.beetle.x, y: FLOOR, target: -1, score: (0.1 + W.procession) * 0.6 * (0.5 + this.p.risk * 0.5) * (rider ? 1.6 : 1) * near(dist(s.beetle.x, FLOOR)) });
       }
       // a carrying Ember can't attack, so it doesn't hunt
       if (me.form === 'matriarch' || !me.carrying) for (const q of enemies) {
