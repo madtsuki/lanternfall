@@ -48,6 +48,8 @@ export class Bot {
   private duel = 0; private bored = 0; private boredOf = -1; private wary = -1;
   /** ticks before this bot may ping its Matriarch again */
   private pingCd = 0;
+  /** a kiln a teammate pinged us to, waiting by it: claim it even after the ping is answered (ticks left) */
+  private favor = -1; private favorT = 0;
   private get lag() { return Math.max(3, Math.round(this.skill.reactionMs / 16.7)); }
   constructor(readonly slot: number, personalityId: string, tier: Tier, seed: number, readonly cheatVision = false) {
     this.p = personality(personalityId);
@@ -58,7 +60,7 @@ export class Bot {
   /** Everything act() mutates, so rollback netcode can rewind a bot with the state (AGENTS.md §3). */
   save(): BotMem {
     return { goal: { ...this.goal }, intent: this.intent, rs: this.rs, think: this.think, edge: this.edge, from: this.from, k: this.k, aligned: this.aligned, edgeNav: this.edgeNav,
-      stuck: this.stuck, lastX: this.lastX, noise: [this.noise[0], this.noise[1]], hist: this.hist.slice(), dodge: this.dodge, dodgeMask: this.dodgeMask, calm: this.calm, duel: this.duel, bored: this.bored, boredOf: this.boredOf, wary: this.wary, pingCd: this.pingCd };
+      stuck: this.stuck, lastX: this.lastX, noise: [this.noise[0], this.noise[1]], hist: this.hist.slice(), dodge: this.dodge, dodgeMask: this.dodgeMask, calm: this.calm, duel: this.duel, bored: this.bored, boredOf: this.boredOf, wary: this.wary, pingCd: this.pingCd, favor: this.favor, favorT: this.favorT };
   }
   load(m: BotMem) {
     Object.assign(this, m);
@@ -68,6 +70,7 @@ export class Bot {
   act(s: State, w: World): number {
     const me = s.players[this.slot];
     if (!me.alive || me.kiln >= 0 || me.tug) { this.edge = null; return 0; }
+    if (this.favorT > 0) this.favorT--;
     if (this.p.policy === 'random-mask') return this.chaos();
     const navs = navsFor(w);
     if (--this.think <= 0) {
@@ -211,8 +214,18 @@ export class Bot {
         for (const c of s.players) {
           if (c.team !== me.team || c.ping <= 0 || !c.alive) continue;
           const needy = c.carrying || c.riding || s.stones.some((st) => Math.abs(wdx(c.x, st.x)) < fp(40) && Math.abs(c.y - st.y) < fp(30)) ? 1.3 : 1;
-          opts.push({ k: 'answer', x: c.x, y: c.y, target: c.slot, score: (1.2 + this.p.teamwork) * 1.6 * needy * (danger >= 2.5 ? 0.5 : 1) / (1 + dist(c.x, c.y) / 1400) });
+          const score = (1.2 + this.p.teamwork) * 1.6 * needy * (danger >= 2.5 ? 0.5 : 1) / (1 + dist(c.x, c.y) / 1400);
+          // waiting by a kiln we don't own: they most likely want it lit, so go and touch the kiln (which also brings
+          // her to them). Anyone threatening them still draws her through the hunt scores above.
+          const ki = s.kilns.findIndex((k) => k.owner !== me.team && Math.abs(wdx(c.x, k.x)) < fp(150) && Math.abs(c.y - k.y) < fp(110));
+          if (ki >= 0) { this.favor = ki; this.favorT = 360; opts.push({ k: 'claim', x: s.kilns[ki].x, y: s.kilns[ki].y, target: ki, score: score * 1.15 }); }
+          else opts.push({ k: 'answer', x: c.x, y: c.y, target: c.slot, score });
         }
+        // the ping ended when she got close, but the kiln they waited at is still not ours: finish the job
+        if (this.favorT > 0 && this.favor >= 0 && s.kilns[this.favor].owner !== me.team) {
+          const k = s.kilns[this.favor];
+          opts.push({ k: 'claim', x: k.x, y: k.y, target: this.favor, score: (1.2 + this.p.teamwork) * 1.6 * (danger >= 2.5 ? 0.5 : 1) / (1 + dist(k.x, k.y) / 1400) });
+        } else this.favor = -1;
         const owned = ownKilns.length;
         s.kilns.forEach((k, i) => {
           if (k.owner === me.team) return;
