@@ -53,11 +53,11 @@
         </div>
         <div class="flex flex-col gap-4 short:flex-1 short:gap-3">
         <div class="grid grid-cols-1 items-center gap-x-4 gap-y-2 sm:grid-cols-[auto_1fr]">
-          <label class="text-sm text-mute">Mode</label><div class="seg" data-k="mode"><button type="button" data-v="solo">Play vs bots</button><button type="button" data-v="couch">Couch 2P</button><button type="button" data-v="watch">Watch bots</button></div>
-          <label class="text-sm text-mute">Your team</label><div class="seg" data-k="team"><button type="button" data-v="0">Dusk</button><button type="button" data-v="1">Dawn</button></div>
-          <label class="text-sm text-mute">Your role</label><div class="seg" data-k="role"><button type="button" data-v="glimmer">Glimmer</button><button type="button" data-v="matriarch">Matriarch</button></div>
-          <label class="text-sm text-mute">Team size</label><div class="seg" data-k="size"><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button><button type="button" data-v="4">4</button><button type="button" data-v="5">5</button></div>
-          <label class="text-sm text-mute">Bot skill</label><div class="seg" data-k="tier"><button type="button" data-v="bronze">Bronze</button><button type="button" data-v="silver">Silver</button><button type="button" data-v="gold">Gold</button></div>
+          <label class="text-sm text-mute">Mode</label><div class="seg" data-k="mode"><button type="button" data-v="solo">Play vs bots</button><button type="button" data-v="couch">Couch 2P</button><button type="button" data-v="online">Online</button><button type="button" data-v="watch">Watch bots</button></div>
+          <label class="text-sm text-mute" data-offline>Your team</label><div class="seg" data-offline data-k="team"><button type="button" data-v="0">Dusk</button><button type="button" data-v="1">Dawn</button></div>
+          <label class="text-sm text-mute" data-offline>Your role</label><div class="seg" data-offline data-k="role"><button type="button" data-v="glimmer">Glimmer</button><button type="button" data-v="matriarch">Matriarch</button></div>
+          <label class="text-sm text-mute" data-offline>Team size</label><div class="seg" data-offline data-k="size"><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button><button type="button" data-v="4">4</button><button type="button" data-v="5">5</button></div>
+          <label class="text-sm text-mute" data-offline>Bot skill</label><div class="seg" data-offline data-k="tier"><button type="button" data-v="bronze">Bronze</button><button type="button" data-v="silver">Silver</button><button type="button" data-v="gold">Gold</button></div>
         </div>
         <p class="m-0 hidden text-center text-sm text-mute portrait:max-sm:block">Tip: turn your phone sideways for a bigger view.</p>
         <button id="play" class="btn btn-primary sticky bottom-3 z-10 shadow-[0_8px_24px_#000a] sm:static sm:shadow-none" type="button">Play</button>
@@ -75,8 +75,9 @@
           <ul class="my-1 list-disc space-y-1 pl-5">
             <li><b class="text-ink">Glimmer:</b> walk into pods to pick up a seed, walk into your hearth to deposit. Hold <b>up</b> at a kiln your Matriarch has claimed, while carrying a seed, to become a Lance or Flare Ember (warriors can fly and fight but can't carry seeds, ride or light stones) or a Gossamer (faster, still carries). Upgrades stack: a Gossamer that takes a seed to a weapon kiln keeps its speed, and an Ember can hold Up at the Gossamer kiln, no seed needed, to add speed. Armed fireflies can't carry seeds. When taken out you start over as a Glimmer. Touch the beetle to ride it to your gate; touch an enemy rider to tug them off. Stand on a moonstone for 4 s to light it for your team; hold all three for 15 s to win. Down + jump drops through branches.</li>
             <li><b class="text-ink">Matriarch:</b> flap to fly. Action dives the way you face; hold any direction while pressing action to dive that way: up, down or diagonally. A dive kills anything; against the rival Matriarch only a dive from clearly above lands. Touch kilns to claim them.</li>
-            <li><b class="text-ink">Esc</b> pause · <b class="text-ink">F1</b> debug overlay · <b class="text-ink">F8</b> mark a bug in the replay log · <b class="text-ink">1/2/3</b> speed when watching</li>
+            <li><b class="text-ink">Esc</b> pause · <b class="text-ink">F1</b> debug overlay · <b class="text-ink">F8</b> report a problem (saved with the replay) · <b class="text-ink">1/2/3</b> speed when watching</li>
           </ul>
+          <label class="mt-2 flex cursor-pointer items-start gap-2 text-ink"><input id="share" type="checkbox" class="mt-1 size-4 accent-seed"><span>Share my match logs to help balance the game. Logs hold inputs and a random player id, nothing personal.</span></label>
         </details>
         </div>
       </div>
@@ -88,11 +89,13 @@
       <div class="panel flex w-full max-w-sm flex-col gap-3 p-6 text-center">
         <h2 class="m-0 font-display text-4xl font-semibold">Paused</h2>
         <button class="btn btn-primary" data-act="resume" type="button">Resume</button>
-        <button class="btn" data-act="restart" type="button">Restart</button>
+        <button class="btn" data-act="restart" data-offline type="button">Restart</button>
+        <button class="btn" data-act="report" type="button">Report a problem</button>
         <button class="btn" data-act="copy" type="button">Copy match log</button>
         <button class="btn" data-act="download" type="button">Download match log</button>
         <button class="btn" data-act="menu" type="button">Main menu</button>
         <p class="m-0 text-[13px] text-mute">The log is the whole match: an agent can replay it to any tick.</p>
+        <p class="m-0 text-[13px] text-seed" data-online>Online matches keep running while this menu is open.</p>
       </div>
     </div>
   </section>
@@ -105,10 +108,65 @@
         <p id="endSub" class="m-0 text-mute"></p>
         <table id="endStats" class="mx-auto border-collapse text-sm [&_td]:px-3 [&_td]:py-0.5 [&_td]:text-right [&_th]:px-3 [&_th]:py-0.5 [&_th]:text-left [&_th]:font-normal [&_th]:text-mute"></table>
         <button class="btn btn-primary" data-act="restart" type="button">Rematch</button>
+        <p id="endNote" class="m-0 text-[13px] text-mute"></p>
         <button class="btn" data-act="copy" type="button">Copy match log</button>
         <button class="btn" data-act="download" type="button">Download match log</button>
         <button class="btn" data-act="menu" type="button">Main menu</button>
       </div>
+    </div>
+  </section>
+
+  <section id="lobby" hidden class="fixed inset-0 z-50 overflow-y-auto bg-night/60">
+    <div class="flex min-h-full items-center justify-center p-4">
+      <div class="panel flex w-full max-w-xl flex-col gap-4 p-5 sm:p-7">
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="m-0 font-display text-3xl font-semibold">Online</h2>
+          <button class="btn w-auto! min-h-9 px-3 py-1 text-base" data-act="lobbyBack" type="button">Back</button>
+        </div>
+        <label class="grid gap-1 text-sm text-mute">Your name
+          <input id="netName" maxlength="16" autocomplete="nickname" class="min-h-11 rounded-xl border border-white/15 bg-deep px-3 text-base text-ink focus-visible:outline-2 focus-visible:outline-seed">
+        </label>
+        <div id="lobbyJoin" class="grid gap-3 sm:grid-cols-2">
+          <div class="flex flex-col gap-2 rounded-xl bg-deep p-3">
+            <b class="font-display text-ink">Host a room</b>
+            <div class="seg" data-net="size"><button type="button" data-v="2">2v2</button><button type="button" data-v="3" aria-pressed="true">3v3</button><button type="button" data-v="4">4v4</button><button type="button" data-v="5">5v5</button></div>
+            <button class="btn btn-primary" data-act="host" type="button">Host</button>
+          </div>
+          <div class="flex flex-col gap-2 rounded-xl bg-deep p-3">
+            <b class="font-display text-ink">Join with a code</b>
+            <input id="netCode" maxlength="4" autocapitalize="characters" spellcheck="false" placeholder="ABCD" class="min-h-11 rounded-xl border border-white/15 bg-[#08121a] px-3 text-center font-display text-2xl tracking-[.3em] text-ink uppercase focus-visible:outline-2 focus-visible:outline-seed">
+            <button class="btn" data-act="join" type="button">Join</button>
+          </div>
+        </div>
+        <div id="lobbyRoom" hidden class="flex flex-col gap-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="text-sm text-mute">Room</span><b id="roomCode" class="font-display text-3xl tracking-[.2em] text-seed"></b>
+            <button class="btn w-auto! min-h-9 px-3 py-1 text-sm" data-act="invite" type="button">Copy invite link</button>
+            <div class="seg ml-auto" data-net="roomSize"><button type="button" data-v="2">2v2</button><button type="button" data-v="3">3v3</button><button type="button" data-v="4">4v4</button><button type="button" data-v="5">5v5</button></div>
+          </div>
+          <p class="m-0 text-sm text-mute">Pick a slot. Empty slots are played by bots on every screen, in lockstep.</p>
+          <div id="slots" class="grid grid-cols-2 gap-2"></div>
+          <p id="roomPlayers" class="m-0 text-sm text-mute"></p>
+          <button id="netStart" class="btn btn-primary" data-act="netStart" type="button">Start match</button>
+        </div>
+        <p id="netMsg" role="status" class="m-0 min-h-5 text-sm text-dawn"></p>
+        <details class="text-sm text-mute">
+          <summary class="cursor-pointer">Relay server</summary>
+          <input id="netUrl" spellcheck="false" class="mt-2 min-h-10 w-full rounded-xl border border-white/15 bg-deep px-3 font-mono text-sm text-ink">
+          <p class="mt-1 mb-0">Run one with <code class="text-ink">npm run relay</code>. Only inputs travel; every screen runs the same simulation and rolls back when a guess was wrong.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section id="report" hidden class="fixed inset-0 z-[60] overflow-y-auto bg-night/60">
+    <div class="flex min-h-full items-center justify-center p-4">
+      <form id="reportForm" class="panel flex w-full max-w-md flex-col gap-3 p-6">
+        <h2 class="m-0 font-display text-2xl font-semibold">Report a problem</h2>
+        <p class="m-0 text-sm text-mute">We save the exact moment in the match log, so it can be replayed to this tick.</p>
+        <textarea id="reportNote" rows="3" maxlength="500" placeholder="What went wrong?" class="rounded-xl border border-white/15 bg-deep p-3 text-ink focus-visible:outline-2 focus-visible:outline-seed"></textarea>
+        <div class="grid grid-cols-2 gap-2"><button class="btn" data-act="reportCancel" type="button">Cancel</button><button class="btn btn-primary" type="submit">Send</button></div>
+      </form>
     </div>
   </section>
 
