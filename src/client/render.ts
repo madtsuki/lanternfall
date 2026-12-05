@@ -166,7 +166,8 @@ export class Renderer {
     for (const p of s.players) if (p.dep > 0 && p.alive) ring(px(p.x), px(p.y) - 56, 13, p.dep / t.depositTicks, SEED_COL);
     for (const p of s.players) if (p.kiln >= 0) { const k = s.kilns[p.kiln]; ring(px(k.x), px(k.y) - 140, 16, 1 - p.kilnT / t.kilnTicks, TEAM_COL[p.team]); }
     if (s.cTeam >= 0) for (const st of s.stones) ring(px(st.x), px(st.y) - 50, 40, s.cT / t.stoneHold, TEAM_COL[s.cTeam]);
-    // pings: a small signal on the firefly itself (sparks circling it, a soft ripple), seen by its own team
+    // pings: a signal on the firefly itself (sparks circling it, a soft ripple) and a faint dashed thread from its
+    // Matriarch, seen by its own team
     for (const p of s.players) {
       if (p.ping <= 0 || !p.alive || (viewerTeam >= 0 && viewerTeam !== p.team) || !visibleTo(s, w, viewerTeam, p)) continue;
       const cx = px(p.x), cy = px(p.y) - px(dims(p.form)[1]) / 2, ph = (s.tick + p.slot * 7) / 60;
@@ -174,8 +175,15 @@ export class Renderer {
       g.circle(cx, cy, 14 + ripple * 16).stroke({ width: 2, color: PING_COL, alpha: 0.55 * (1 - ripple) });
       for (let k = 0; k < 3; k++) {
         const a = ph * Math.PI * 2 + (k * Math.PI * 2) / 3;
-        g.circle(cx + Math.cos(a) * 17, cy + Math.sin(a) * 9 - 4, 2.6).fill({ color: PING_COL, alpha: 0.9 });
+        g.circle(cx + Math.cos(a) * 18, cy + Math.sin(a) * 10 - 4, 3.2).fill({ color: PING_COL, alpha: 0.95 });
       }
+      const q = s.players.find((x) => x.team === p.team && x.form === 'matriarch');
+      if (!q?.alive) continue;
+      // dashes flow from her toward the caller
+      const qx = px(q.x), qy = px(q.y) - 15, ex = qx + wdx(q.x, p.x) / FP, len = Math.hypot(ex - qx, cy - qy);
+      if (len < 60) continue;
+      const ux = (ex - qx) / len, uy = (cy - qy) / len, off = (s.tick * 1.5) % 22;
+      for (let d = 24 + off; d < len - 24; d += 22) g.moveTo(qx + ux * d, qy + uy * d).lineTo(qx + ux * Math.min(d + 9, len - 24), qy + uy * Math.min(d + 9, len - 24)).stroke({ width: 2, color: PING_COL, alpha: 0.28 });
     }
 
     // players
