@@ -10,7 +10,7 @@ let fbs = 0, buzzes = 0;
 c.onRoom = (r) => console.log(`room ${r.code} playing=${r.playing} mine=${r.slots.findIndex((s) => s.mine)}`);
 c.onFb = (d, buzz) => { fbs++; if (buzz) buzzes++; if (fbs <= 3 || buzz) console.log('fb', JSON.stringify(d), buzz ?? ''); };
 c.onError = (m) => console.log('err', m);
-c.join(code, 'Bo');
+c.join(code, 'Bo', 'phone');
 setTimeout(() => c.claim(Number(slotArg)), 300);
 const moves = [B.L, B.L | B.JUMP, B.R, B.R | B.ACT, 0];
 let i = 0;

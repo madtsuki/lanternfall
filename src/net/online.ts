@@ -1,27 +1,29 @@
-// Client side of the relay: lobby state plus a RollbackSession once the match starts.
+// Client side of the relay: room state, plus a RollbackSession once a match starts on this display.
 // Uses the standard WebSocket, so it runs in browsers and in Node 22+ (tests, agents).
+// The same class serves displays (which run the match) and phones (which only send buttons).
 import { RollbackSession } from './rollback';
-import type { C2S, S2C, PadView } from './protocol';
+import type { C2S, S2C, PadView, Kind } from './protocol';
 
-type RoomMsg = Extract<S2C, { t: 'room' }>;
+export type RoomMsg = Extract<S2C, { t: 'room' }>;
 
 export class NetClient {
   private ws: WebSocket;
   private queue: string[] = [];
   room: RoomMsg | null = null;
   session: RollbackSession | null = null;
-  mine: number[] = [];
   closed = false;
   onRoom: (r: RoomMsg) => void = () => {};
   onStart: (s: RollbackSession, mine: number[]) => void = () => {};
+  /** display: a slot changes hands mid-match (already scheduled on the session) */
+  onHand: (slot: number, human: boolean, mine: boolean, name?: string) => void = () => {};
   onDrop: (slot: number, name: string) => void = () => {};
   onDesync: (tick: number) => void = () => {};
   onSaved: (what: string, id: string) => void = () => {};
   onError: (msg: string) => void = () => {};
   onClose: () => void = () => {};
-  // party mode
-  onGo: () => void = () => {};
+  /** display: a phone attached here holds these buttons */
   onPad: (slot: number, b: number) => void = () => {};
+  /** phone: what my firefly is doing */
   onFb: (d: PadView, buzz?: number) => void = () => {};
 
   constructor(readonly url: string) {
@@ -32,42 +34,42 @@ export class NetClient {
     this.ws.onerror = () => this.onError('Could not reach the relay server.');
   }
 
+  get kind(): Kind { return this.room?.me.kind ?? 'display'; }
+
   send(m: C2S) {
     if (this.closed) return;
     const s = JSON.stringify(m);
     if (this.ws.readyState === WebSocket.OPEN) this.ws.send(s); else this.queue.push(s);
   }
+  /** open a room; this client is its first display */
   create(name: string, size: number) { this.send({ t: 'create', name, size }); }
-  join(room: string, name: string) { this.send({ t: 'join', room, name }); }
-  claim(slot: number) { this.send({ t: 'claim', slot }); }
+  /** join as a display (shows and runs the match) or a phone (a controller attached to `display`) */
+  join(room: string, name: string, as: Kind = 'display', display?: number) { this.send({ t: 'join', room, name, as, display }); }
+  /** take a free slot (a display names the player; another name adds another player), or give back one you hold */
+  claim(slot: number, name?: string) { this.send({ t: 'claim', slot, name }); }
   size(size: number) { this.send({ t: 'size', size }); }
   start() { this.send({ t: 'start' }); }
-  report(note: string) { const s = this.session; if (s) this.send({ t: 'report', tick: s.s.tick, slot: this.mine[0] ?? -1, note }); }
-  /** party: open a room as its screen */
-  screen(size: number) { this.send({ t: 'screen', size }); }
-  /** party phone: the buttons held right now */
+  report(note: string, slot = -1) { const s = this.session; if (s) this.send({ t: 'report', tick: s.s.tick, slot, note }); }
+  /** phone: the buttons held right now */
   pad(b: number) { this.send({ t: 'p', b }); }
-  /** party screen: tell the phone on `slot` about its firefly */
+  /** display: tell the phone on `slot` about its firefly */
   fb(slot: number, d: PadView, buzz?: number) { this.send({ t: 'fb', s: slot, d, buzz }); }
-  /** party screen: the match is over */
-  over() { this.send({ t: 'over' }); }
   close() { if (!this.closed) { this.send({ t: 'leave' }); this.ws.close(); this.closed = true; } }
 
   private handle(m: S2C) {
     switch (m.t) {
       case 'room': this.room = m; this.onRoom(m); break;
       case 'start': {
-        this.mine = m.mine;
         const s = new RollbackSession(m.header, m.mine, { delay: m.delay, send: (x) => this.send(x) });
         s.onHash = (tick, h) => this.send({ t: 'hash', tick, h });
         this.session = s; this.onStart(s, m.mine); break;
       }
       case 'in': this.session?.receive(m); break;
+      case 'hand': this.session?.schedule(m.s, m.human, m.at, m.mine, m.name); this.onHand(m.s, m.human, m.mine, m.name); break;
       case 'drop': this.onDrop(m.slot, m.name); break;
       case 'desync': this.session?.mark(-1, 'desync', `relay reported a desync at tick ${m.tick}`); this.onDesync(m.tick); break;
       case 'saved': this.onSaved(m.what, m.id); break;
       case 'err': this.onError(m.msg); break;
-      case 'go': this.onGo(); break;
       case 'p': this.onPad(m.s, m.b); break;
       case 'fb': this.onFb(m.d, m.buzz); break;
     }

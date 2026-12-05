@@ -3,6 +3,7 @@
 import { World, makeWorld } from '../sim/world';
 import { State, Ev, SlotCfg, Team, createState, step, hashState, SIM_VERSION, TEAM } from '../sim/sim';
 import { Bot, Tier, pickBots } from '../ai/bot';
+import { Handovers, freshBot } from './handover';
 
 export interface SlotSpec extends SlotCfg { kind: 'human' | 'bot'; bot?: string; tier?: Tier; device?: string }
 export interface Header {
@@ -38,12 +39,15 @@ export class Match {
   readonly log: LogLine[] = [];
   readonly inputs: number[];
   private last: number[];
+  /** slots changing hands mid-match: applied at their tick, recorded as markers */
+  readonly handovers: Handovers;
   constructor(readonly header: Header, w?: World) {
     this.w = w ?? makeWorld();
     this.s = createState(this.w, header.slots, header.seed);
     this.bots = header.slots.map((sl, i) => sl.kind === 'bot' ? new Bot(i, sl.bot ?? 'opportunist', sl.tier ?? 'silver', header.seed) : null);
     this.inputs = header.slots.map(() => 0);
     this.last = header.slots.map(() => -1);
+    this.handovers = new Handovers(header.slots.map((sl) => sl.kind === 'human'));
     this.log.push(header);
   }
   static create(seed: number, slots: SlotSpec[], platform = 'node'): Match {
@@ -55,6 +59,10 @@ export class Match {
   tick(human: (slot: number) => number = () => 0): Ev[] {
     const { s, w } = this;
     if (s.winner >= 0) return [];
+    for (const h of this.handovers.at(s.tick + 1)) {
+      this.bots[h.slot] = h.human ? null : freshBot(h.slot, this.header.slots[h.slot], this.header.seed, h.tick);
+      this.log.push({ t: 'marker', tick: h.tick, slot: h.slot, kind: h.human ? 'takeover' : 'release', note: h.note });
+    }
     for (let i = 0; i < this.inputs.length; i++) {
       const b = this.bots[i];
       this.inputs[i] = b ? b.act(s, w) : human(i);
@@ -75,14 +83,12 @@ export class Match {
   }
 
   /**
-   * Hand a slot to a human mid-match, or give it back to its bot (party mode: a phone joins or leaves).
-   * Replays stay exact because every slot's input is logged, bot or not; a marker records the change.
+   * Hand `slot` to a human (or back to its bot) from tick `at` on. Replays stay exact because every slot's input is
+   * logged, bot or not; a marker records the change.
    */
-  setHuman(slot: number, human: boolean, note?: string) {
-    const sl = this.header.slots[slot];
-    if (human === !this.bots[slot]) return;
-    this.bots[slot] = human ? null : new Bot(slot, sl.bot ?? 'opportunist', sl.tier ?? 'silver', this.header.seed + this.s.tick);
-    this.mark(slot, human ? 'takeover' : 'release', note);
+  schedule(slot: number, human: boolean, at: number, note?: string) {
+    if (at <= this.s.tick) throw new Error(`handover at ${at} but the match is already at ${this.s.tick}`);
+    this.handovers.add({ tick: at, slot, human, note });
   }
 
   mark(slot: number, kind: string, note?: string) { this.log.push({ t: 'marker', tick: this.s.tick, slot, kind, note }); }

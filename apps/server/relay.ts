@@ -9,7 +9,7 @@ import { randomInt, randomBytes } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
 import { WebSocketServer, WebSocket } from 'ws';
 import { Match, lineup, SlotSpec } from '../../src/net/match';
-import { C2S, S2C, LobbySlot, DEFAULT_DELAY, ROOM_ALPHABET, PROTOCOL } from '../../src/net/protocol';
+import { C2S, S2C, Kind, LobbySlot, DEFAULT_DELAY, HANDOVER_MARGIN, ROOM_ALPHABET, PROTOCOL } from '../../src/net/protocol';
 import type { Team } from '../../src/sim/sim';
 
 const PORT = Number(process.env.PORT ?? 8787);
@@ -22,19 +22,25 @@ const LAN = (() => {
 })();
 for (const d of ['', 'matches', 'reports', 'uploads']) mkdirSync(join(LOG_DIR, d), { recursive: true });
 
-interface Client { ws: WebSocket; name: string; room: Room | null }
-interface Live { m: Match; inp: number[][]; newest: number[]; owner: (Client | null)[]; dropped: boolean[]; hashes: Map<number, string>; pending: Map<number, string[]>; desynced: boolean; saved: boolean }
+interface Client { ws: WebSocket; name: string; room: Room | null; kind: Kind; id: number; attach: Client | null }
+/** who plays a slot: `by` claimed it (a display's own player, or a phone); `display` runs its input */
+interface Claim { by: Client; name: string; display: Client }
+interface Live {
+  m: Match; inp: number[][]; newest: number[];
+  /** per slot, which display sends its input from which tick on (null = a bot) */
+  auth: { from: number; c: Client | null }[][];
+  clock: number; hashes: Map<number, string>; pending: Map<number, string[]>; desynced: boolean; saved: boolean;
+}
 
 class Room {
   size = 3;
-  claims: (Client | null)[] = [];
+  claims: (Claim | null)[] = [];
   members: Client[] = [];
   live: Live | null = null;
-  /** party room: `host` is the screen, which runs the match; members are phones */
-  party = false;
-  playing = false;
+  nextId = 1;
   constructor(readonly code: string, public host: Client) { this.resize(3); }
 
+  get displays(): Client[] { return this.members.filter((m) => m.kind === 'display'); }
   layout(): { team: Team; role: 'matriarch' | 'glimmer' }[] {
     const out: { team: Team; role: 'matriarch' | 'glimmer' }[] = [];
     for (const team of [0, 1] as Team[]) { out.push({ team, role: 'matriarch' }); for (let i = 1; i < this.size; i++) out.push({ team, role: 'glimmer' }); }
@@ -45,20 +51,29 @@ class Room {
     const old = this.claims; const lay = this.layout();
     this.claims = lay.map(() => null);
     // keep each claim on the same team and role where it still fits
-    const keep = old.map((c, i) => ({ c, i })).filter((x) => x.c);
-    const oldLay = Array.from({ length: old.length }, (_, i) => ({ team: (i < old.length / 2 ? 0 : 1) as Team, role: i % (old.length / 2) === 0 ? 'matriarch' : 'glimmer' }));
-    for (const { c, i } of keep) {
-      const want = oldLay[i];
+    const half = old.length / 2;
+    old.forEach((c, i) => {
+      if (!c) return;
+      const want = { team: i < half ? 0 : 1, role: i % half === 0 ? 'matriarch' : 'glimmer' };
       const j = lay.findIndex((l, k) => l.team === want.team && l.role === want.role && !this.claims[k]);
       if (j >= 0) this.claims[j] = c;
-    }
+    });
   }
   broadcastLobby() {
     const lay = this.layout();
+    const displays = this.displays;
     for (const c of this.members) {
-      const slots: LobbySlot[] = lay.map((l, i) => ({ ...l, owner: this.claims[i]?.name, mine: this.claims[i] === c }));
-      const players = this.members.filter((m) => !(this.party && m === this.host)).map((m) => m.name);
-      send(c, { t: 'room', code: this.code, host: c === this.host, size: this.size, slots, players, ...(this.party ? { party: true, playing: this.playing, lan: LAN } : {}) });
+      const slots: LobbySlot[] = lay.map((l, i) => {
+        const k = this.claims[i];
+        return k ? { ...l, owner: k.name, display: k.display.id, phone: k.by.kind === 'phone', mine: k.by === c } : { ...l };
+      });
+      send(c, {
+        t: 'room', code: this.code, host: c === this.host, size: this.size, slots,
+        players: this.members.filter((m) => m.kind === 'phone').map((m) => m.name),
+        displays: displays.map((d) => ({ id: d.id, label: d.name, me: d === c, host: d === this.host })),
+        me: { kind: c.kind, display: c.kind === 'display' ? c.id : c.attach?.id ?? 0 },
+        playing: !!this.live, lan: LAN,
+      });
     }
   }
 }
@@ -67,62 +82,86 @@ const rooms = new Map<string, Room>();
 const send = (c: Client, m: S2C) => { if (c.ws.readyState === WebSocket.OPEN) c.ws.send(JSON.stringify(m)); };
 const err = (c: Client, msg: string) => send(c, { t: 'err', msg });
 const newCode = () => { let s = ''; do { s = Array.from({ length: 4 }, () => ROOM_ALPHABET[randomInt(ROOM_ALPHABET.length)]).join(''); } while (rooms.has(s)); return s; };
-const cleanName = (n: unknown) => String(n ?? '').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 16) || 'Player';
+const cleanName = (n: unknown) => String(n ?? '').replace(/[^\p{L}\p{N} _.'-]/gu, '').trim().slice(0, 16) || 'Player';
 const stamp = () => new Date().toISOString().replace(/[:.]/g, '-');
+const authAt = (L: Live, s: number, t: number) => { let c: Client | null = null; for (const a of L.auth[s]) if (a.from <= t) c = a.c; return c; };
+
+/** a tick no display has simulated yet: every display applies the handover there */
+function handoverTick(L: Live): number { return Math.max(L.clock, L.m.s.tick, ...L.newest) + HANDOVER_MARGIN; }
+
+/** a free slot gets a player: before the match, or mid-match (taking over its bot) */
+function take(r: Room, i: number, k: Claim) {
+  r.claims[i] = k;
+  const L = r.live; if (!L) return;
+  const at = handoverTick(L);
+  L.m.schedule(i, true, at, k.name);
+  L.auth[i].push({ from: at, c: k.display });
+  L.newest[i] = Math.max(L.newest[i], at - 1);
+  for (const d of r.displays) send(d, { t: 'hand', s: i, human: true, at, mine: d === k.display, name: k.name });
+}
+
+/** a player gives a slot back (or leaves): before the match it is just free; mid-match its bot takes over */
+function release(r: Room, i: number, displayGone: boolean) {
+  const k = r.claims[i]; if (!k) return;
+  r.claims[i] = null;
+  const L = r.live; if (!L) return;
+  const at = handoverTick(L);
+  L.m.schedule(i, false, at);
+  L.auth[i].push({ from: at, c: null });
+  for (const d of r.displays) send(d, { t: 'hand', s: i, human: false, at, mine: false });
+  for (const m of r.members) send(m, { t: 'drop', slot: i, name: k.name });
+  if (displayGone && L.newest[i] < at - 1) { // nobody is left to send its last inputs: they are empty
+    const f = L.newest[i] + 1, b = new Array(at - f).fill(0);
+    for (let x = 0; x < b.length; x++) if (L.inp[i][f + x] === undefined) L.inp[i][f + x] = 0;
+    L.newest[i] = at - 1;
+    for (const d of r.displays) send(d, { t: 'in', s: i, f, b });
+  }
+}
 
 function leave(c: Client) {
   const r = c.room; if (!r) return;
   c.room = null;
-  if (r.party && r.host === c) { // the screen is the match: without it the room is over
-    for (const m of r.members) if (m !== c) { m.room = null; err(m, 'The screen closed the room.'); }
-    rooms.delete(r.code); return;
-  }
   r.members = r.members.filter((m) => m !== c);
-  r.claims = r.claims.map((x) => x === c ? null : x);
-  if (r.host === c && r.members.length) r.host = r.members[0];
-  if (r.live) {
-    const L = r.live;
-    L.owner.forEach((o, i) => { if (o === c) { L.dropped[i] = true; L.owner[i] = null; for (const m of r.members) send(m, { t: 'drop', slot: i, name: c.name }); } });
-    feedDropped(r);
+  if (c.kind === 'display') {
+    r.claims.forEach((k, i) => { if (k && k.display === c) release(r, i, true); });
+    const left = r.displays;
+    if (!left.length) {
+      for (const m of r.members) { m.room = null; err(m, 'The last screen left, so the room closed.'); }
+      saveMatch(r, 'abandoned'); rooms.delete(r.code); return;
+    }
+    if (r.host === c) r.host = left[0];
+    for (const m of r.members) if (m.attach === c) m.attach = r.host;
+  } else {
+    r.claims.forEach((k, i) => { if (k && k.by === c) release(r, i, false); });
   }
-  if (!r.members.length) { saveMatch(r, 'abandoned'); rooms.delete(r.code); return; }
-  if (!r.live) r.broadcastLobby();
+  if (r.live) advance(r);
+  r.broadcastLobby();
 }
 
 function start(r: Room) {
-  if (!r.claims.some(Boolean)) return err(r.host, 'Claim at least one slot first.');
   const seed = randomInt(1, 2 ** 31);
   const slots: SlotSpec[] = lineup(seed, r.size, [], ['silver', 'silver']);
-  r.claims.forEach((c, i) => { if (c) slots[i] = { team: slots[i].team, role: slots[i].role, kind: 'human', device: 'net' }; });
+  // a claimed slot keeps its bot's name and tier: that bot takes over if the player leaves
+  r.claims.forEach((k, i) => { if (k) slots[i] = { ...slots[i], kind: 'human', device: k.by.kind === 'phone' ? 'phone' : 'net' }; });
   const m = Match.create(seed, slots, 'relay');
   m.header.created = new Date().toISOString();
-  const n = slots.length;
-  r.live = { m, inp: slots.map(() => []), newest: new Array(n).fill(0), owner: [...r.claims], dropped: new Array(n).fill(false), hashes: new Map(), pending: new Map(), desynced: false, saved: false };
-  for (const c of r.members) send(c, { t: 'start', header: m.header, mine: r.claims.flatMap((x, i) => x === c ? [i] : []), delay: DEFAULT_DELAY });
+  r.live = {
+    m, inp: slots.map(() => []), newest: slots.map(() => 0), auth: r.claims.map((k) => [{ from: 1, c: k?.display ?? null }]),
+    clock: 0, hashes: new Map(), pending: new Map(), desynced: false, saved: false,
+  };
+  for (const d of r.displays) send(d, { t: 'start', header: m.header, mine: r.claims.flatMap((k, i) => k?.display === d ? [i] : []), delay: DEFAULT_DELAY });
+  r.broadcastLobby();
 }
 
-/** a player who left keeps "sending" empty input, so nobody waits on them */
-function feedDropped(r: Room) {
-  const L = r.live!; const slots = L.m.header.slots;
-  let target = 0;
-  slots.forEach((s, i) => { if (s.kind === 'human' && !L.dropped[i]) target = Math.max(target, L.newest[i]); });
-  slots.forEach((s, i) => {
-    if (!L.dropped[i] || L.newest[i] >= target) return;
-    const f = L.newest[i] + 1, b = new Array(target - L.newest[i]).fill(0);
-    for (let k = 0; k < b.length; k++) L.inp[i][f + k] = 0;
-    L.newest[i] = target;
-    for (const m of r.members) send(m, { t: 'in', s: i, f, b });
-  });
-  advance(r);
-}
-
-/** step the canonical match as far as every human input allows */
+/** step the canonical match as far as every human input allows (and, with no humans, as far as the displays are) */
 function advance(r: Room) {
-  const L = r.live!; const { m } = L; const slots = m.header.slots;
+  const L = r.live!; const { m } = L;
+  const horizon = Math.max(L.clock, ...L.newest);
   while (m.s.winner < 0) {
     const t = m.s.tick + 1;
-    if (slots.some((s, i) => s.kind === 'human' && L.inp[i][t] === undefined)) break;
-    m.tick((slot) => L.inp[slot][t]);
+    if (t > horizon) break;
+    if (m.header.slots.some((_, i) => m.handovers.humanAt(i, t) && L.inp[i][t] === undefined)) break;
+    m.tick((slot) => L.inp[slot][t] ?? 0);
     const last = m.log[m.log.length - 1];
     if (last.t === 'hash') { L.hashes.set(last.tick, last.h); L.hashes.delete(last.tick - 60 * 30); for (const h of L.pending.get(last.tick) ?? []) check(r, last.tick, h); L.pending.delete(last.tick); }
   }
@@ -157,55 +196,62 @@ function onMessage(c: Client, raw: string) {
   let m: C2S;
   try { m = JSON.parse(raw) as C2S; } catch { return; }
   const r = c.room;
+  const display = c.kind === 'display';
   switch (m.t) {
     case 'create': {
-      leave(c); c.name = cleanName(m.name);
+      leave(c); c.name = cleanName(m.name); c.kind = 'display'; c.attach = null;
       const room = new Room(newCode(), c); rooms.set(room.code, room);
-      room.resize(m.size); room.members.push(c); c.room = room; room.broadcastLobby(); return;
-    }
-    case 'screen': {
-      leave(c); c.name = 'Screen';
-      const room = new Room(newCode(), c); room.party = true; rooms.set(room.code, room);
+      c.id = room.nextId++;
       room.resize(m.size); room.members.push(c); c.room = room; room.broadcastLobby(); return;
     }
     case 'join': {
       const room = rooms.get(String(m.room ?? '').toUpperCase().trim());
       if (!room) return err(c, 'No room with that code.');
-      if (room.live) return err(c, 'That match has already started.');
-      if (room.members.length >= (room.party ? 11 : 10)) return err(c, 'That room is full.');
-      leave(c); c.name = cleanName(m.name);
+      const kind: Kind = m.as === 'phone' ? 'phone' : 'display';
+      if (kind === 'display' && room.live) return err(c, 'A match is on. Join from a phone now, or join this screen after the match.');
+      if (room.members.length >= 16) return err(c, 'That room is full.');
+      leave(c); c.name = cleanName(m.name); c.kind = kind;
+      if (kind === 'display') { c.id = room.nextId++; c.attach = null; }
+      else { c.id = 0; c.attach = room.displays.find((d) => d.id === m.display) ?? room.host; }
       room.members.push(c); c.room = room; room.broadcastLobby(); return;
     }
     case 'claim': {
-      if (!r || r.live || (r.party && r.host === c)) return; // party phones may take over a bot mid-match
+      if (!r) return;
       const i = m.slot | 0; if (i < 0 || i >= r.claims.length) return;
-      if (r.claims[i] === c) r.claims[i] = null;
-      else if (!r.claims[i]) { r.claims = r.claims.map((x) => x === c ? null : x); r.claims[i] = c; } // one slot per browser for now
+      const k = r.claims[i];
+      if (k) { if (k.by === c) { release(r, i, false); if (r.live) advance(r); r.broadcastLobby(); } return; } // give it back
+      const name = display ? cleanName(m.name ?? c.name) : c.name;
+      // one slot per phone, and per named player on a display: taking a new one moves them
+      r.claims.forEach((x, j) => { if (x && x.by === c && (!display || x.name === name)) release(r, j, false); });
+      const host = display ? c : c.attach ?? r.host;
+      take(r, i, { by: c, name, display: host });
+      if (r.live) advance(r);
       r.broadcastLobby(); return;
     }
-    case 'size': if (r && !r.live && !r.playing && (r.host === c || r.party)) { r.resize(m.size); r.broadcastLobby(); } return;
-    case 'start':
-      if (r?.party) { // any phone can start; the screen runs the match
-        if (r.playing) return;
-        if (!r.claims.some(Boolean)) return err(c, 'Take a slot first.');
-        r.playing = true; send(r.host, { t: 'go' }); r.broadcastLobby(); return;
-      }
-      if (r && !r.live && r.host === c) start(r); return;
-    case 'p': { if (!r?.party || !r.playing) return; const s = r.claims.indexOf(c); if (s >= 0) send(r.host, { t: 'p', s, b: (m.b | 0) & 0xff }); return; }
-    case 'fb': { if (!r?.party || r.host !== c) return; const o = r.claims[m.s | 0]; if (o) send(o, { t: 'fb', d: m.d, buzz: typeof m.buzz === 'number' ? m.buzz : undefined }); return; }
-    case 'over': if (r?.party && r.host === c && r.playing) { r.playing = false; r.broadcastLobby(); } return;
+    case 'size': if (r && !r.live) { r.resize(m.size); r.broadcastLobby(); } return;
+    case 'start': if (r && !r.live) start(r); return;
     case 'in': {
-      const L = r?.live; if (!L) return;
+      const L = r?.live; if (!L || !display) return;
       const s = m.s | 0;
-      if (L.owner[s] !== c || !Array.isArray(m.b) || m.b.length > 64) return;
+      if (!L.auth[s] || !Array.isArray(m.b) || m.b.length > 64) return;
       const f = m.f | 0; if (f < 1 || f > L.newest[s] + 1 + 64) return;
       const b = m.b.map((x) => (x | 0) & 0xff);
-      for (let k = 0; k < b.length; k++) if (L.inp[s][f + k] === undefined) { L.inp[s][f + k] = b[k]; L.newest[s] = Math.max(L.newest[s], f + k); }
-      for (const o of r!.members) if (o !== c) send(o, { t: 'in', s, f, b, a: typeof m.a === 'number' ? m.a : undefined });
-      feedDropped(r!);
+      // keep only ticks this display is the authority for, and forward exactly those (in contiguous runs)
+      let run: number[] = [], runF = 0;
+      const flush = () => { if (run.length) for (const o of r!.displays) if (o !== c) send(o, { t: 'in', s, f: runF, b: run, a: typeof m.a === 'number' ? m.a : undefined }); run = []; };
+      for (let k = 0; k < b.length; k++) {
+        const t = f + k;
+        if (L.inp[s][t] !== undefined || authAt(L, s, t) !== c || !L.m.handovers.humanAt(s, t)) { flush(); continue; }
+        L.inp[s][t] = b[k]; L.newest[s] = Math.max(L.newest[s], t);
+        if (!run.length) runF = t;
+        run.push(b[k]);
+      }
+      flush();
+      advance(r!);
       return;
     }
-    case 'hash': { const L = r?.live; if (L && Number.isInteger(m.tick) && typeof m.h === 'string') check(r!, m.tick, m.h); return; }
+    case 'clk': { const L = r?.live; if (L && display && Number.isInteger(m.f)) { L.clock = Math.max(L.clock, Math.min(m.f, L.m.s.tick + 600)); advance(r!); } return; }
+    case 'hash': { const L = r?.live; if (L && display && Number.isInteger(m.tick) && typeof m.h === 'string') check(r!, m.tick, m.h); return; }
     case 'report': {
       const L = r?.live; if (!L) return;
       const note = String(m.note ?? '').slice(0, 500);
@@ -215,6 +261,8 @@ function onMessage(c: Client, raw: string) {
       console.log(`[relay] report ${id}: ${note}`);
       return send(c, { t: 'saved', what: 'report', id });
     }
+    case 'p': { if (!r?.live || display) return; const s = r.claims.findIndex((k) => k?.by === c); if (s >= 0) send(r.claims[s]!.display, { t: 'p', s, b: (m.b | 0) & 0xff }); return; }
+    case 'fb': { if (!r || !display) return; const k = r.claims[m.s | 0]; if (k && k.display === c && k.by.kind === 'phone') send(k.by, { t: 'fb', d: m.d, buzz: typeof m.buzz === 'number' ? m.buzz : undefined }); return; }
     case 'leave': leave(c); return;
   }
 }
@@ -250,7 +298,7 @@ export function startRelay(port = PORT) {
   const server = createServer(http);
   const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 64 << 10 });
   wss.on('connection', (ws) => {
-    const c: Client = { ws, name: 'Player', room: null };
+    const c: Client = { ws, name: 'Player', room: null, kind: 'display', id: 0, attach: null };
     ws.on('message', (d) => onMessage(c, d.toString()));
     ws.on('close', () => leave(c));
   });

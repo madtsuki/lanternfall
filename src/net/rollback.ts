@@ -1,13 +1,16 @@
 // GGPO-style rollback session (AGENTS.md §2). Transport-agnostic: it sends C2S messages through a callback and
 // is fed S2C 'in' messages. Bots run inside the session on every peer, rewound with the state, so only human
 // inputs travel. The log is written for *confirmed* ticks only, so it is the same log the relay writes.
+// Slots can change hands mid-match (docs/GDD.md §12): a handover names the tick, and every peer applies it there.
 import { World, makeWorld } from '../sim/world';
 import { State, Ev, createState, step, hashState, cloneState, TEAM } from '../sim/sim';
 import { Bot, BotMem } from '../ai/bot';
 import type { Header, LogLine } from './match';
 import { C2S, DEFAULT_DELAY, MAX_ROLLBACK } from './protocol';
+import { Handovers, freshBot } from './handover';
 
 const HASH_EVERY = 60;
+const CLOCK_EVERY = 15;
 
 export interface SessionOpts { delay?: number; maxRollback?: number; send: (m: C2S) => void }
 export interface NetStats { rollbacks: number; maxDepth: number; stalls: number; slowed: number; advantage: number; confirmed: number }
@@ -22,17 +25,18 @@ export class RollbackSession {
   readonly delay: number;
   readonly maxRollback: number;
   readonly stats: NetStats = { rollbacks: 0, maxDepth: 0, stalls: 0, slowed: 0, advantage: 0, confirmed: 0 };
+  readonly handovers: Handovers;
   /** the confirmed result: set once the winning tick has every player's real input */
   ended = false;
   /** called whenever a confirmed tick produces a hash line, for checksum exchange */
   onHash: (tick: number, h: string) => void = () => {};
 
-  private readonly human: boolean[];
   private readonly isLocal: boolean[];
   private readonly inp: number[][];   // [slot][tick] real input, holes = not yet known
-  private readonly used: number[][];  // [slot][tick] what the sim actually used (real or predicted)
-  private readonly known: number[];   // [slot] highest tick with every input up to it known
+  private readonly used: number[][];  // [slot][tick] what the sim actually used (real, predicted or bot)
+  private readonly known: number[];   // [slot] every tick up to here is covered: input known, or a bot played it
   private readonly newest: number[];  // [slot] highest tick with any input
+  private readonly next: number[];    // [slot] next tick this peer still has to send for a local slot
   private readonly snaps = new Map<number, Snap>(); // state *after* tick t (0 = start)
   private readonly evs = new Map<number, Ev[]>();
   private rollTo = Infinity;
@@ -46,21 +50,22 @@ export class RollbackSession {
     this.w = makeWorld();
     this.s = createState(this.w, header.slots, header.seed);
     this.bots = header.slots.map((sl, i) => sl.kind === 'bot' ? new Bot(i, sl.bot ?? 'opportunist', sl.tier ?? 'silver', header.seed) : null);
+    this.handovers = new Handovers(header.slots.map((sl) => sl.kind === 'human'));
     this.delay = opts.delay ?? DEFAULT_DELAY;
     this.maxRollback = opts.maxRollback ?? MAX_ROLLBACK;
     this.send = opts.send;
     const n = header.slots.length;
-    this.human = header.slots.map((sl) => sl.kind === 'human');
     this.isLocal = header.slots.map((_, i) => local.includes(i));
     this.inp = header.slots.map(() => []);
     this.used = header.slots.map(() => []);
     this.known = new Array(n).fill(0);
     this.newest = new Array(n).fill(0);
+    this.next = new Array(n).fill(1);
     this.lastMask = new Array(n).fill(-1);
     this.log.push(header);
     this.snaps.set(0, this.snap());
     // the first `delay` ticks of every local player are empty, and everyone knows it
-    for (const slot of local) { for (let t = 1; t <= this.delay; t++) this.put(slot, t, 0); this.send({ t: 'in', s: slot, f: 1, b: new Array(this.delay).fill(0) }); }
+    for (const slot of local) { for (let t = 1; t <= this.delay; t++) this.put(slot, t, 0); this.next[slot] = this.delay + 1; this.send({ t: 'in', s: slot, f: 1, b: new Array(this.delay).fill(0) }); }
   }
 
   get local(): number[] { return this.isLocal.flatMap((l, i) => l ? [i] : []); }
@@ -68,18 +73,42 @@ export class RollbackSession {
   /** lowest tick for which every human input is known */
   confirmed(): number {
     let c = Infinity;
-    for (let i = 0; i < this.known.length; i++) if (this.human[i]) c = Math.min(c, this.known[i]);
+    for (let i = 0; i < this.known.length; i++) c = Math.min(c, this.coverage(i));
     return c === Infinity ? this.s.tick + this.delay : c;
+  }
+
+  /** highest tick up to which `slot` needs nothing more: its inputs are known, or a bot plays those ticks */
+  private coverage(slot: number): number {
+    let k = this.known[slot];
+    for (;;) {
+      const t = k + 1;
+      if (this.handovers.humanAt(slot, t)) { if (this.inp[slot][t] === undefined) break; k = t; continue; }
+      const h = this.handovers.nextHuman(slot, t);
+      if (h === Infinity) return Infinity;
+      k = h - 1;
+    }
+    this.known[slot] = k;
+    return k;
+  }
+
+  /**
+   * A slot changes hands at tick `at` (the relay picked it). `local` says whether this peer now sends its inputs.
+   * If this peer already simulated that tick with the old controller, it rolls back to it.
+   */
+  schedule(slot: number, human: boolean, at: number, local: boolean, note?: string) {
+    this.handovers.add({ tick: at, slot, human, note });
+    if (human) { this.isLocal[slot] = local; if (local) this.next[slot] = Math.max(this.next[slot], at); }
+    if (at <= this.s.tick) this.rollTo = Math.min(this.rollTo, at);
   }
 
   /** feed a remote 'in' message (from the relay or a P2P peer) */
   receive(m: { s: number; f: number; b: number[]; a?: number }) {
-    if (!this.human[m.s] || this.isLocal[m.s]) return;
+    if (this.isLocal[m.s]) return;
     for (let i = 0; i < m.b.length; i++) {
       const t = m.f + i;
       if (this.inp[m.s][t] !== undefined) continue;
       this.put(m.s, t, m.b[i]);
-      if (t <= this.s.tick && this.used[m.s][t] !== m.b[i]) this.rollTo = Math.min(this.rollTo, t);
+      if (t <= this.s.tick && this.handovers.humanAt(m.s, t) && this.used[m.s][t] !== m.b[i]) this.rollTo = Math.min(this.rollTo, t);
     }
     if (typeof m.a === 'number') this.remoteAdv = m.a;
   }
@@ -91,6 +120,7 @@ export class RollbackSession {
   tick(local: (slot: number) => number): Ev[] {
     this.frames++;
     this.applyRollback();
+    if (this.frames % CLOCK_EVERY === 0) this.send({ t: 'clk', f: this.s.tick });
     if (this.s.winner >= 0) { this.confirm(); return []; }
     const T = this.s.tick + 1;
     if (T - this.confirmed() > this.maxRollback) { this.stats.stalls++; this.confirm(); return []; }
@@ -98,10 +128,15 @@ export class RollbackSession {
     const adv = this.advantage();
     this.stats.advantage = adv;
     if ((adv - this.remoteAdv) / 2 >= 1.5 && this.frames % 8 === 0) { this.stats.slowed++; this.confirm(); return []; }
+    const t = T + this.delay;
     for (const slot of this.local) {
-      const t = T + this.delay;
-      this.put(slot, t, local(slot));
-      this.send({ t: 'in', s: slot, f: t, b: [this.inp[slot][t]], a: adv });
+      if (!this.handovers.humanAt(slot, t) || this.next[slot] > t) continue;
+      // a slot this peer just took over starts at its handover tick: anything before this frame is empty
+      const f = this.next[slot], b: number[] = [];
+      for (let k = f; k < t; k++) { if (this.inp[slot][k] === undefined) this.put(slot, k, 0); b.push(this.inp[slot][k]); }
+      this.put(slot, t, local(slot)); b.push(this.inp[slot][t]);
+      this.next[slot] = t + 1;
+      this.send({ t: 'in', s: slot, f, b, a: adv });
     }
     const ev = this.simulate(T);
     this.confirm();
@@ -114,14 +149,13 @@ export class RollbackSession {
   /** frames we are ahead of the slowest remote human, as far as we can see */
   private advantage(): number {
     let r = Infinity;
-    for (let i = 0; i < this.newest.length; i++) if (this.human[i] && !this.isLocal[i]) r = Math.min(r, this.newest[i] - this.delay);
+    for (let i = 0; i < this.newest.length; i++) if (!this.isLocal[i] && this.handovers.humanAt(i, this.s.tick + 1)) r = Math.min(r, this.newest[i] - this.delay);
     return r === Infinity ? 0 : this.s.tick - r;
   }
 
   private put(slot: number, t: number, b: number) {
     this.inp[slot][t] = b;
     if (t > this.newest[slot]) this.newest[slot] = t;
-    while (this.inp[slot][this.known[slot] + 1] !== undefined) this.known[slot]++;
   }
 
   private predict(slot: number, t: number): number {
@@ -132,7 +166,8 @@ export class RollbackSession {
 
   private simulate(t: number): Ev[] {
     const { s, w } = this;
-    const masks = this.human.map((h, i) => h ? this.predict(i, t) : this.bots[i]!.act(s, w));
+    for (const h of this.handovers.at(t)) this.bots[h.slot] = h.human ? null : freshBot(h.slot, this.header.slots[h.slot], this.header.seed, h.tick);
+    const masks = this.header.slots.map((_, i) => this.handovers.humanAt(i, t) ? this.predict(i, t) : this.bots[i]!.act(s, w));
     for (let i = 0; i < masks.length; i++) this.used[i][t] = masks[i];
     const ev = step(s, masks, w);
     this.evs.set(t, ev);
@@ -149,7 +184,8 @@ export class RollbackSession {
     if (!sn) throw new Error(`rollback to ${t} but no snapshot (frontier ${this.s.tick}, logged ${this.logged})`);
     const c = cloneState(sn.s);
     for (const k of Object.keys(c) as (keyof State)[]) (this.s as unknown as Record<string, unknown>)[k] = c[k];
-    sn.bots.forEach((m, i) => { if (m) this.bots[i]!.load(m); });
+    // a slot may have changed hands since this snapshot: rebuild its bot if it had one then
+    sn.bots.forEach((m, i) => { if (!m) return; this.bots[i] ??= freshBot(i, this.header.slots[i], this.header.seed, 0); this.bots[i]!.load(m); });
   }
 
   private applyRollback() {
@@ -167,6 +203,7 @@ export class RollbackSession {
   private confirm() {
     const c = Math.min(this.confirmed(), this.s.tick);
     for (let t = this.logged + 1; t <= c && !this.ended; t++) {
+      for (const h of this.handovers.at(t)) this.log.push({ t: 'marker', tick: t, slot: h.slot, kind: h.human ? 'takeover' : 'release', note: h.note });
       for (let i = 0; i < this.used.length; i++) {
         const b = this.used[i][t];
         if (b !== this.lastMask[i]) { this.log.push({ t: 'input', tick: t, slot: i, b }); this.lastMask[i] = b; }

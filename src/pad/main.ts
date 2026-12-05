@@ -47,16 +47,17 @@ function connect(code: string, name: string) {
   const c = new NetClient(RELAY);
   net = c;
   $('#joinMsg').textContent = 'Connecting…';
-  c.join(code, name);
+  // attach to the screen whose code was scanned (?d=), or the room's host screen
+  c.join(code, name, 'phone', Number(qs.get('d')) || undefined);
   c.onRoom = (r) => {
     if (net !== c) return;
-    if (!r.party) { $('#joinMsg').textContent = 'That is an online room, not a TV room. Join it from the game itself.'; c.close(); return; }
     mySlot = r.slots.findIndex((s) => s.mine);
     if (!r.playing || mySlot < 0) wantsLobby = false;
     if (playing && !r.playing) view = null; // match over
     playing = !!r.playing;
     $('#me').textContent = name;
     $('#room').textContent = r.code;
+    $('#screen').textContent = r.displays.find((d) => d.id === r.me.display)?.label ?? '';
     renderLobby();
     sync();
   };
@@ -69,7 +70,7 @@ function connect(code: string, name: string) {
   c.onError = (msg) => {
     if (net !== c) return;
     if (!c.room) { $('#joinMsg').textContent = msg; return; }
-    if (msg.includes('closed the room')) { gone(msg); return; }
+    if (msg.includes('room closed')) { gone(msg); return; }
     $('#lobbyMsg').textContent = msg;
   };
   c.onClose = () => { if (net === c) gone(c.room ? 'Lost the connection to the big screen.' : `Can't reach the relay at ${RELAY}.`); };
