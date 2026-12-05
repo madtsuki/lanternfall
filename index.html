@@ -4,6 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Lanternfall</title>
+<meta name="description" content="Lanternfall: two firefly colonies, four ways to win. A team arena game for the couch, the phone and online.">
+<meta name="theme-color" content="#03070c">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Lanternfall">
+<meta property="og:description" content="Dusk vs Dawn. Two firefly colonies, four ways to win, one night.">
+<meta property="og:image" content="https://lanternfall.osbytes.io/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,700&display=swap" rel="stylesheet">
 </head>
@@ -31,7 +44,7 @@
     <pre id="debug" hidden class="pointer-events-none absolute top-[6cqw] right-[.6cqw] z-40 m-0 max-h-[80%] overflow-auto rounded-lg bg-black/70 p-2 font-mono text-[11px]/tight text-[#bfe]"></pre>
 
     <section id="loading" class="absolute inset-0 z-50 grid place-content-center justify-items-center gap-4 bg-[#07101e] p-6">
-      <img src="ui/logo.svg" alt="Lanternfall" class="w-[min(70vw,560px)]">
+      <div class="logo text-[min(11vw,84px)]" role="img" aria-label="Lanternfall"><img src="ui/mark.svg" alt=""><span aria-hidden="true">Lanternfall</span></div>
       <p id="loadMsg" class="m-0">Loading the garden…</p>
       <div class="h-2 w-[min(50vw,360px)] overflow-hidden rounded-full bg-[#17303b]"><i id="loadBar" class="block h-full w-0 bg-seed"></i></div>
     </section>
@@ -42,7 +55,7 @@
     <div class="flex min-h-full items-center justify-center p-4 lg:justify-start lg:pl-[5vw]">
       <div class="panel flex w-full max-w-lg flex-col gap-4 p-5 sm:p-7 short:max-w-3xl short:flex-row short:gap-6 short:p-4">
         <div class="flex flex-col gap-4 short:flex-1 short:gap-2">
-        <img src="ui/logo.svg" alt="Lanternfall" class="mx-auto w-full max-w-sm short:max-w-[220px]">
+        <div class="logo text-5xl sm:text-6xl short:text-3xl" role="img" aria-label="Lanternfall"><img src="ui/mark.svg" alt=""><span aria-hidden="true">Lanternfall</span></div>
         <p class="m-0 text-center text-[15px] sm:text-base short:text-sm">Two firefly colonies. The first team to finish any one of these four wins:</p>
         <ul class="m-0 grid list-none grid-cols-1 gap-2 p-0 text-sm sm:grid-cols-2 short:grid-cols-1 short:gap-1 short:text-xs">
           <li class="flex items-start gap-2 rounded-xl bg-deep p-2.5 short:p-1.5"><img class="size-7 shrink-0 short:size-5" src="ui/icon_win_snuff.svg" alt=""><span><b class="block font-display text-ink">Snuff</b>Take out the rival Matriarch three times.</span></li>

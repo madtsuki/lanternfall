@@ -7,7 +7,7 @@
     "dev:lan": "vite --host",
     "build": "vite build",
     "preview": "vite preview",
-    "assets": "node tools/gen-sfx.mjs && node tools/gen-assets.mjs",
+    "assets": "node tools/gen-sfx.mjs && node tools/gen-assets.mjs && node tools/gen-icons.mjs",
     "cli": "tsx tools/cli.ts",
     "test": "tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",

@@ -29,6 +29,12 @@
 }
 
 /* shared pieces used by several screens */
+/* the brand lockup: lantern mark + wordmark; size it with a text-* utility */
+@utility logo {
+  @apply flex items-center justify-center gap-[.25em] font-display font-bold leading-none tracking-wide select-none;
+  & img { @apply h-[1.45em] w-auto shrink-0 drop-shadow-[0_0_.35em_#ffe6a355]; }
+  & span { @apply bg-linear-to-r from-[#d6cbff] via-[#fff3cc] to-[#ffc477] bg-clip-text text-transparent [-webkit-text-stroke:0] drop-shadow-[0_.06em_0_#1c1345]; }
+}
 @utility btn {
   @apply w-full min-h-11 rounded-xl bg-[#1a3340] px-5 py-2.5 font-display text-lg font-semibold text-ink cursor-pointer transition hover:brightness-125 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-seed;
 }

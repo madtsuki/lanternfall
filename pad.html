@@ -7,6 +7,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Lanternfall controller</title>
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,700&display=swap" rel="stylesheet">
 </head>
@@ -15,7 +19,7 @@
 <!-- 1. join -->
 <section id="join" class="fixed inset-0 overflow-y-auto touch-auto">
   <form id="joinForm" class="mx-auto flex min-h-full max-w-sm flex-col justify-center gap-4 p-6">
-    <img src="ui/logo.svg" alt="Lanternfall" class="mx-auto w-56">
+    <div class="logo text-4xl" role="img" aria-label="Lanternfall"><img src="ui/mark.svg" alt=""><span aria-hidden="true">Lanternfall</span></div>
     <p class="m-0 text-center text-mute">Your phone is the controller. The match plays on the big screen.</p>
     <label class="grid gap-1 text-sm text-mute">Your name
       <input id="name" maxlength="16" autocomplete="nickname" enterkeyhint="go" class="min-h-12 rounded-xl border border-white/15 bg-deep px-3 text-lg text-ink focus-visible:outline-2 focus-visible:outline-seed">
@@ -77,7 +81,7 @@
 <!-- 0. opened on a computer: the controller is for phones -->
 <section id="desktop" hidden class="fixed inset-0 overflow-y-auto touch-auto">
   <div class="mx-auto flex min-h-full max-w-md flex-col justify-center gap-4 p-6 text-center">
-    <img src="ui/logo.svg" alt="Lanternfall" class="mx-auto w-56">
+    <div class="logo text-4xl" role="img" aria-label="Lanternfall"><img src="ui/mark.svg" alt=""><span aria-hidden="true">Lanternfall</span></div>
     <p class="m-0 font-display text-2xl font-semibold">This page turns a phone into a controller</p>
     <p class="m-0 text-mute">Scan the QR code on the big screen with your phone. On a computer, play on the big screen itself with the keyboard or a gamepad, or join an online room from the game's menu.</p>
     <a id="toGame" href="./" class="btn btn-primary no-underline">Open the game instead</a>
