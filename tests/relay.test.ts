@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { verify } from '../src/net/replay';
 import type { LogLine } from '../src/net/match';
+import { B } from '../src/sim/bits';
 
 const dir = mkdtempSync(join(tmpdir(), 'lanternfall-relay-'));
 process.env.LOG_DIR = dir;
@@ -75,4 +76,48 @@ test('a player who leaves mid-match never stalls the others', async () => {
   for (let f = 0; f < 600; f++) { a.session!.tick(() => 0); await new Promise((r) => setImmediate(r)); }
   assert.ok(a.session!.stats.confirmed > before + 500, `stalled at ${a.session!.stats.confirmed}`);
   a.close();
+});
+
+test('party: phones drive a match on the screen, and can take over or hand back a bot mid-match', async () => {
+  const url = `ws://127.0.0.1:${relay.port}/ws`;
+  const { Match, lineup } = await import('../src/net/match');
+  const tv = new NetClient(url), p1 = new NetClient(url), p2 = new NetClient(url);
+  tv.screen(2); await until(() => !!tv.room?.party);
+  const code = tv.room!.code;
+  p1.join(code, 'Ada'); p2.join(code, 'Bo');
+  await until(() => tv.room!.players.length === 2);
+  assert.ok(!tv.room!.players.includes('Screen'), 'the screen is not a player');
+  // the screen can't claim; a phone can start
+  tv.claim(0); p1.claim(1);
+  await until(() => tv.room!.slots[1].owner === 'Ada');
+  assert.equal(tv.room!.slots[0].owner, undefined);
+  let go = 0; tv.onGo = () => { go++; };
+  p1.start(); await until(() => go === 1 && !!p1.room?.playing);
+  // the screen runs the match; phones' buttons arrive as masks for their slot
+  const seed = 7, slots = lineup(seed, 2, [], ['silver', 'silver']);
+  slots[1] = { ...slots[1], kind: 'human', device: 'pad' };
+  const m = Match.create(seed, slots);
+  const held = new Map<number, number>();
+  tv.onPad = (s, b) => { held.set(s, b); };
+  let fb: unknown = null; p1.onFb = (d) => { fb = d; };
+  p1.pad(B.R | B.JUMP);
+  await until(() => held.get(1) === (B.R | B.JUMP));
+  for (let i = 0; i < 300; i++) m.tick((s) => held.get(s) ?? 0);
+  tv.fb(1, { team: 0, form: 'glimmer', alive: true, carrying: false, riding: false }, 50);
+  await until(() => !!fb);
+  // a second phone joins mid-match and takes over a bot; then the first phone leaves and its bot comes back
+  p2.claim(3); await until(() => tv.room!.slots[3].owner === 'Bo');
+  m.setHuman(3, true, 'Bo');
+  for (let i = 0; i < 300; i++) m.tick((s) => (s === 3 ? B.L : held.get(s) ?? 0));
+  p1.close(); await until(() => !tv.room!.slots[1].owner);
+  m.setHuman(1, false);
+  while (m.s.winner < 0 && m.s.tick < 60 * 60 * 8) m.tick((s) => (s === 3 ? B.L : 0));
+  const r = verify(m.ndjson());
+  assert.ok(r.ok, `party log with takeovers does not replay (mismatch at ${r.mismatchAt})`);
+  assert.ok(m.ndjson().includes('"kind":"takeover"') && m.ndjson().includes('"kind":"release"'));
+  // back to the lobby; closing the screen closes the room for the phones
+  tv.over(); await until(() => p2.room?.playing === false);
+  let closedMsg = ''; p2.onError = (msg) => { closedMsg = msg; };
+  tv.close(); await until(() => closedMsg.includes('closed the room'));
+  p2.close();
 });

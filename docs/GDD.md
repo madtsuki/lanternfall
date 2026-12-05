@@ -73,6 +73,7 @@ SFX in `assets/audio/sfx/` (procedurally generated placeholders, see `tools/gen-
 1. Sim core + headless CLI + ASCII observe + 2 bots (Forager, Harrier). Golden replay in CI.
 2. Pixi renderer with these assets, local 4-player couch, debug overlay.
 3. Relay server + rollback online, log upload, report button. **Done** (see §11).
+   - Party mode: one screen, phones as controllers. **Done** (see §12).
 4. Full bot roster, nightly tournament, tuning sweeps.
 5. Tauri + Capacitor builds, second map, final art pass.
 
@@ -87,3 +88,17 @@ SFX in `assets/audio/sfx/` (procedurally generated placeholders, see `tools/gen-
 - **Relay URL.** Defaults to `ws(s)://<page host>:8787/ws`; set `VITE_RELAY_URL` at build time or edit it under Online → Relay server.
 - **One-browser testing.** `npx tsx tools/dev/bot-peer.ts CODE [slot]` joins a room as a remote seat played by a random-input fuzzer at 60 Hz.
 - **Tests.** `tests/net.test.ts` (two peers with 0–8 frames of jittered lag: identical logs that replay; 8-frame rollback under 4 ms) and `tests/relay.test.ts` (two clients over real WebSockets: client logs = relay log, reports and uploads saved, a leaver never stalls the match).
+
+## 12. Party mode: TV + phones
+
+One screen shows the match; everyone else plays with a phone. Mode **TV + phones** in the main menu.
+
+- **Room.** The screen opens a party room on the relay and shows a QR code, the join link and a 4-letter code. Phones open `pad.html?room=CODE`, enter a name and tap a slot. Empty slots are bots. Any phone (or the screen) starts the match; any phone can change the team size between matches.
+- **Who runs the match.** The screen runs an ordinary local `Match`, like couch play. Phones only send their held buttons (the same `InputMask` bits as a keyboard) whenever they change; the relay forwards them to the screen. No rollback: a phone is a remote gamepad. The screen ORs every tap that arrives between ticks into the next tick, so a quick tap is never lost.
+- **Mid-match join and leave.** A phone can take a bot's slot during a match, and when a phone leaves, its bot takes over again. Every slot's input is logged, bot or not, so replays stay exact; a `marker` with kind `takeover` or `release` records the change.
+- **Labels.** The screen draws each phone player's name over their firefly, in their team colour, above the darkness.
+- **Controller.** Landscape: a floating thumbstick on the left (8 directions, like a d-pad; the base follows a thumb that drags past it), Jump and Action on the right, labelled for the current form (Flap/Dive for a Matriarch, Fly/Strike for a Lance Ember...). Portrait shows "turn your phone sideways". The top bar shows team, form and status (carrying, riding, taken out). Phones vibrate on being taken out, takedowns, deposits, upgrades and mounting the beetle (Android; iPhones have no vibration API). Android goes fullscreen and locks to landscape; iPhones can't lock orientation.
+- **Network.** Phones must reach the page and the relay. When the screen is opened at `localhost`, the relay reports this machine's LAN address and the QR code uses it. Serve the page on the network with `npm run dev:lan` (or any static host) and run `npm run relay`. A custom relay URL is passed to phones in the link.
+- **End.** The screen shows the result; phones go back to the slot picker; Rematch on the screen returns to the room. Closing the screen closes the room for every phone.
+- **Testing.** `tests/relay.test.ts` drives a screen and two phones through the relay, including a mid-match takeover and release whose log must replay. `tools/dev/pad-peer.ts CODE [slot] [url]` joins a room as a scripted phone.
+- **Later.** A screen that is also an online rollback peer (two living rooms against each other); WebRTC so phones on the same Wi-Fi skip the relay; a Chromecast receiver app.

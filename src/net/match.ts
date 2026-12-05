@@ -74,6 +74,17 @@ export class Match {
     return ev;
   }
 
+  /**
+   * Hand a slot to a human mid-match, or give it back to its bot (party mode: a phone joins or leaves).
+   * Replays stay exact because every slot's input is logged, bot or not; a marker records the change.
+   */
+  setHuman(slot: number, human: boolean, note?: string) {
+    const sl = this.header.slots[slot];
+    if (human === !this.bots[slot]) return;
+    this.bots[slot] = human ? null : new Bot(slot, sl.bot ?? 'opportunist', sl.tier ?? 'silver', this.header.seed + this.s.tick);
+    this.mark(slot, human ? 'takeover' : 'release', note);
+  }
+
   mark(slot: number, kind: string, note?: string) { this.log.push({ t: 'marker', tick: this.s.tick, slot, kind, note }); }
   ndjson(): string { return this.log.map((l) => JSON.stringify(l)).join('\n') + '\n'; }
 }
