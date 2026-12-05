@@ -48,6 +48,7 @@ export class NetClient {
   /** take a free slot (a display names the player; another name adds another player), or give back one you hold */
   claim(slot: number, name?: string) { this.send({ t: 'claim', slot, name }); }
   size(size: number) { this.send({ t: 'size', size }); }
+  map(map: string) { this.send({ t: 'map', map }); }
   start() { this.send({ t: 'start' }); }
   report(note: string, slot = -1) { const s = this.session; if (s) this.send({ t: 'report', tick: s.s.tick, slot, note }); }
   /** phone: the buttons held right now */

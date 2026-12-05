@@ -15,7 +15,7 @@ Genre reference: asymmetric team arcade RTS-platformers with several win conditi
 
 | Role | Moves | Can | Dies to |
 |---|---|---|---|
-| **Matriarch** (moth queen) | Free flight (tap flap to climb, hold to keep flying), **dive strike** | Claim kilns by touch; kill anything with a dive; 3 **wicks** (lives) | Enemy Matriarch dive (lands from any angle; only diving straight back at her blocks it: head-on dives bounce apart unless one is clearly above), Lance Ember thrust, Flare bolt |
+| **Matriarch** (moth queen) | Free flight (tap flap to climb, hold to keep flying), **dive strike** | Claim kilns by touch; kill anything with a dive; 3 **wicks** (lives) | Enemy Matriarch dive (lands from any angle; only diving straight back at her blocks it: head-on dives bounce apart unless one is clearly above; if only one of two dives is aimed at the other, that one wins. Two Matriarchs never kill each other at once), Lance Ember thrust, Flare bolt |
 | **Glimmer** (worker) | Run, jump | Carry 1 glowseed; deposit in hearth; enter a claimed kiln to transform; ride the Lamp Beetle; light moonstones | Any Ember, Matriarch dive |
 | **Lance Ember** | Run, fly | Thrust (short melee). Against a diving Matriarch only the first 3 frames of a thrust count, and her dive reaches 12 px further, so beating her takes a well-timed thrust; a tie goes to her. Two lances meeting head-on bounce both | Matriarch dive, Lance from behind/above, Flare bolt |
 | **Flare Ember** | Run, fly | Fires one lantern bolt, 1.5 s recharge, fizzles after 360 px (under a fifth of the map), so it controls a lane instead of the whole screen. A diving Matriarch bats away bolts that meet her head-on | Same as Lance; bolt can be blocked by a Lance |
@@ -55,13 +55,8 @@ All maps are 48 × 27 tiles (40 px), 1920 × 1080 logical, wrap left to right, a
 | **Hollow Oak** | Hearths low in the sides; a hollow stone trunk in the middle that the beetle walks through, Gossamer kiln on its crown, a moonstone high above. Short seed trips, so harvest is fast. |
 | **Firefly Steps** | Hearths at mid height; a ladder of branches up each side to moonstones on the top rungs; Gossamer kiln on a central stone shelf. |
 
-`npm test` checks every map is mirror-symmetric and that a Glimmer (and a seed carrier) can reach every object and get back. `npx tsx tools/probe-map.ts <map>` shows how much bots use each pod, kiln and moonstone. The menu offers each map or Random; rooms play Night Garden for now.
+`npm test` checks every map is mirror-symmetric and that a Glimmer (and a seed carrier) can reach every object and get back. `npx tsx tools/probe-map.ts <map>` shows how much bots use each pod, kiln and moonstone. The menu offers each map or Random; in a room anyone in the lobby picks the map. The match behind the menus plays the chosen map, so switching shows it.
 
-
-Did you mean this?
-  npm test # Test a package
-To see a list of supported npm commands, run:
-  npm help checks every map is mirror-symmetric and that a Glimmer (and a seed carrier) can reach every object and get back.  shows how much bots use each pod, kiln and moonstone. The menu offers each map or Random; rooms play Night Garden for now.
 
 ## 6. Controls
 

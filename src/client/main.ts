@@ -99,6 +99,7 @@ function bindMenu() {
       const v = b.dataset.v!;
       (settings as unknown as Record<string, unknown>)[k] = k === 'size' || k === 'team' ? Number(v) : v;
       store.set('settings', settings); syncMenu();
+      if (k === 'map' && MAPS[v as string]) previewMap(v as string);
     });
   });
   $('#play').addEventListener('click', play);
@@ -132,7 +133,7 @@ function syncMenu() {
     role: watch || settings.mode === 'room',
     size: settings.mode === 'room',
     tier: settings.mode === 'room',           // room bots are always silver
-    map: settings.mode === 'room',            // rooms play the default map for now
+    map: settings.mode === 'room',            // rooms pick their map in the lobby
   };
   for (const k of Object.keys(off)) {
     const seg = $(`.seg[data-k=${k}]`);
@@ -193,11 +194,15 @@ function resetButtons() { document.querySelectorAll<HTMLButtonElement>('[data-ac
 // ------------------------------------------------------------------ matches
 function newSeed() { return (Date.now() ^ (Math.random() * 1e9)) >>> 0; }
 
-function startAttract() {
+/** the bot match behind the menus: on the map the menu (or the room) has picked, so you can see it before playing */
+function startAttract(map?: string) {
   attract = true; locals = []; ren.labels = []; viewerTeam = -1; speed = 1;
   const seed = newSeed();
-  begin(Match.create(seed, lineup(seed, 5, [], ['silver', 'silver']), 'web', mapFor('random', seed)), 0);
+  const id = map && MAPS[map] ? map : MAPS[settings.map] ? settings.map : mapFor('random', seed);
+  begin(Match.create(seed, lineup(seed, 5, [], ['silver', 'silver']), 'web', id), 0);
 }
+/** switch the background preview to `map` if the menus are showing another one */
+function previewMap(map: string) { if (attract && MAPS[map] && match?.header.map !== map) startAttract(map); }
 
 function startMatch() {
   ren.labels = [];
@@ -470,6 +475,7 @@ function bindLobby() {
   document.querySelectorAll<HTMLElement>('[data-net]').forEach((seg) => seg.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest('button'); if (!b || b.disabled) return;
     const v = Number(b.dataset.v);
+    if (seg.dataset.net === 'roomMap') { net?.map(b.dataset.v!); return; }
     if (seg.dataset.net === 'size') { netSize = v; seg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }
     else net?.size(v);
   }));
@@ -568,6 +574,8 @@ function renderRoom() {
   $('[data-act=watchOnly]').hidden = !mine.length;
   $('#roomScreens').textContent = `Screens: ${r.displays.map((d) => `${d.label}${d.me ? ' (this one)' : ''}`).join(', ')} · Phones: ${r.players.join(', ') || 'none yet'}`;
   document.querySelectorAll<HTMLButtonElement>('[data-net=roomSize] button').forEach((b) => { b.disabled = false; b.setAttribute('aria-pressed', String(Number(b.dataset.v) === r.size)); });
+  document.querySelectorAll<HTMLButtonElement>('[data-net=roomMap] button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === r.map)));
+  previewMap(r.map);
   const start = $<HTMLButtonElement>('#netStart');
   start.disabled = !r.slots.some((s) => s.owner);
   start.textContent = start.disabled ? 'Take a slot, or scan with a phone, to start' : 'Start match';

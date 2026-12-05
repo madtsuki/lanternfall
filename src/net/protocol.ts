@@ -34,6 +34,7 @@ export type C2S =
   | { t: 'join'; room: string; name: string; as?: Kind; display?: number } // phones attach to `display` (default: the host)
   | { t: 'claim'; slot: number; name?: string }  // take a free slot (a display names the player), or give back one you hold
   | { t: 'size'; size: number }
+  | { t: 'map'; map: string }                                         // pick the room's map (before the match starts)
   | { t: 'start' }
   | { t: 'in'; s: number; f: number; b: number[]; a?: number }        // display: masks for slot s at ticks f, f+1, ...
   | { t: 'clk'; f: number }                                           // display: my frontier tick (paces the relay when no human plays)
@@ -45,7 +46,7 @@ export type C2S =
 
 /** server -> client */
 export type S2C =
-  | { t: 'room'; code: string; host: boolean; size: number; slots: LobbySlot[]; players: string[]; displays: RoomDisplay[]; me: { kind: Kind; display: number }; playing: boolean; lan?: string }
+  | { t: 'room'; code: string; host: boolean; size: number; map: string; slots: LobbySlot[]; players: string[]; displays: RoomDisplay[]; me: { kind: Kind; display: number }; playing: boolean; lan?: string }
   | { t: 'start'; header: Header; mine: number[]; delay: number }    // display
   | { t: 'in'; s: number; f: number; b: number[]; a?: number }        // display
   | { t: 'hand'; s: number; human: boolean; at: number; mine: boolean; name?: string } // display: slot s changes hands at tick `at`

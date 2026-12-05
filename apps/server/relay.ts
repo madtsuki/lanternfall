@@ -11,6 +11,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { Match, lineup, SlotSpec } from '../../src/net/match';
 import { C2S, S2C, Kind, LobbySlot, DEFAULT_DELAY, HANDOVER_MARGIN, ROOM_ALPHABET, PROTOCOL } from '../../src/net/protocol';
 import type { Team } from '../../src/sim/sim';
+import { MAPS, DEFAULT_MAP } from '../../src/sim/world';
 
 const PORT = Number(process.env.PORT ?? 8787);
 const LOG_DIR = process.env.LOG_DIR ?? 'logs';
@@ -34,6 +35,7 @@ interface Live {
 
 class Room {
   size = 3;
+  map = DEFAULT_MAP;
   claims: (Claim | null)[] = [];
   members: Client[] = [];
   live: Live | null = null;
@@ -68,7 +70,7 @@ class Room {
         return k ? { ...l, owner: k.name, display: k.display.id, phone: k.by.kind === 'phone', mine: k.by === c } : { ...l };
       });
       send(c, {
-        t: 'room', code: this.code, host: c === this.host, size: this.size, slots,
+        t: 'room', code: this.code, host: c === this.host, size: this.size, map: this.map, slots,
         players: this.members.filter((m) => m.kind === 'phone').map((m) => m.name),
         displays: displays.map((d) => ({ id: d.id, label: d.name, me: d === c, host: d === this.host })),
         me: { kind: c.kind, display: c.kind === 'display' ? c.id : c.attach?.id ?? 0 },
@@ -143,7 +145,7 @@ function start(r: Room) {
   const slots: SlotSpec[] = lineup(seed, r.size, [], ['silver', 'silver']);
   // a claimed slot keeps its bot's name and tier: that bot takes over if the player leaves
   r.claims.forEach((k, i) => { if (k) slots[i] = { ...slots[i], kind: 'human', device: k.by.kind === 'phone' ? 'phone' : 'net' }; });
-  const m = Match.create(seed, slots, 'relay');
+  const m = Match.create(seed, slots, 'relay', r.map);
   m.header.created = new Date().toISOString();
   r.live = {
     m, inp: slots.map(() => []), newest: slots.map(() => 0), auth: r.claims.map((k) => [{ from: 1, c: k?.display ?? null }]),
@@ -229,6 +231,7 @@ function onMessage(c: Client, raw: string) {
       r.broadcastLobby(); return;
     }
     case 'size': if (r && !r.live) { r.resize(m.size); r.broadcastLobby(); } return;
+    case 'map': if (r && !r.live && typeof m.map === 'string' && MAPS[m.map]) { r.map = m.map; r.broadcastLobby(); } return;
     case 'start': if (r && !r.live) start(r); return;
     case 'in': {
       const L = r?.live; if (!L || !display) return;

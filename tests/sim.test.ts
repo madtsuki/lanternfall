@@ -134,6 +134,14 @@ test('a Matriarch dive lands unless the rival dives straight back', async () => 
     for (let i = 0; i < 12; i++) ev.push(...step(s, masks(s, i === 0 ? B.R | B.ACT : 0, i === 0 ? B.L | B.ACT : 0, a.slot, b.slot), w));
     assert.ok(ev.some((e) => e.e === 'clash'), 'head-on dives did not clash');
     assert.ok(!ev.some((e) => e.e === 'kill' && e.cause === 'dive'), 'head-on dives killed someone'); }
+  // two diving Matriarchs never both die: every pair of dive directions and offsets ends with one winner or a bounce
+  const dirs = [B.L, B.R, B.U, B.D, B.L | B.U, B.L | B.D, B.R | B.U, B.R | B.D];
+  for (const da of dirs) for (const db of dirs) for (const [ox, oy] of [[40, 0], [80, 0], [30, 30], [0, 60], [60, -40]]) {
+    const { s, a, b } = setup(); b.x = a.x + ox * 256; b.y = a.y + oy * 256;
+    const dead = new Set<number>();
+    for (let i = 0; i < 14; i++) for (const e of step(s, masks(s, i === 0 ? da | B.ACT : 0, i === 0 ? db | B.ACT : 0, a.slot, b.slot), w)) if (e.e === 'kill' && e.cause === 'dive') dead.add(e.victim as number);
+    assert.ok(dead.size < 2, `both Matriarchs died: dirs ${da}/${db} offset ${ox},${oy}`);
+  }
 });
 
 test('Matriarch vs Lance joust: the Lance wins only with a well-timed thrust', async () => {

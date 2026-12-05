@@ -3,7 +3,7 @@
 // state is plain JSON. step() advances the state in place; clone with cloneState() to branch or roll back.
 import { World, FP, TILE, FLOOR, fp, fdiv, tileAt, wdx, wrapX, boxHit, strHash } from './world';
 
-export const SIM_VERSION = '0.9.0';
+export const SIM_VERSION = '0.9.1';
 export { B } from './bits';
 import { B } from './bits';
 export const TEAM = ['dusk', 'dawn'] as const;
@@ -373,21 +373,28 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
   for (const a of live) for (const b of live) {
     if (a.team === b.team) continue;
     const [ahw, ah] = DIMS[a.form], [bhw2, bh2] = DIMS[b.form];
-    const dived = a.form === 'matriarch' && a.dive > 0 && (b.form === 'matriarch' ? boxHit(a.x, a.y, ahw, ah, b.x, b.y, bhw2, bh2) : (() => { const [x, y, w2, h2] = diveBox(a); return boxHit(x, y, w2, h2, b.x, b.y, bhw2, bh2); })());
-    if (dived) {
-      if (b.form === 'matriarch') {
-        // Matriarch duels: a dive lands unless she is diving straight back at you. Two dives that meet head-on
-        // bounce both apart, except that a dive from clearly above still wins.
+    if (a.form === 'matriarch' && b.form === 'matriarch') {
+      // Matriarch duels are settled once per pair, so they never both die: one wins, or they bounce apart.
+      // Only a diving Matriarch can win. With both diving: the one clearly above wins; otherwise the one diving
+      // at the other beats one diving elsewhere; two dives straight at each other (or both past) are a tie.
+      if (a.slot < b.slot && (a.dive > 0 || b.dive > 0) && boxHit(a.x, a.y, ahw, ah, b.x, b.y, bhw2, bh2)) {
         const toward = (p: Player, q: Player) => p.dive > 0 && p.dvx * wdx(p.x, q.x) + p.dvy * (q.y - p.y) > 0;
-        const headOn = toward(a, b) && toward(b, a);
-        const above = a.y + MATRIARCH_EDGE < b.y;
-        const bAbove = b.y + MATRIARCH_EDGE < a.y;
-        if (!headOn || above) { kill(b, a.slot, 'dive'); a.diveHit = 1; }
-        else if (!bAbove && a.slot < b.slot) {
-          for (const q of [a, b]) { q.dive = 0; q.diveHit = 1; q.diveCd = t.mDiveCd; q.kb = 10; q.kvx = (q === a ? -a.facing : a.facing) * t.lBounce; }
+        let win: Player | null;
+        if (b.dive === 0) win = a;
+        else if (a.dive === 0) win = b;
+        else if (a.y + MATRIARCH_EDGE < b.y) win = a;
+        else if (b.y + MATRIARCH_EDGE < a.y) win = b;
+        else if (toward(a, b) !== toward(b, a)) win = toward(a, b) ? a : b;
+        else win = null;
+        if (win) { const lose = win === a ? b : a; kill(lose, win.slot, 'dive'); win.diveHit = 1; }
+        else {
+          const dir = wdx(a.x, b.x) >= 0 ? 1 : -1; // push each away from the other
+          for (const q of [a, b]) { q.dive = 0; q.diveHit = 1; q.diveCd = t.mDiveCd; q.kb = 10; q.kvx = (q === a ? -dir : dir) * t.lBounce; }
           ev.push({ e: 'clash', tick, a: a.slot, b: b.slot });
         }
-      } else { kill(b, a.slot, 'dive'); a.diveHit = 1; }
+      }
+    } else if (a.form === 'matriarch' && a.dive > 0 && (() => { const [x, y, w2, h2] = diveBox(a); return boxHit(x, y, w2, h2, b.x, b.y, bhw2, bh2); })()) {
+      kill(b, a.slot, 'dive'); a.diveHit = 1;
     }
     if (a.form === 'lance' && a.strike > 0) {
       const [lx, ly, lhw, lh] = lanceBox(a);
