@@ -52,7 +52,12 @@ let netSize = 3;
 let endPending = false;
 const isOnline = () => !!net && !!match && match === net.session;
 const session = () => match as RollbackSession;
-const DEFAULT_RELAY = (import.meta.env.VITE_RELAY_URL as string | undefined) ?? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.hostname || 'localhost'}:8787/ws`;
+/** VITE_RELAY_URL if set; under vite dev (or from a file) the relay on :8787 of the same host; otherwise this page's own origin,
+ *  because a built page is served by the relay itself (npm run relay, or the Docker image) */
+const DEFAULT_RELAY = (import.meta.env.VITE_RELAY_URL as string | undefined) ?? (() => {
+  const ws = location.protocol === 'https:' ? 'wss' : 'ws';
+  return import.meta.env.DEV || !location.host ? `${ws}://${location.hostname || 'localhost'}:8787/ws` : `${ws}://${location.host}/ws`;
+})();
 const relayUrl = () => store.get<string>('relay', '') || DEFAULT_RELAY;
 const httpBase = () => relayUrl().replace(/^ws/, 'http').replace(/\/ws\/?$/, '');
 let locals: Local[] = [];
@@ -462,7 +467,8 @@ function netName(): string {
   store.set('name', v); return v;
 }
 
-/** the controller page for a room: phones that open it attach to `display`. Uses the LAN address when this page is on localhost. */
+/** the controller page for a room: phones that open it attach to `display`. Uses the LAN address when this page is on localhost.
+ *  It always names the relay, so a phone reaches the same one this screen uses (same origin, :8787 in dev, or a custom URL). */
 function padLink(code: string, display?: number, lan?: string): string {
   const u = new URL('pad.html', location.href);
   u.search = ''; u.hash = '';
@@ -470,8 +476,8 @@ function padLink(code: string, display?: number, lan?: string): string {
   if (local(u.hostname) && lan) u.hostname = lan;
   u.searchParams.set('room', code);
   if (display) u.searchParams.set('d', String(display));
-  const relay = store.get<string>('relay', '');
-  if (relay) { const r = new URL(relay); if (local(r.hostname) && lan) r.hostname = lan; u.searchParams.set('relay', r.toString()); }
+  const r = new URL(relayUrl()); if (local(r.hostname) && lan) r.hostname = lan;
+  u.searchParams.set('relay', r.toString());
   return u.toString();
 }
 

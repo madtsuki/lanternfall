@@ -1,10 +1,11 @@
 // Lanternfall relay (AGENTS.md §2): rooms, input relay, canonical log, checksum verification, log + report uploads.
 // The relay runs the same sim headless: once every human input for a tick is in, it steps its own Match,
 // so its log is the canonical one and it can tell which peer desynced.
-//   npm run relay            (PORT=8787 LOG_DIR=./logs)
+// It also serves the built web app (dist/) on the same port, so one process (or one Docker image) runs the whole game.
+//   npm run relay            (PORT=8787 LOG_DIR=./logs STATIC_DIR=dist LAN_HOST=<this machine's LAN address>)
 import { createServer, IncomingMessage, ServerResponse } from 'node:http';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { extname, join, resolve, sep } from 'node:path';
 import { randomInt, randomBytes } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
 import { WebSocketServer, WebSocket } from 'ws';
@@ -16,11 +17,15 @@ import { MAPS, DEFAULT_MAP } from '../../src/sim/world';
 const PORT = Number(process.env.PORT ?? 8787);
 const LOG_DIR = process.env.LOG_DIR ?? 'logs';
 const MAX_UPLOAD = 4 << 20;
-/** this machine's address on the local network, so a party screen opened at localhost can show phones a QR code they can reach */
-const LAN = (() => {
+/** the built web app to serve; empty when there is none (dev: vite serves the pages) */
+const STATIC_DIR = resolve(process.env.STATIC_DIR ?? 'dist');
+const SERVE_STATIC = existsSync(join(STATIC_DIR, 'index.html'));
+/** this machine's address on the local network, so a party screen opened at localhost can show phones a QR code they can reach.
+ *  LAN_HOST overrides it; inside a container the detected address is the container's own, which phones cannot reach, so it is left out. */
+const LAN = process.env.LAN_HOST || (existsSync('/.dockerenv') ? '' : (() => {
   const all = Object.values(networkInterfaces()).flat().filter((a) => a && a.family === 'IPv4' && !a.internal).map((a) => a!.address);
   return all.find((a) => /^(192\.168|10)\./.test(a)) ?? all.find((a) => /^172\.(1[6-9]|2\d|3[01])\./.test(a)) ?? all[0] ?? '';
-})();
+})());
 for (const d of ['', 'matches', 'reports', 'uploads']) mkdirSync(join(LOG_DIR, d), { recursive: true });
 
 interface Client { ws: WebSocket; name: string; room: Room | null; kind: Kind; id: number; attach: Client | null }
@@ -294,7 +299,37 @@ function http(req: IncomingMessage, res: ServerResponse) {
     });
     return;
   }
+  if ((req.method === 'GET' || req.method === 'HEAD') && SERVE_STATIC) { serveStatic(req, res); return; }
   res.writeHead(404).end();
+}
+
+// ------------------------------------------------------------------ HTTP: the built web app (dist/)
+const TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.map': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif',
+  '.ico': 'image/x-icon', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4',
+  '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.txt': 'text/plain; charset=utf-8', '.wasm': 'application/wasm',
+  '.webmanifest': 'application/manifest+json',
+};
+const fileAt = (p: string) => { try { const st = statSync(p); return st.isFile() ? st : null; } catch { return null; } };
+function serveStatic(req: IncomingMessage, res: ServerResponse) {
+  let path: string;
+  try { path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname); } catch { res.writeHead(400).end(); return; }
+  let file = resolve(STATIC_DIR, '.' + path);
+  if (file !== STATIC_DIR && !file.startsWith(STATIC_DIR + sep)) { res.writeHead(403).end(); return; }
+  let st = fileAt(file) ?? fileAt(join(file, 'index.html'));
+  if (st && !fileAt(file)) file = join(file, 'index.html');
+  if (!st && !extname(path)) { file = join(STATIC_DIR, 'index.html'); st = fileAt(file); } // SPA fallback: unknown page paths get the game
+  if (!st) { res.writeHead(404, { 'Content-Type': 'text/plain' }).end('not found'); return; }
+  const hashed = path.startsWith('/assets/'); // vite's fingerprinted bundles never change under the same name
+  res.writeHead(200, {
+    'Content-Type': TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream',
+    'Content-Length': st.size,
+    'Cache-Control': hashed ? 'public, max-age=31536000, immutable' : 'no-cache',
+  });
+  if (req.method === 'HEAD') { res.end(); return; }
+  createReadStream(file).pipe(res);
 }
 
 export function startRelay(port = PORT) {
@@ -307,7 +342,7 @@ export function startRelay(port = PORT) {
   });
   return new Promise<{ close: () => Promise<void>; port: number }>((resolve) => server.listen(port, () => {
     const addr = server.address(); const p = typeof addr === 'object' && addr ? addr.port : port;
-    console.log(`[relay] listening on :${p} (ws /ws, POST /logs), logs in ${LOG_DIR}`);
+    console.log(`[relay] listening on :${p} (ws /ws, POST /logs), logs in ${LOG_DIR}${SERVE_STATIC ? `, game at http://localhost:${p}/ from ${STATIC_DIR}` : ''}${LAN ? `, LAN ${LAN}` : ''}`);
     resolve({ port: p, close: () => new Promise((ok) => { for (const c of wss.clients) c.terminate(); wss.close(); server.close(() => ok()); }) });
   }));
 }
