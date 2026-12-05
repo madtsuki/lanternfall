@@ -9,6 +9,9 @@ import { RollbackSession } from '../net/rollback';
 import { NetClient, uploadLog } from '../net/online';
 import { B, TEAM, Ev, progress, hashState, Team } from '../sim/sim';
 import { observeAscii } from '../sim/observe';
+import { renderSVG } from 'uqr';
+import type { PadView } from '../net/protocol';
+import { isHandheld } from './device';
 import type { Tier } from '../ai/bot';
 
 const BASE = import.meta.env.BASE_URL;
@@ -19,7 +22,7 @@ const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySe
 const TICK_MS = 1000 / 60;
 const COUNTDOWN = 180;
 
-type Mode = 'solo' | 'couch' | 'online' | 'watch';
+type Mode = 'solo' | 'couch' | 'online' | 'party' | 'watch';
 interface Settings { mode: Mode; team: Team; role: 'glimmer' | 'matriarch'; size: number; tier: Tier; share: boolean }
 /** a local match and an online rollback session look the same to the client */
 type Game = Match | RollbackSession;
@@ -31,6 +34,9 @@ const store = {
 };
 
 const settings: Settings = { mode: 'solo', team: 0, role: 'glimmer', size: 4, tier: 'silver', share: false, ...store.get<Partial<Settings>>('settings', {}) };
+/** phones and tablets are controllers, not the big screen: they don't host TV rooms */
+const HANDHELD = isHandheld();
+if (HANDHELD && settings.mode === 'party') settings.mode = 'solo';
 const input = new Input();
 const sfx = new Sfx();
 const ren = new Renderer();
@@ -45,6 +51,12 @@ const DEFAULT_RELAY = (import.meta.env.VITE_RELAY_URL as string | undefined) ?? 
 const relayUrl = () => store.get<string>('relay', '') || DEFAULT_RELAY;
 const httpBase = () => relayUrl().replace(/^ws/, 'http').replace(/\/ws\/?$/, '');
 let locals: Local[] = [];
+/** party mode: this screen runs a local Match and phones send their buttons through the relay */
+let party: NetClient | null = null;
+let partyLive = false;
+const padHeld = new Map<number, number>(), padTap = new Map<number, number>();
+const padSent = new Map<number, string>(), padBuzz = new Map<number, number>();
+const isParty = () => !!party && partyLive && !!match && match instanceof Match;
 let attract = true;
 let paused = false;
 let countdown = 0;
@@ -77,6 +89,7 @@ function ensureAudio() {
 
 // ------------------------------------------------------------------ menus
 function bindMenu() {
+  if (HANDHELD) $('.seg[data-k=mode] button[data-v=party]').hidden = true;
   document.querySelectorAll<HTMLElement>('.seg').forEach((seg) => {
     const k = seg.dataset.k as keyof Settings;
     seg.addEventListener('click', (e) => {
@@ -86,11 +99,12 @@ function bindMenu() {
       store.set('settings', settings); syncMenu();
     });
   });
-  $('#play').addEventListener('click', () => { ensureAudio(); settings.mode === 'online' ? openLobby() : startMatch(); });
+  $('#play').addEventListener('click', play);
   const share = $<HTMLInputElement>('#share');
   share.checked = settings.share;
   share.addEventListener('change', () => { settings.share = share.checked; store.set('settings', settings); });
   bindLobby();
+  bindParty();
   document.querySelectorAll<HTMLButtonElement>('[data-act]').forEach((b) => b.addEventListener('click', () => act(b.dataset.act!, b)));
   input.onKey = (code) => {
     if (code === 'Escape' && !$('#report').hidden) { closeReport(); return; }
@@ -98,10 +112,12 @@ function bindMenu() {
     if (code === 'F1') { ren.debug = !ren.debug; $('#debug').hidden = !ren.debug; }
     if (code === 'F8' && match && !attract && locals[0]) openReport();
     if (settings.mode === 'watch' && !attract && ['Digit1', 'Digit2', 'Digit3'].includes(code)) { speed = [1, 2, 4][Number(code.slice(5)) - 1]; toast(`Speed ×${speed}`); }
-    if ((code === 'Enter' || code === 'Space') && !$('#menu').hidden && document.activeElement === document.body) { ensureAudio(); settings.mode === 'online' ? openLobby() : startMatch(); }
+    if ((code === 'Enter' || code === 'Space') && !$('#menu').hidden && document.activeElement === document.body) play();
   };
   syncMenu();
 }
+
+function play() { ensureAudio(); settings.mode === 'online' ? openLobby() : settings.mode === 'party' ? openParty() : startMatch(); }
 
 function syncMenu() {
   document.querySelectorAll<HTMLElement>('.seg').forEach((seg) => {
@@ -109,8 +125,19 @@ function syncMenu() {
     seg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(String(settings[k]) === b.dataset.v)));
   });
   const watch = settings.mode === 'watch';
-  for (const k of ['team', 'role']) $(`.seg[data-k=${k}]`).querySelectorAll('button').forEach((b) => { b.disabled = watch; });
-  $('#play').textContent = watch ? 'Watch' : settings.mode === 'couch' ? 'Play couch match' : settings.mode === 'online' ? 'Host or join a room' : 'Play';
+  // every row stays in place in every mode (no layout shift); rows a mode doesn't use are disabled, not hidden
+  const off: Record<string, boolean> = {
+    team: watch || settings.mode === 'party' || settings.mode === 'online',
+    role: watch || settings.mode === 'party' || settings.mode === 'online',
+    size: settings.mode === 'online',  // the online room picks its size in the lobby
+    tier: settings.mode === 'online',  // online bots are always silver
+  };
+  for (const k of Object.keys(off)) {
+    const seg = $(`.seg[data-k=${k}]`);
+    seg.querySelectorAll('button').forEach((b) => { b.disabled = off[k]; });
+    seg.previousElementSibling?.classList.toggle('opacity-45', off[k]);
+  }
+  $('#play').textContent = watch ? 'Watch' : settings.mode === 'couch' ? 'Play couch match' : settings.mode === 'online' ? 'Host or join a room' : settings.mode === 'party' ? 'Open a room for phones' : 'Play';
   onlineUi(settings.mode === 'online');
 }
 
@@ -120,15 +147,19 @@ function onlineUi(on: boolean) {
   document.querySelectorAll<HTMLElement>('[data-online]').forEach((el) => { el.hidden = !on; });
 }
 
-function showMenu() { $('#menu').hidden = false; $('#pause').hidden = true; $('#end').hidden = true; $('#hud').hidden = true; $('#lobby').hidden = true; syncMenu(); }
+function showMenu() { $('#menu').hidden = false; $('#pause').hidden = true; $('#end').hidden = true; $('#hud').hidden = true; $('#lobby').hidden = true; $('#party').hidden = true; syncMenu(); }
 
 function act(a: string, btn?: HTMLButtonElement) {
   if (a === 'resume') { paused = false; $('#pause').hidden = true; last = performance.now(); }
   if (a === 'restart') {
     $('#pause').hidden = true; $('#end').hidden = true;
-    if (net && match === net.session) { paused = false; startAttract(); openLobby(); } else startMatch();
+    if (net && match === net.session) { paused = false; startAttract(); openLobby(); }
+    else if (party) { paused = false; endParty(); startAttract(); openParty(); }
+    else startMatch();
   }
-  if (a === 'menu') { $('#pause').hidden = true; $('#end').hidden = true; paused = false; net?.close(); net = null; startAttract(); showMenu(); }
+  if (a === 'menu') { $('#pause').hidden = true; $('#end').hidden = true; paused = false; net?.close(); net = null; closeParty(); startAttract(); showMenu(); }
+  if (a === 'partyBack') { closeParty(); showMenu(); }
+  if (a === 'partyStart') party?.start();
   if (a === 'report') openReport();
   if (a === 'reportCancel') closeReport();
   if (a === 'host') { const n = netName(); if (n) connect().create(n, netSize); }
@@ -156,12 +187,13 @@ function resetButtons() { document.querySelectorAll<HTMLButtonElement>('[data-ac
 function newSeed() { return (Date.now() ^ (Math.random() * 1e9)) >>> 0; }
 
 function startAttract() {
-  attract = true; locals = []; viewerTeam = -1; speed = 1;
+  attract = true; locals = []; ren.labels = []; viewerTeam = -1; speed = 1;
   const seed = newSeed();
   begin(Match.create(seed, lineup(seed, 5, [], ['silver', 'silver']), 'web'), 0);
 }
 
 function startMatch() {
+  ren.labels = [];
   attract = false; endShown = false; paused = false; speed = 1;
   $('#menu').hidden = true; $('#end').hidden = true; $('#pause').hidden = true; $('#hud').hidden = false;
   const seed = newSeed();
@@ -227,8 +259,10 @@ function tick() {
   const typing = !$('#report').hidden;
   const masks = new Map(locals.map((l) => [l.slot, paused || typing ? 0 : input.read(l.devs)]));
   input.endTick();
-  const ev = m.tick((slot) => masks.get(slot) ?? 0);
+  const pads = isParty();
+  const ev = m.tick((slot) => masks.get(slot) ?? (pads ? padMask(slot) : 0));
   ren.events(ev, m.s);
+  if (pads) padFeedback(ev);
   if (!attract) {
     sfx.events(ev, new Set(locals.map((l) => l.slot)), viewerTeam < 0 ? null : m.s.winner === viewerTeam);
     narrate(ev);
@@ -238,6 +272,7 @@ function tick() {
   const over = online ? session().ended : m.s.winner >= 0;
   if (over && !attract && !endPending) {
     endPending = true;
+    if (pads) endParty();
     saveLog(m);
     shareLog(m);
     setTimeout(showEnd, 1600);
@@ -256,7 +291,7 @@ function hud() {
   const key = `${secs}|${s.wicks}|${s.hearth}|${s.stones.map((x) => x.owner)}|${Math.round(s.beetle.x / 2560)}|${s.cTeam}|${Math.floor(s.cT / 60)}`;
   if (key === hudKey) return; hudKey = key;
   $('#clock').textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-  const sub = s.tick >= w.tun.moonsetStart ? 'Moonset: deposits count double' : isOnline() ? `Online · room ${net!.room?.code ?? ''}` : settings.mode === 'watch' ? `Watching · speed ×${speed}` : '';
+  const sub = s.tick >= w.tun.moonsetStart ? 'Moonset: deposits count double' : isOnline() ? `Online · room ${net!.room?.code ?? ''}` : isParty() ? `Room ${party!.room?.code ?? ''} · phones can join any time` : settings.mode === 'watch' ? `Watching · speed ×${speed}` : '';
   $('#sub').textContent = s.cTeam >= 0 ? `${TEAM[s.cTeam] === 'dusk' ? 'Dusk' : 'Dawn'} constellation ${Math.ceil((w.tun.stoneHold - s.cT) / 60)}s` : sub;
   document.querySelectorAll<HTMLElement>('#hud .side').forEach((el) => {
     const t = Number(el.dataset.team);
@@ -355,7 +390,7 @@ function showEnd() {
     <tr><th>Moonstones lit</th><td>${stones[0]}</td><td>${stones[1]}</td></tr>
     <tr><th>Wicks left</th><td>${s.wicks[0]}</td><td>${s.wicks[1]}</td></tr>`;
   resetButtons();
-  $('#endNote').textContent = isOnline() ? 'Rematch takes everyone back to the room.' : '';
+  $('#endNote').textContent = isOnline() || party ? 'Rematch takes everyone back to the room.' : '';
   $('#end').hidden = false;
 }
 
@@ -433,7 +468,12 @@ function connect(): NetClient {
   const c = new NetClient(url);
   net = c;
   netMsg('Connecting…');
-  c.onRoom = () => { if (net !== c) return; netMsg(''); if (!isOnline() || session().ended) renderRoom(); };
+  c.onRoom = (r) => {
+    if (net !== c) return;
+    // a TV room code typed into the online lobby: that room wants controllers, which live on pad.html
+    if (r.party) { c.close(); net = null; location.href = `pad.html?room=${r.code}${store.get('relay', '') ? `&relay=${encodeURIComponent(relayUrl())}` : ''}`; return; }
+    netMsg(''); if (!isOnline() || session().ended) renderRoom();
+  };
   c.onStart = (s, mine) => {
     if (net !== c) return;
     attract = false; endShown = false; paused = false; speed = 1;
@@ -468,6 +508,129 @@ function renderRoom() {
 }
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+// ------------------------------------------------------------------ party mode: TV + phones (docs/GDD.md §12)
+function partyMsg(text: string) { $('#partyMsg').textContent = text; }
+
+function openParty() {
+  $('#menu').hidden = true; $('#end').hidden = true; $('#pause').hidden = true; $('#hud').hidden = true; $('#lobby').hidden = true;
+  $('#party').hidden = false;
+  partyMsg('');
+  if (party && !party.closed) { renderParty(); return; }
+  const c = new NetClient(relayUrl());
+  party = c;
+  partyMsg('Connecting to the relay…');
+  c.screen(settings.size);
+  c.onRoom = (r) => {
+    if (party !== c) return;
+    partyMsg('');
+    if (isParty()) applyClaims(r.slots.map((sl) => sl.owner ?? null)); else renderParty();
+  };
+  c.onGo = () => { if (party === c) startParty(); };
+  c.onPad = (slot, b) => { padHeld.set(slot, b); padTap.set(slot, (padTap.get(slot) ?? 0) | b); };
+  c.onError = (msg) => { if (party !== c) return; partyMsg(msg); if (isParty()) toast(msg); };
+  c.onClose = () => { if (party !== c) return; partyMsg(`Can't reach the relay at ${relayUrl()}. Start it with npm run relay.`); if (isParty()) toast('Lost the relay: phones are disconnected.'); };
+}
+
+function closeParty() { party?.close(); party = null; partyLive = false; }
+
+function padUrl(code: string, lan?: string): string {
+  const u = new URL('pad.html', location.href);
+  u.search = '';
+  u.hash = '';
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname);
+  if (local && lan) u.hostname = lan;
+  u.searchParams.set('room', code);
+  const relay = store.get<string>('relay', '');
+  if (relay) { const r = new URL(relay); if (['localhost', '127.0.0.1'].includes(r.hostname) && lan) r.hostname = lan; u.searchParams.set('relay', r.toString()); }
+  return u.toString();
+}
+
+function renderParty() {
+  const r = party?.room; if (!r) return;
+  const url = padUrl(r.code, r.lan);
+  if ($('#partyQr').dataset.url !== url) { $('#partyQr').innerHTML = renderSVG(url, { border: 1 }); $('#partyQr').dataset.url = url; $('#partyQr').querySelector('svg')?.setAttribute('class', 'size-full'); }
+  $('#partyUrl').textContent = url.replace(/^https?:\/\//, '');
+  $('#partyCode').textContent = r.code;
+  const roleName = (role: string) => role === 'matriarch' ? 'Matriarch' : 'Glimmer';
+  const col = (team: number) => r.slots.map((sl, i) => ({ sl, i })).filter(({ sl }) => sl.team === team).map(({ sl }) =>
+    `<div class="flex min-h-12 items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-base ${sl.owner ? 'border-white/25 bg-deep text-ink' : 'border-dashed border-white/15 text-mute'}">
+      <span class="shrink-0 font-bold" style="color:${COLORS[team]}">${roleName(sl.role)}</span><span class="min-w-0 truncate font-display text-lg">${sl.owner ? esc(sl.owner) : 'Bot'}</span></div>`).join('');
+  $('#partySlots').innerHTML = `<div class="flex flex-col gap-2"><b class="font-display text-dusk">Dusk</b>${col(0)}</div><div class="flex flex-col gap-2"><b class="font-display text-dawn">Dawn</b>${col(1)}</div>`;
+  const seated = new Set(r.slots.map((s) => s.owner).filter(Boolean));
+  const waiting = r.players.filter((n) => !seated.has(n));
+  $('#partyWaiting').textContent = !r.players.length ? 'No phones yet.' : waiting.length ? `Picking a slot: ${waiting.join(', ')}` : `${r.players.length} phone${r.players.length === 1 ? '' : 's'} ready.`;
+  document.querySelectorAll<HTMLButtonElement>('[data-party=size] button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.v) === r.size)));
+  const start = $<HTMLButtonElement>('#partyStart');
+  start.disabled = !r.slots.some((s) => s.owner);
+  start.textContent = start.disabled ? 'Waiting for a phone to take a slot' : 'Start match (or press Start on a phone)';
+  if (['localhost', '127.0.0.1'].includes(location.hostname) && !r.lan) partyMsg('This relay could not find a local network address, so phones may not reach this page.');
+}
+
+function startParty() {
+  const r = party?.room; if (!r) return;
+  attract = false; endShown = false; paused = false; speed = 1; partyLive = true;
+  padHeld.clear(); padTap.clear(); padSent.clear(); padBuzz.clear();
+  $('#party').hidden = true; $('#menu').hidden = true; $('#end').hidden = true; $('#pause').hidden = true; $('#hud').hidden = false;
+  const seed = newSeed();
+  // every slot starts from the normal line-up, so a slot a phone leaves goes back to the bot it would have had
+  const slots: SlotSpec[] = lineup(seed, r.size, [], [settings.tier, settings.tier]);
+  r.slots.forEach((sl, i) => { if (sl.owner && slots[i]) slots[i] = { ...slots[i], kind: 'human', device: 'pad' }; });
+  locals = []; viewerTeam = -1;
+  const m = Match.create(seed, slots, 'web-party');
+  begin(m, COUNTDOWN);
+  ren.labels = r.slots.map((sl) => sl.owner ?? null);
+}
+
+/** phones joined, left or swapped slots mid-match: hand each slot to its phone or back to its bot */
+function applyClaims(owners: (string | null)[]) {
+  const m = match as Match;
+  owners.forEach((o, i) => {
+    if (i >= m.header.slots.length) return;
+    if ((ren.labels[i] ?? null) === o) return;
+    padHeld.delete(i); padTap.delete(i); padSent.delete(i);
+    m.setHuman(i, !!o, o ?? undefined);
+    if (o) toast(`${o} took over the ${NAME[m.s.players[i].team]} ${m.s.players[i].role === 'matriarch' ? 'Matriarch' : 'Glimmer'}`, m.s.players[i].team);
+    else if (ren.labels[i]) toast(`${ren.labels[i]} left: a bot takes over`, m.s.players[i].team);
+  });
+  ren.labels = owners.slice(0, m.header.slots.length);
+}
+
+/** held buttons plus anything tapped since the last tick, so a quick tap is never lost */
+function padMask(slot: number): number {
+  const b = (padHeld.get(slot) ?? 0) | (padTap.get(slot) ?? 0);
+  padTap.set(slot, 0);
+  return b;
+}
+
+/** tell each phone what its firefly is doing, and buzz it on the moments that matter */
+function padFeedback(ev: Ev[]) {
+  const s = match!.s;
+  const buzz = (slot: number, ms: number) => { if (ren.labels[slot]) padBuzz.set(slot, Math.max(padBuzz.get(slot) ?? 0, ms)); };
+  for (const e of ev) {
+    if (e.e === 'kill') { buzz(e.victim as number, 300); buzz(e.by as number, 60); }
+    else if (e.e === 'deposit' || e.e === 'transform' || e.e === 'beetle_mount') buzz(e.slot as number, 50);
+  }
+  ren.labels.forEach((name, i) => {
+    if (!name) return;
+    const p = s.players[i];
+    const d: PadView = { team: p.team, form: p.form, alive: p.alive, carrying: !!p.carrying, riding: !!p.riding };
+    const key = JSON.stringify(d), b = padBuzz.get(i);
+    if (key === padSent.get(i) && !b) return;
+    padSent.set(i, key); padBuzz.delete(i);
+    party!.fb(i, d, b);
+  });
+}
+
+/** the match on this screen is over: phones go back to picking slots */
+function endParty() { if (partyLive) { partyLive = false; party?.over(); } }
+
+function bindParty() {
+  $('[data-party=size]').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button'); if (!b) return;
+    settings.size = Number(b.dataset.v); store.set('settings', settings); party?.size(settings.size);
+  });
+}
+
 // ------------------------------------------------------------------ agent hooks (AGENTS.md §5)
 Object.assign(window, {
   lanternfall: {
@@ -476,6 +639,7 @@ Object.assign(window, {
     hash: () => match && hashState(match.s),
     log: () => match?.ndjson(),
     get net() { return net; },
+    get party() { return party; },
     pause: () => { paused = true; }, resume: () => { paused = false; },
     step: (n = 1) => { for (let i = 0; i < n; i++) tick(); ren.draw(match!.s, 1, viewerTeam); return match!.s.tick; },
     savedLogs: () => store.get<string[]>('logs', []),

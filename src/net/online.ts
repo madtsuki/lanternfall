@@ -1,7 +1,7 @@
 // Client side of the relay: lobby state plus a RollbackSession once the match starts.
 // Uses the standard WebSocket, so it runs in browsers and in Node 22+ (tests, agents).
 import { RollbackSession } from './rollback';
-import type { C2S, S2C } from './protocol';
+import type { C2S, S2C, PadView } from './protocol';
 
 type RoomMsg = Extract<S2C, { t: 'room' }>;
 
@@ -19,6 +19,10 @@ export class NetClient {
   onSaved: (what: string, id: string) => void = () => {};
   onError: (msg: string) => void = () => {};
   onClose: () => void = () => {};
+  // party mode
+  onGo: () => void = () => {};
+  onPad: (slot: number, b: number) => void = () => {};
+  onFb: (d: PadView, buzz?: number) => void = () => {};
 
   constructor(readonly url: string) {
     this.ws = new WebSocket(url);
@@ -39,6 +43,14 @@ export class NetClient {
   size(size: number) { this.send({ t: 'size', size }); }
   start() { this.send({ t: 'start' }); }
   report(note: string) { const s = this.session; if (s) this.send({ t: 'report', tick: s.s.tick, slot: this.mine[0] ?? -1, note }); }
+  /** party: open a room as its screen */
+  screen(size: number) { this.send({ t: 'screen', size }); }
+  /** party phone: the buttons held right now */
+  pad(b: number) { this.send({ t: 'p', b }); }
+  /** party screen: tell the phone on `slot` about its firefly */
+  fb(slot: number, d: PadView, buzz?: number) { this.send({ t: 'fb', s: slot, d, buzz }); }
+  /** party screen: the match is over */
+  over() { this.send({ t: 'over' }); }
   close() { if (!this.closed) { this.send({ t: 'leave' }); this.ws.close(); this.closed = true; } }
 
   private handle(m: S2C) {
@@ -55,6 +67,9 @@ export class NetClient {
       case 'desync': this.session?.mark(-1, 'desync', `relay reported a desync at tick ${m.tick}`); this.onDesync(m.tick); break;
       case 'saved': this.onSaved(m.what, m.id); break;
       case 'err': this.onError(m.msg); break;
+      case 'go': this.onGo(); break;
+      case 'p': this.onPad(m.s, m.b); break;
+      case 'fb': this.onFb(m.d, m.buzz); break;
     }
   }
 }

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#03070c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Lanternfall controller</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,700&display=swap" rel="stylesheet">
+</head>
+<body class="h-full touch-none overflow-hidden overscroll-none bg-night font-sans text-ink select-none [color-scheme:dark] [-webkit-touch-callout:none] [-webkit-tap-highlight-color:transparent]">
+
+<!-- 1. join -->
+<section id="join" class="fixed inset-0 overflow-y-auto touch-auto">
+  <form id="joinForm" class="mx-auto flex min-h-full max-w-sm flex-col justify-center gap-4 p-6">
+    <img src="ui/logo.svg" alt="Lanternfall" class="mx-auto w-56">
+    <p class="m-0 text-center text-mute">Your phone is the controller. The match plays on the big screen.</p>
+    <label class="grid gap-1 text-sm text-mute">Your name
+      <input id="name" maxlength="16" autocomplete="nickname" enterkeyhint="go" class="min-h-12 rounded-xl border border-white/15 bg-deep px-3 text-lg text-ink focus-visible:outline-2 focus-visible:outline-seed">
+    </label>
+    <label class="grid gap-1 text-sm text-mute">Room code
+      <input id="code" maxlength="4" size="4" autocapitalize="characters" spellcheck="false" placeholder="ABCD" class="w-full min-w-0 min-h-12 rounded-xl border border-white/15 bg-deep px-3 text-center font-display text-3xl tracking-[.3em] text-ink uppercase focus-visible:outline-2 focus-visible:outline-seed">
+    </label>
+    <button class="btn btn-primary" type="submit">Join</button>
+    <p id="joinMsg" role="status" class="m-0 min-h-5 text-center text-sm text-dawn"></p>
+  </form>
+</section>
+
+<!-- 2. lobby: pick a slot (also mid-match, to take over a bot) -->
+<section id="lobby" hidden class="fixed inset-0 overflow-y-auto touch-auto">
+  <div class="mx-auto flex min-h-full max-w-xl flex-col gap-3 p-4">
+    <div class="flex items-center justify-between gap-2">
+      <span class="text-sm text-mute">Room <b id="room" class="font-display text-2xl tracking-[.15em] text-seed"></b></span>
+      <span id="me" class="truncate font-display text-lg"></span>
+    </div>
+    <p id="lobbyHint" class="m-0 text-sm text-mute">Tap a slot to play it. Bots play the rest.</p>
+    <div id="slots" class="grid grid-cols-2 gap-2"></div>
+    <div id="sizeRow" class="flex flex-wrap items-center gap-2"><span class="text-sm text-mute">Team size</span>
+      <div class="seg" id="size"><button type="button" data-v="2">2v2</button><button type="button" data-v="3">3v3</button><button type="button" data-v="4">4v4</button><button type="button" data-v="5">5v5</button></div>
+    </div>
+    <button id="start" class="btn btn-primary disabled:opacity-45" type="button">Start match</button>
+    <p id="lobbyMsg" role="status" class="m-0 min-h-5 text-sm text-dawn"></p>
+  </div>
+</section>
+
+<!-- 3. controller: joystick on the left, buttons on the right -->
+<section id="pad" hidden class="fixed inset-0">
+  <div id="padBg" class="absolute inset-0 transition-colors duration-500"></div>
+  <div class="absolute inset-x-0 top-0 z-10 flex items-center gap-3 px-[max(16px,env(safe-area-inset-left))] pt-2">
+    <img id="crest" alt="" class="size-9">
+    <div class="min-w-0 flex-1">
+      <div id="who" class="truncate font-display text-lg leading-tight font-semibold"></div>
+      <div id="status" class="truncate text-sm text-mute"></div>
+    </div>
+    <button id="slotsBtn" type="button" class="min-h-10 rounded-xl bg-white/10 px-3 text-sm font-bold">Change slot</button>
+  </div>
+  <div id="stickZone" class="absolute inset-y-0 left-0 w-1/2">
+    <div id="stickBase" class="pointer-events-none absolute size-36 -translate-1/2 rounded-full border-4 border-white/25 bg-white/5">
+      <div id="stickKnob" class="absolute top-1/2 left-1/2 size-16 -translate-1/2 rounded-full bg-white/70 shadow-lg"></div>
+    </div>
+    <p id="stickHint" class="pointer-events-none absolute bottom-6 left-0 w-full text-center text-sm text-white/40">Drag anywhere here to move</p>
+  </div>
+  <div class="absolute inset-y-0 right-0 w-1/2">
+    <button id="act" type="button" class="absolute right-[calc(max(16px,env(safe-area-inset-right))+150px)] bottom-[22%] grid size-28 place-items-center rounded-full border-4 border-white/30 bg-[#e5484d]/70 font-display text-xl font-bold shadow-xl data-[on]:scale-95 data-[on]:brightness-125">Act</button>
+    <button id="jump" type="button" class="absolute right-[max(16px,env(safe-area-inset-right))] bottom-[8%] grid size-36 place-items-center rounded-full border-4 border-white/30 bg-[#3fbf6a]/75 font-display text-2xl font-bold shadow-xl data-[on]:scale-95 data-[on]:brightness-125">Jump</button>
+  </div>
+  <div id="turn" class="absolute inset-0 z-20 hidden flex-col items-center justify-center gap-4 bg-night p-8 text-center portrait:flex">
+    <div class="text-6xl">📱↻</div>
+    <p class="m-0 font-display text-2xl font-semibold">Turn your phone sideways</p>
+    <p class="m-0 text-mute">Joystick on the left, buttons on the right.</p>
+  </div>
+</section>
+
+<!-- 0. opened on a computer: the controller is for phones -->
+<section id="desktop" hidden class="fixed inset-0 overflow-y-auto touch-auto">
+  <div class="mx-auto flex min-h-full max-w-md flex-col justify-center gap-4 p-6 text-center">
+    <img src="ui/logo.svg" alt="Lanternfall" class="mx-auto w-56">
+    <p class="m-0 font-display text-2xl font-semibold">This page turns a phone into a controller</p>
+    <p class="m-0 text-mute">Scan the QR code on the big screen with your phone. On a computer, play on the big screen itself with the keyboard or a gamepad, or join an online room from the game's menu.</p>
+    <a id="toGame" href="./" class="btn btn-primary no-underline">Open the game instead</a>
+    <button id="anyway" type="button" class="text-sm text-mute underline">Use this browser as a controller anyway</button>
+  </div>
+</section>
+
+<!-- 4. gone -->
+<section id="gone" hidden class="fixed inset-0 grid place-content-center gap-4 p-8 text-center">
+  <p id="goneMsg" class="m-0 font-display text-2xl"></p>
+  <button id="rejoin" class="btn btn-primary" type="button">Join again</button>
+</section>
+
+<script type="module" src="/src/pad/main.ts"></script>
+</body>
+</html>

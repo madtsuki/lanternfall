@@ -1,5 +1,5 @@
 // PixiJS renderer. Reads State only (AGENTS.md §3): never writes it.
-import { Application, Assets, Container, Sprite, Graphics, Texture } from 'pixi.js';
+import { Application, Assets, Container, Sprite, Graphics, Texture, Text } from 'pixi.js';
 import { State, Player, Ev, TEAM, isDark, visibleTo, dims } from '../sim/sim';
 import { World, FP, TILE, WIDTH, wdx } from '../sim/world';
 
@@ -31,6 +31,10 @@ export class Renderer {
   debug = false;
   /** slots controlled on this device: marked with an arrow */
   locals: number[] = [];
+  /** name tags over fireflies (party mode: who holds which phone), by slot */
+  labels: (string | null)[] = [];
+  private tags: Text[] = [];
+  private tagLayer = new Container();
 
   async init(el: HTMLElement, assets: Asset[], base: string, onProgress: (f: number) => void) {
     await this.app.init({ width: 1920, height: 1080, background: '#07101e', antialias: true, autoStart: false, sharedTicker: false });
@@ -104,7 +108,8 @@ export class Renderer {
     }
     const frame = this.spr('bg.leaf_frame'); frame.alpha = 0.85; this.root.addChild(frame);
     this.root.addChild(this.dynamic, this.overlay, this.fxLayer);
-    this.root.addChild(this.dark, this.debugG);
+    this.tags = []; this.tagLayer = new Container();
+    this.root.addChild(this.dark, this.tagLayer, this.debugG);
     this.capture(s);
   }
 
@@ -193,6 +198,21 @@ export class Renderer {
       const top = sp.y - px(dims(p.form)[1]) - 26 - Math.abs(Math.sin(s.tick / 12)) * 6;
       g.poly([sp.x - 11, top - 14, sp.x + 11, top - 14, sp.x, top]).fill({ color: TEAM_COL[p.team] }).stroke({ width: 3, color: 0xffffff });
     }
+
+    // name tags: drawn over the darkness so a couch crowd can always find themselves
+    s.players.forEach((p, i) => {
+      const name = this.labels[i];
+      let tag = this.tags[i];
+      if (!name) { if (tag) tag.visible = false; return; }
+      if (!tag) {
+        tag = new Text({ text: '', style: { fontFamily: 'Fredoka, Trebuchet MS, sans-serif', fontWeight: '700', fontSize: 26, fill: TEAM_COL[p.team], stroke: { color: 0x02060c, width: 6, join: 'round' } } });
+        tag.anchor.set(0.5, 1); this.tagLayer.addChild(tag); this.tags[i] = tag;
+      }
+      if (tag.text !== name) tag.text = name;
+      const sp = this.players[i];
+      tag.visible = !!sp?.visible;
+      if (tag.visible) tag.position.set(sp.x, sp.y - px(dims(p.form)[1]) - 22);
+    });
 
     // bolts & loose seeds (pooled)
     this.pool(this.bolts, s.bolts.length, (i) => this.spr(`fx.flare_bolt_${TEAM[s.bolts[i].team]}`));

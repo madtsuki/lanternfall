@@ -4,7 +4,8 @@
 import { World, FP, TILE, FLOOR, fp, fdiv, tileAt, wdx, wrapX, boxHit, strHash } from './world';
 
 export const SIM_VERSION = '0.8.0';
-export const B = { L: 1, R: 2, U: 4, D: 8, JUMP: 16, ACT: 32, START: 64, REPORT: 128 } as const;
+export { B } from './bits';
+import { B } from './bits';
 export const TEAM = ['dusk', 'dawn'] as const;
 export type Team = 0 | 1;
 export type Form = 'matriarch' | 'glimmer' | 'gossamer' | 'lance' | 'flare';

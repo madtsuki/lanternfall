@@ -6,6 +6,7 @@ import { createServer, IncomingMessage, ServerResponse } from 'node:http';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomInt, randomBytes } from 'node:crypto';
+import { networkInterfaces } from 'node:os';
 import { WebSocketServer, WebSocket } from 'ws';
 import { Match, lineup, SlotSpec } from '../../src/net/match';
 import { C2S, S2C, LobbySlot, DEFAULT_DELAY, ROOM_ALPHABET, PROTOCOL } from '../../src/net/protocol';
@@ -14,6 +15,11 @@ import type { Team } from '../../src/sim/sim';
 const PORT = Number(process.env.PORT ?? 8787);
 const LOG_DIR = process.env.LOG_DIR ?? 'logs';
 const MAX_UPLOAD = 4 << 20;
+/** this machine's address on the local network, so a party screen opened at localhost can show phones a QR code they can reach */
+const LAN = (() => {
+  const all = Object.values(networkInterfaces()).flat().filter((a) => a && a.family === 'IPv4' && !a.internal).map((a) => a!.address);
+  return all.find((a) => /^(192\.168|10)\./.test(a)) ?? all.find((a) => /^172\.(1[6-9]|2\d|3[01])\./.test(a)) ?? all[0] ?? '';
+})();
 for (const d of ['', 'matches', 'reports', 'uploads']) mkdirSync(join(LOG_DIR, d), { recursive: true });
 
 interface Client { ws: WebSocket; name: string; room: Room | null }
@@ -24,6 +30,9 @@ class Room {
   claims: (Client | null)[] = [];
   members: Client[] = [];
   live: Live | null = null;
+  /** party room: `host` is the screen, which runs the match; members are phones */
+  party = false;
+  playing = false;
   constructor(readonly code: string, public host: Client) { this.resize(3); }
 
   layout(): { team: Team; role: 'matriarch' | 'glimmer' }[] {
@@ -48,7 +57,8 @@ class Room {
     const lay = this.layout();
     for (const c of this.members) {
       const slots: LobbySlot[] = lay.map((l, i) => ({ ...l, owner: this.claims[i]?.name, mine: this.claims[i] === c }));
-      send(c, { t: 'room', code: this.code, host: c === this.host, size: this.size, slots, players: this.members.map((m) => m.name) });
+      const players = this.members.filter((m) => !(this.party && m === this.host)).map((m) => m.name);
+      send(c, { t: 'room', code: this.code, host: c === this.host, size: this.size, slots, players, ...(this.party ? { party: true, playing: this.playing, lan: LAN } : {}) });
     }
   }
 }
@@ -63,6 +73,10 @@ const stamp = () => new Date().toISOString().replace(/[:.]/g, '-');
 function leave(c: Client) {
   const r = c.room; if (!r) return;
   c.room = null;
+  if (r.party && r.host === c) { // the screen is the match: without it the room is over
+    for (const m of r.members) if (m !== c) { m.room = null; err(m, 'The screen closed the room.'); }
+    rooms.delete(r.code); return;
+  }
   r.members = r.members.filter((m) => m !== c);
   r.claims = r.claims.map((x) => x === c ? null : x);
   if (r.host === c && r.members.length) r.host = r.members[0];
@@ -149,23 +163,37 @@ function onMessage(c: Client, raw: string) {
       const room = new Room(newCode(), c); rooms.set(room.code, room);
       room.resize(m.size); room.members.push(c); c.room = room; room.broadcastLobby(); return;
     }
+    case 'screen': {
+      leave(c); c.name = 'Screen';
+      const room = new Room(newCode(), c); room.party = true; rooms.set(room.code, room);
+      room.resize(m.size); room.members.push(c); c.room = room; room.broadcastLobby(); return;
+    }
     case 'join': {
       const room = rooms.get(String(m.room ?? '').toUpperCase().trim());
       if (!room) return err(c, 'No room with that code.');
       if (room.live) return err(c, 'That match has already started.');
-      if (room.members.length >= 10) return err(c, 'That room is full.');
+      if (room.members.length >= (room.party ? 11 : 10)) return err(c, 'That room is full.');
       leave(c); c.name = cleanName(m.name);
       room.members.push(c); c.room = room; room.broadcastLobby(); return;
     }
     case 'claim': {
-      if (!r || r.live) return;
+      if (!r || r.live || (r.party && r.host === c)) return; // party phones may take over a bot mid-match
       const i = m.slot | 0; if (i < 0 || i >= r.claims.length) return;
       if (r.claims[i] === c) r.claims[i] = null;
       else if (!r.claims[i]) { r.claims = r.claims.map((x) => x === c ? null : x); r.claims[i] = c; } // one slot per browser for now
       r.broadcastLobby(); return;
     }
-    case 'size': if (r && !r.live && r.host === c) { r.resize(m.size); r.broadcastLobby(); } return;
-    case 'start': if (r && !r.live && r.host === c) start(r); return;
+    case 'size': if (r && !r.live && !r.playing && (r.host === c || r.party)) { r.resize(m.size); r.broadcastLobby(); } return;
+    case 'start':
+      if (r?.party) { // any phone can start; the screen runs the match
+        if (r.playing) return;
+        if (!r.claims.some(Boolean)) return err(c, 'Take a slot first.');
+        r.playing = true; send(r.host, { t: 'go' }); r.broadcastLobby(); return;
+      }
+      if (r && !r.live && r.host === c) start(r); return;
+    case 'p': { if (!r?.party || !r.playing) return; const s = r.claims.indexOf(c); if (s >= 0) send(r.host, { t: 'p', s, b: (m.b | 0) & 0xff }); return; }
+    case 'fb': { if (!r?.party || r.host !== c) return; const o = r.claims[m.s | 0]; if (o) send(o, { t: 'fb', d: m.d, buzz: typeof m.buzz === 'number' ? m.buzz : undefined }); return; }
+    case 'over': if (r?.party && r.host === c && r.playing) { r.playing = false; r.broadcastLobby(); } return;
     case 'in': {
       const L = r?.live; if (!L) return;
       const s = m.s | 0;
