@@ -1,0 +1,435 @@
+// Bot players. A bot reads the State (filtered by visibleTo, unless cheatVision) and returns an input mask,
+// exactly like a human controller. Personality = what it wants; skill tier = how fast and precisely it acts.
+import botsJson from '../../data/bots.json';
+import { World, TILE, FP, fp, fdiv, tileAt, wdx, FLOOR } from '../../src/sim/world';
+import { B, State, Player, dims, isWalker, visibleTo, progress, onPlatform } from '../../src/sim/sim';
+import { Nav, Navs, navsFor, nodeFor, nodeNear, route, actMask, Edge } from './nav';
+
+type Obj = { snuff: number; harvest: number; procession: number; constellation: number };
+export interface Personality { id: string; name: string; aggression: number; greed: number; risk: number; focus: number; teamwork: number; objectives: Obj; adaptive: boolean; policy?: string }
+export interface Skill { reactionMs: number; aimNoisePx: number; apm: number }
+export type Tier = 'bronze' | 'silver' | 'gold';
+
+const raw = botsJson as unknown as { personalities: (Personality & { aggression: number | null; objectives: Obj | null; skillOverride?: Skill })[]; skillTiers: Record<Tier, Skill> };
+export const SKILLS = raw.skillTiers;
+export const PERSONALITIES: Personality[] = raw.personalities.map((p) => p.objectives ? p as Personality : {
+  ...p, aggression: 0.5, greed: 0.5, risk: 0.5, focus: 0.3, teamwork: 0.6, adaptive: true,
+  objectives: { snuff: 0.25, harvest: 0.25, procession: 0.25, constellation: 0.25 }, // Mirror falls back to Opportunist until trained
+});
+export const personality = (id: string) => PERSONALITIES.find((p) => p.id === id) ?? PERSONALITIES[0];
+const overrides = Object.fromEntries(raw.personalities.filter((p) => p.skillOverride).map((p) => [p.id, p.skillOverride!]));
+
+function mulberry(seed: number) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+type GoalKind = 'seed' | 'deposit' | 'kiln' | 'beetle' | 'stone' | 'hunt' | 'claim' | 'ride' | 'flee' | 'idle' | 'answer';
+interface Goal { k: GoalKind; x: number; y: number; target: number; score: number; hold?: number }
+
+export type BotMem = Record<string, unknown> & { goal: Goal; noise: number[]; hist: unknown[] };
+
+export class Bot {
+  readonly p: Personality; readonly skill: Skill;
+  goal: Goal = { k: 'idle', x: 0, y: 0, target: -1, score: 0 };
+  intent = 'idle';
+  /** rng state is a plain number so a rollback can restore it */
+  private rs: number;
+  private rng(): number { const a = this.rs = (this.rs + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+  private think = 0;
+  private edge: Edge | null = null; private from = -1; private k = 0; private aligned = false; private edgeNav: Nav | null = null;
+  private stuck = 0; private lastX = 0;
+  private noise = [0, 0];
+  /** recent player positions: reflexes see the world `lag` ticks late, like a human */
+  private hist: { x: number; y: number; dive: number; alive: boolean }[][] = [];
+  private dodge = 0; private dodgeMask = 0; private calm = 0;
+  /** duel fatigue: after a stalemate with the rival Matriarch, go do something else for a while */
+  private duel = 0; private bored = 0; private boredOf = -1; private wary = -1;
+  /** ticks before this bot may ping its Matriarch again */
+  private pingCd = 0;
+  private get lag() { return Math.max(3, Math.round(this.skill.reactionMs / 16.7)); }
+  constructor(readonly slot: number, personalityId: string, tier: Tier, seed: number, readonly cheatVision = false) {
+    this.p = personality(personalityId);
+    this.skill = overrides[personalityId] ?? SKILLS[tier];
+    this.rs = (seed * 7919 + slot * 104729 + 1) >>> 0;
+  }
+
+  /** Everything act() mutates, so rollback netcode can rewind a bot with the state (AGENTS.md §3). */
+  save(): BotMem {
+    return { goal: { ...this.goal }, intent: this.intent, rs: this.rs, think: this.think, edge: this.edge, from: this.from, k: this.k, aligned: this.aligned, edgeNav: this.edgeNav,
+      stuck: this.stuck, lastX: this.lastX, noise: [this.noise[0], this.noise[1]], hist: this.hist.slice(), dodge: this.dodge, dodgeMask: this.dodgeMask, calm: this.calm, duel: this.duel, bored: this.bored, boredOf: this.boredOf, wary: this.wary, pingCd: this.pingCd };
+  }
+  load(m: BotMem) {
+    Object.assign(this, m);
+    this.goal = { ...m.goal }; this.noise = [m.noise[0], m.noise[1]]; this.hist = m.hist.slice() as Bot["hist"];
+  }
+
+  act(s: State, w: World): number {
+    const me = s.players[this.slot];
+    if (!me.alive || me.kiln >= 0 || me.tug) { this.edge = null; return 0; }
+    if (this.p.policy === 'random-mask') return this.chaos();
+    const navs = navsFor(w);
+    if (--this.think <= 0) {
+      this.think = Math.max(4, Math.round(this.skill.reactionMs / 16.7 * (0.7 + this.rng() * 0.6)));
+      this.decide(s, w, me);
+      const n = this.skill.aimNoisePx;
+      this.noise = [fp((this.rng() * 2 - 1) * n), fp((this.rng() * 2 - 1) * n * 0.5)];
+    }
+    this.hist.push(s.players.map((q) => ({ x: q.x, y: q.y, dive: q.dive, alive: q.alive })));
+    if (this.hist.length > 40) this.hist.shift();
+    if (me.riding) return 0;
+    let m = isWalker(me.form) ? this.walkTo(s, w, me, navs) : me.form === 'matriarch' ? this.matriarchAct(s, w, me) : this.emberAct(s, w, me);
+    if (isWalker(me.form) && this.goal.k === 'kiln' && me.carrying) m |= B.U;
+    return m | this.maybePing(s, w, me);
+  }
+
+  /**
+   * Call the Matriarch over when she would help: an armed enemy closing on us while we carry a seed or hold a
+   * moonstone, or we bring a seed to a kiln our team doesn't own (she flips it by touch). Team players ping more.
+   */
+  private maybePing(s: State, w: World, me: Player): number {
+    if (this.pingCd > 0) { this.pingCd--; return 0; }
+    if (me.form === 'matriarch' || me.ping > 0) return 0;
+    const q = s.players.find((x) => x.team === me.team && x.form === 'matriarch');
+    if (!q || !q.alive || Math.abs(wdx(me.x, q.x)) + Math.abs(me.y - q.y) < fp(350)) return 0;
+    const near = (x: Player | { x: number; y: number }, r: number) => Math.abs(wdx(me.x, x.x)) < fp(r) && Math.abs(me.y - x.y) < fp(r);
+    const onStone = isWalker(me.form) && s.stones.some((st) => near(st, 40));
+    const threat = s.players.some((x) => x.team !== me.team && x.alive && (x.form === 'lance' || x.form === 'flare' || x.form === 'matriarch') && near(x, 260) && (this.cheatVision || visibleTo(s, w, me.team, x)));
+    const kilnNeed = me.carrying && !s.kilns.some((k) => k.owner === me.team) && s.kilns.some((k) => near(k, 120));
+    if (!((threat && (me.carrying || onStone)) || kilnNeed)) { this.pingCd = 15; return 0; }
+    if (this.rng() > 0.25 + this.p.teamwork * 0.6) { this.pingCd = 120; return 0; }
+    this.pingCd = 600;
+    return B.PING;
+  }
+
+  private chaos(): number {
+    if (this.rng() < 0.15) this.goal.score = Math.floor(this.rng() * 64);
+    return this.goal.score | 0;
+  }
+
+  // ---------------------------------------------------------------- decision
+  private weights(s: State, w: World, me: Player): Obj {
+    const o = { ...this.p.objectives };
+    if (this.p.adaptive) {
+      const pr = progress(s, w);
+      for (const k of Object.keys(o) as (keyof Obj)[]) o[k] = o[k] * (0.4 + 1.8 * Math.max(pr[me.team][k], pr[1 - me.team][k]));
+    }
+    return o;
+  }
+
+  private decide(s: State, w: World, me: Player) {
+    const opts: Goal[] = [];
+    const W = this.weights(s, w, me);
+    const enemyTeam = 1 - me.team;
+    const dist = (x: number, y: number) => (Math.abs(wdx(me.x, x)) + Math.abs(me.y - y)) / FP;
+    const near = (d: number) => 1 / (1 + d / 700);
+    const vis = (q: Player) => this.cheatVision || visibleTo(s, w, me.team, q);
+    const enemies = s.players.filter((q) => q.team === enemyTeam && q.alive && q.kiln < 0 && vis(q));
+    const ownKilns = s.kilns.map((k, i) => ({ k, i })).filter(({ k }) => k.owner === me.team);
+    const enemyStones = s.stones.filter((x) => x.owner === enemyTeam).length;
+    const rider = s.beetle.rider >= 0 ? s.players[s.beetle.rider] : null;
+    // constellation alarm: 3 = they hold all three and the clock is running, 2.5 = they are lighting the third
+    const lightingThird = enemyStones === 2 && s.stones.some((st) => st.owner !== enemyTeam && st.progTeam === enemyTeam && st.prog > 0);
+    const danger = s.cTeam === enemyTeam ? 3 : lightingThird ? 2.5 : 0;
+    const holding = s.cTeam === me.team;
+    const hot = (st: State['stones'][number]) => st.owner === enemyTeam || (lightingThird && st.progTeam === enemyTeam);
+    const stoneRush = () => s.stones.forEach((st, i) => {
+      if (st.owner === me.team) return;
+      const urgent = danger > 0 && hot(st);
+      const holders = s.players.filter((q) => q.team === me.team && q.alive && isWalker(q.form) && q.slot !== me.slot && Math.abs(wdx(q.x, st.x)) < fp(40) && Math.abs(q.y - st.y) < fp(20)).length;
+      if (holders > (urgent ? 1 : 0)) return;
+      const d = dist(st.x, st.y);
+      const score = urgent ? (0.8 + danger * 0.9) * (0.6 + W.constellation * 0.4) / (1 + d / 2200) : (0.2 + W.constellation) * (1 + (enemyStones >= 2 ? 1.2 : 0)) * 1.1 * near(d);
+      opts.push({ k: 'stone', x: st.x, y: st.y, target: i, score });
+    });
+
+    if (isWalker(me.form)) {
+      if (me.riding) { opts.push({ k: 'ride', x: me.x, y: me.y, target: -1, score: 9 }); }
+      else if (me.carrying) {
+        const h = w.hearths[me.team];
+        opts.push({ k: 'deposit', x: h.x, y: h.y, target: -1, score: (0.5 + this.p.greed) * (0.6 + W.harvest) * (1 + s.hearth[me.team] / 12) * near(dist(h.x, h.y)) });
+        for (const { k, i } of ownKilns) {
+          if (k.type === 'gossamer' && me.swift) continue;
+          const v = k.type === 'gossamer' ? 0.5 * (1 - this.p.greed) : (1 - this.p.greed) * (0.4 + this.p.aggression) * 1.2;
+          opts.push({ k: 'kiln', x: k.x, y: k.y, target: i, score: v * near(dist(k.x, k.y)) });
+        }
+        // a carrier may ride too: worth it when the beetle is free or an enemy is riding it home
+        if (!rider || rider.team === enemyTeam) opts.push({ k: 'beetle', x: s.beetle.x, y: FLOOR, target: -1, score: 0.5 * (0.2 + W.procession) * (0.5 + this.p.risk * 0.5) * (rider ? 1.6 : 1) * near(dist(s.beetle.x, FLOOR)) });
+        if (danger >= 2.5) stoneRush(); // a seed can wait; their constellation can't
+      } else {
+        for (const pod of s.pods) if (pod.seeds > 0) opts.push({ k: 'seed', x: pod.x, y: pod.y, target: -1, score: (0.4 + this.p.greed) * (0.5 + W.harvest) * near(dist(pod.x, pod.y)) });
+        for (const sd of s.loose) opts.push({ k: 'seed', x: sd.x, y: sd.y, target: -1, score: (0.5 + this.p.greed) * (0.5 + W.harvest) * near(dist(sd.x, sd.y)) });
+        const urgency = rider && rider.team === enemyTeam ? 1.6 : rider ? 0.2 : 1;
+        opts.push({ k: 'beetle', x: s.beetle.x, y: FLOOR, target: -1, score: (0.2 + W.procession) * (0.5 + this.p.risk * 0.5) * urgency * 1.3 * near(dist(s.beetle.x, FLOOR)) });
+        stoneRush();
+      }
+      // flee armed threats
+      if (!me.riding) {
+        const threat = enemies.find((q) => (q.form === 'lance' || q.form === 'flare' || q.form === 'matriarch') && Math.abs(wdx(me.x, q.x)) < fp(110) && Math.abs(me.y - q.y) < fp(90));
+        if (threat && this.rng() > this.p.risk + (danger >= 2.5 ? 0.45 : 0)) opts.push({ k: 'flee', x: me.x - Math.sign(wdx(me.x, threat.x) || 1) * fp(200), y: me.y, target: threat.slot, score: 2 });
+      }
+    } else {
+      // armed: Ember or Matriarch
+      if (me.form !== 'matriarch') {
+        // Embers also gather: a seed buys speed or another weapon at a kiln, or goes home to the hearth
+        if (me.carrying) {
+          const h = w.hearths[me.team];
+          opts.push({ k: 'deposit', x: h.x, y: h.y, target: -1, score: (0.5 + this.p.greed) * (0.6 + W.harvest) * (1 + s.hearth[me.team] / 12) * near(dist(h.x, h.y)) });
+          for (const { k, i } of ownKilns) {
+            if (k.type === 'gossamer' ? me.swift : k.type === me.form) continue;
+            const v = k.type === 'gossamer' ? 0.7 * (1 - this.p.greed) : 0.25 * this.p.aggression;
+            opts.push({ k: 'kiln', x: k.x, y: k.y, target: i, score: v * near(dist(k.x, k.y)) });
+          }
+        } else {
+          const want = (0.15 + this.p.greed * 0.6) * (0.4 + W.harvest) * (me.swift ? 0.6 : 1);
+          for (const pod of s.pods) if (pod.seeds > 0) opts.push({ k: 'seed', x: pod.x, y: pod.y, target: -1, score: want * near(dist(pod.x, pod.y)) });
+          for (const sd of s.loose) opts.push({ k: 'seed', x: sd.x, y: sd.y, target: -1, score: want * 1.2 * near(dist(sd.x, sd.y)) });
+        }
+        if (!rider || rider.team === enemyTeam) opts.push({ k: 'beetle', x: s.beetle.x, y: FLOOR, target: -1, score: (0.1 + W.procession) * 0.6 * (0.5 + this.p.risk * 0.5) * (rider ? 1.6 : 1) * near(dist(s.beetle.x, FLOOR)) });
+      }
+      // a carrying Ember can't attack, so it doesn't hunt
+      if (me.form === 'matriarch' || !me.carrying) for (const q of enemies) {
+        let v = 0.25 * this.p.aggression;
+        if (q.riding) v = 1.8 * (0.3 + W.procession);
+        else if (q.carrying) v = 1.1 * (0.3 + W.harvest);
+        else if (isWalker(q.form) && s.stones.some((st) => Math.abs(wdx(q.x, st.x)) < fp(40) && Math.abs(q.y - st.y) < fp(30))) v = 1.5 * (0.3 + W.constellation) + danger * 0.8;
+        else if (holding && isWalker(q.form) && s.stones.some((st) => Math.abs(wdx(q.x, st.x)) < fp(200) && Math.abs(q.y - st.y) < fp(120))) v = 2.6; // defend our constellation
+        else if (danger >= 2.5 && s.stones.some((st) => hot(st) && Math.abs(wdx(q.x, st.x)) < fp(160) && Math.abs(q.y - st.y) < fp(120))) v = 1 + danger * 0.5; // guards near their stones
+        else if (q.tug) v = 1.4;
+        else if (q.form === 'matriarch') v = (0.2 + W.snuff) * (0.3 + this.p.aggression) * (me.form === 'matriarch' ? 0.8 : 0.45) * (0.4 + this.p.risk) * (this.bored > 0 && this.boredOf === q.slot ? 0.05 : 1);
+        else if (q.form === 'lance' || q.form === 'flare') v = 0.5 * this.p.aggression;
+        // answering a ping means dealing with whoever threatens the caller
+        if (me.form === 'matriarch' && s.players.some((c) => c.team === me.team && c.ping > 0 && Math.abs(wdx(c.x, q.x)) < fp(260) && Math.abs(c.y - q.y) < fp(260))) v = Math.max(v, 3);
+        opts.push({ k: 'hunt', x: q.x, y: q.y, target: q.slot, score: v * near(dist(q.x, q.y)) });
+      }
+      if (me.form === 'matriarch') {
+        // teammates pinged: go to one, the nearest and neediest first (a carrier or a moonstone holder in trouble)
+        for (const c of s.players) {
+          if (c.team !== me.team || c.ping <= 0 || !c.alive) continue;
+          const needy = c.carrying || c.riding || s.stones.some((st) => Math.abs(wdx(c.x, st.x)) < fp(40) && Math.abs(c.y - st.y) < fp(30)) ? 1.3 : 1;
+          opts.push({ k: 'answer', x: c.x, y: c.y, target: c.slot, score: (1.2 + this.p.teamwork) * 1.6 * needy * (danger >= 2.5 ? 0.5 : 1) / (1 + dist(c.x, c.y) / 1400) });
+        }
+        const owned = ownKilns.length;
+        s.kilns.forEach((k, i) => {
+          if (k.owner === me.team) return;
+          opts.push({ k: 'claim', x: k.x, y: k.y, target: i, score: (k.owner === enemyTeam ? 0.7 : 0.6) * Math.max(0.1, 1 - owned * 0.25) * (0.5 + this.p.teamwork * 0.5) * near(dist(k.x, k.y)) });
+        });
+        // constellation alarm: clear the way over the nearest stone they hold
+        if (danger >= 2.5) for (const st of s.stones) if (hot(st)) opts.push({ k: 'idle', x: st.x, y: st.y - fp(120), target: -1, score: 0.5 * danger / (1 + dist(st.x, st.y) / 2200) });
+        // escort: hover over own rider
+        if (rider && rider.team === me.team) opts.push({ k: 'idle', x: rider.x, y: rider.y - fp(140), target: -1, score: 0.35 * this.p.teamwork });
+      }
+    }
+    if (!opts.length) opts.push({ k: 'idle', x: me.x, y: me.y, target: -1, score: 0 });
+    for (const o of opts) o.score *= 0.85 + this.rng() * 0.3;
+    opts.sort((a, b) => b.score - a.score);
+    const best = opts[0];
+    const cur = opts.find((o) => o.k === this.goal.k && o.target === this.goal.target && Math.abs(wdx(o.x, this.goal.x)) < fp(80));
+    const keep = cur && best !== cur && best.score < cur.score * (1 + this.p.focus * 0.6);
+    const next = keep ? cur : best;
+    if (next.k !== this.goal.k || next.target !== this.goal.target) this.edge = null;
+    this.goal = next;
+    this.intent = `${next.k}${next.target >= 0 ? ':' + next.target : ''}`;
+  }
+
+  // ---------------------------------------------------------------- walkers (graph navigation)
+  private walkTo(s: State, w: World, me: Player, navs: Navs): number {
+    const g = this.goal;
+    if (g.k === 'hunt' && g.target >= 0) { const q = s.players[g.target]; g.x = q.x; g.y = q.y; }
+    if (g.k === 'beetle') g.x = s.beetle.x;
+    const nav = me.form === 'gossamer' ? navs.gossamer : me.carrying ? navs.carry : navs.glimmer;
+    if (this.edgeNav !== nav) { this.edge = null; this.edgeNav = nav; }
+    // stuck detection: only while we were trying to walk
+    if ((me.prev & (B.L | B.R)) && Math.abs(me.x - this.lastX) < fp(0.5) && me.onGround) this.stuck++; else this.stuck = 0;
+    this.lastX = me.x;
+    if (this.stuck > 50) { this.stuck = 0; this.edge = null; return B.JUMP | (this.rng() < 0.5 ? B.L : B.R); }
+
+    if (this.edge) {
+      const e = this.edge;
+      if (e.act.kind === 'walk') {
+        if (me.onGround) {
+          const cur = nodeNear(nav, me.x, me.y);
+          if (cur >= 0 && cur !== this.from) this.edge = null; else return actMask(e.act, 0);
+        } else return actMask(e.act, 0);
+      } else {
+        if (!this.aligned) {
+          const dx = wdx(me.x, nav.nodes[this.from].x);
+          const tol = (me.form === 'gossamer' ? w.tun.sRun : w.tun.gRun) / 2 + FP;
+          if (!me.onGround) { this.edge = null; return 0; }
+          if (Math.abs(dx) > tol) return dx > 0 ? B.R : B.L;
+          if (me.prev & B.JUMP) return 0;
+          this.aligned = true; this.k = 0;
+        }
+        if (this.k >= 2 && me.onGround) this.edge = null;
+        else { const mk = actMask(e.act, this.k++); if (this.k > 360) this.edge = null; return mk; }
+      }
+    }
+    if (!me.onGround) return me.form === 'gossamer' && me.vy > 0 ? B.JUMP : 0;
+    const cur = nodeNear(nav, me.x, me.y);
+    const goalNode = nodeFor(nav, g.x, g.y, me.x);
+    if (cur < 0 || cur === goalNode) {
+      const dx = wdx(me.x, g.x);
+      return Math.abs(dx) > fp(4) ? (dx > 0 ? B.R : B.L) : 0;
+    }
+    const r = route(nav, cur, goalNode);
+    if (!r.edge) { const dx = wdx(me.x, g.x); return dx > 0 ? B.R : B.L; }
+    this.edge = r.edge; this.from = cur; this.k = 0; this.aligned = r.edge.act.kind === 'walk';
+    return this.walkTo(s, w, me, navs);
+  }
+
+  // ---------------------------------------------------------------- flyers
+  private fly(w: World, me: Player, tx: number, ty: number): number {
+    const dx = wdx(me.x, tx), dy = ty - me.y;
+    let m = 0;
+    if (dx > fp(6)) m |= B.R; else if (dx < -fp(6)) m |= B.L;
+    const [hw, h] = dims(me.form);
+    // hold altitude at the target's height (flapping earlier left flyers bobbing 30-80 px above it)
+    if ((dy < -fp(8) || (me.vy > fp(1.5) && dy < fp(6))) && !(me.prev & B.JUMP) && me.vy > -fp(1.5)) m |= B.JUMP;
+    // escape a solid ceiling when the target is above
+    if (dy < -fp(30)) {
+      const row = fdiv(me.y - h, TILE) - 1;
+      const blocked = (c: number) => tileAt(w.map, c, row) !== '.' || tileAt(w.map, c, row - 1) !== '.'; // stone, or a branch's underside
+      const c0 = fdiv(me.x - hw, TILE), c1 = fdiv(me.x + hw - 1, TILE);
+      if (blocked(c0) || blocked(c1)) {
+        let l = c0, r = c1; while (blocked(l) && c0 - l < 20) l--; while (blocked(r) && r - c1 < 20) r++;
+        m = (m & ~(B.L | B.R)) | (c0 - l < r - c1 || (c0 - l === r - c1 && dx < 0) ? B.L : B.R);
+      }
+    }
+    // target below: sink through branches, and go around solid ledges between us and the target
+    if (dy > fp(16)) {
+      m |= B.D;
+      const c0 = fdiv(me.x - hw, TILE), c1 = fdiv(me.x + hw - 1, TILE);
+      const r0 = fdiv(me.y, TILE), r1 = Math.min(fdiv(ty, TILE) - 1, r0 + 14);
+      for (let r = r0; r <= r1; r++) {
+        const solid = (c: number) => tileAt(w.map, c, r) === '#';
+        if (!solid(c0) && !solid(c1)) continue;
+        let l = c0, rr = c1; while (solid(l) && c0 - l < 30) l--; while (solid(rr) && rr - c1 < 30) rr++;
+        const goLeft = c0 - l < rr - c1 || (c0 - l === rr - c1 && dx < 0);
+        m = (m & ~(B.L | B.R)) | (goLeft ? B.L : B.R);
+        break;
+      }
+    }
+    // get below a platform we stand on
+    if (dy > fp(50) && me.onGround) {
+      if (onPlatform(w, me, hw)) m |= B.D | (me.prev & B.JUMP ? 0 : B.JUMP);
+      else if (Math.abs(dx) < fp(40)) m |= me.facing > 0 ? B.R : B.L;
+    }
+    return m;
+  }
+
+  private emberAct(s: State, w: World, me: Player): number {
+    const g = this.goal;
+    const close = (x: number, y: number) => Math.abs(wdx(me.x, x)) < fp(24) && Math.abs(me.y - y) < fp(40);
+    if (g.k === 'seed' || g.k === 'deposit') return this.fly(w, me, g.x, g.y - fp(10));
+    if (g.k === 'kiln') return this.fly(w, me, g.x, g.y - fp(20)) | (close(g.x, g.y) ? B.U : 0);
+    if (g.k === 'beetle') { const x = s.beetle.x; return close(x, FLOOR) ? B.D : this.fly(w, me, x, FLOOR - fp(10)); }
+    if (g.k !== 'hunt' || g.target < 0) return this.fly(w, me, w.hearths[me.team].x, fp(500));
+    const q = s.players[g.target];
+    if (!q.alive) { this.think = 0; return 0; }
+    const dx = wdx(me.x, q.x), side = dx >= 0 ? 1 : -1;
+    const [hw] = dims(me.form);
+    if (me.form === 'lance') {
+      const ty = q.y + this.noise[1];
+      let m = this.fly(w, me, q.x - side * fp(30) + this.noise[0], ty);
+      if (Math.abs(dx) < w.tun.lReach + hw + fp(14) && Math.abs(me.y - q.y) < fp(24) && me.cd === 0) {
+        m = (m & ~(B.L | B.R)) | (side > 0 ? B.R : B.L);
+        if (!(me.prev & B.ACT)) m |= B.ACT;
+      }
+      return m;
+    }
+    // flare: line up at range
+    const want = Math.abs(dx) < fp(160) ? q.x - side * fp(260) : q.x - side * fp(220);
+    let m = this.fly(w, me, want + this.noise[0], q.y - fp(8) + this.noise[1]);
+    if (Math.abs(me.y - fp(13) - (q.y - fp(11))) < fp(14) && Math.abs(dx) < w.tun.fSpeed * w.tun.fTtl - fp(20) && me.recharge === 0) {
+      m = (m & ~(B.L | B.R)) | (side > 0 ? B.R : B.L);
+      if (me.facing === side && !(me.prev & B.ACT)) m |= B.ACT;
+    }
+    return m;
+  }
+
+  private matriarchAct(s: State, w: World, me: Player): number {
+    const g = this.goal;
+    if (me.dive > 0) return 0;
+    const seen = this.hist[Math.max(0, this.hist.length - 1 - this.lag)];
+    const flapPulse = (me.prev & B.JUMP) ? 0 : B.JUMP;
+    // a dodge, once chosen, is held for a while instead of being re-decided every frame
+    if (this.calm > 0) this.calm--;
+    if (this.bored > 0) this.bored--;
+    const CEIL = fp(200);
+    if (this.dodge > 0) { this.dodge--; return (this.dodgeMask & ~B.JUMP) | (this.dodgeMask & B.JUMP ? flapPulse : 0); }
+    for (const q of s.players) {
+      if (q.team === me.team || !q.alive) continue;
+      const o = seen[q.slot]; if (!o.alive) continue;
+      const dx = Math.abs(wdx(me.x, o.x)), dy = me.y - o.y;
+      const away = wdx(o.x, me.x) > 0 ? B.R : B.L;
+      // a rival's dive lands unless you dive back at her: get out of her reach (only now and then, by temperament)
+      const threat = q.form === 'matriarch' && q.diveCd === 0 && dx < fp(170) && Math.abs(dy) < fp(170) && me.diveCd > 0 || (q.form === 'matriarch' && o.dive > 0 && dx < fp(120) && Math.abs(dy) < fp(120));
+      const facingMe = (wdx(o.x, me.x) > 0 ? 1 : -1) === q.facing;
+      const lance = q.form === 'lance' && dx < fp(100) && Math.abs(dy) < fp(40);
+      const flare = q.form === 'flare' && facingMe && dx < w.tun.fSpeed * w.tun.fTtl + fp(40) && Math.abs(dy) < fp(28);
+      if ((threat || lance || flare) && this.calm === 0) {
+        // one roll per threat, then commit for a while: bold bots often stay and trade
+        if (this.rng() < 0.2 + this.p.risk * 0.4) { this.calm = this.lag * 3; continue; }
+        this.calm = this.lag * 3;
+        this.dodge = 10 + Math.floor(this.rng() * 12);
+        // a flare line is dodged vertically: climb, or drop if already high
+        this.dodgeMask = flare ? (me.y < CEIL ? B.D : B.JUMP) : me.y < CEIL ? away | B.D : B.JUMP | away;
+        return this.dodgeMask & B.JUMP ? flapPulse | away : this.dodgeMask;
+      }
+    }
+    // a rival Matriarch in reach who is not diving cannot block: strike her from any angle
+    if (me.diveCd === 0) for (const q of s.players) {
+      if (q.team === me.team || q.form !== 'matriarch' || !q.alive) continue;
+      const o = seen[q.slot]; if (!o.alive || o.dive > 0) continue;
+      const pdx = wdx(me.x, o.x), pdy = o.y - me.y, ax = Math.abs(pdx), ay = Math.abs(pdy);
+      const reach = w.tun.mDive * w.tun.mDiveTicks, diag = w.tun.mDiveDiag * w.tun.mDiveTicks;
+      const h = pdx >= 0 ? B.R : B.L, v = pdy >= 0 ? B.D : B.U, act = me.prev & B.ACT ? 0 : B.ACT;
+      if (ax < fp(22) && ay < reach - fp(6)) return v | act;
+      if (ay < fp(18) && ax < reach - fp(10)) return h | act;
+      if (ax < diag && ay < diag && Math.abs(ax - ay) < fp(30)) return h | v | act;
+    }
+    if (g.k === 'answer') { const c = s.players[g.target]; return this.fly(w, me, c.x, c.y - fp(30)); }
+    if (g.k === 'claim') return this.fly(w, me, g.x, g.y - fp(20));
+    if (g.k !== 'hunt' || g.target < 0) return this.fly(w, me, g.x || me.x, g.y || fp(300));
+    const q = s.players[g.target], o = seen[g.target];
+    if (!q.alive) { this.think = 0; this.duel = 0; return 0; }
+    if (q.form === 'matriarch') {
+      // a stalemate (long chase, or both pinned near the top) ends with this bot breaking off
+      this.duel += me.y < CEIL ? 3 : 1;
+      if (this.duel > 300) { this.duel = 0; this.bored = 420 + Math.floor(this.rng() * 240); this.boredOf = q.slot; this.think = 0; }
+    } else this.duel = 0;
+    // aim at where the target was a reaction-time ago, plus aim noise
+    const dx = wdx(me.x, o.x) + this.noise[0], dy = o.y - me.y + this.noise[1], side = dx >= 0 ? 1 : -1;
+    // a miss leaves her without a dive to answer with, so with the rival Matriarch close she only dives at her or when bold enough
+    const exposed = q.form !== 'matriarch' && s.players.some((r) => r.team !== me.team && r.form === 'matriarch' && seen[r.slot].alive
+      && Math.abs(wdx(me.x, seen[r.slot].x)) < fp(220) && Math.abs(seen[r.slot].y - me.y) < fp(220));
+    if (exposed && this.wary < 0) this.wary = this.rng() < this.p.risk * 0.6 ? 0 : 1;
+    if (!exposed) this.wary = -1;
+    if (me.diveCd === 0 && this.wary !== 1) {
+      const ax = Math.abs(dx);
+      const act = me.prev & B.ACT ? 0 : B.ACT;
+      // fire only when the target sits inside the dive's real reach (speed x duration):
+      // straight ~126 px, diagonal ~89 px on each axis
+      const reach = w.tun.mDive * w.tun.mDiveTicks, diag = w.tun.mDiveDiag * w.tun.mDiveTicks;
+      if (ax < fp(22) && dy > fp(10) && dy < reach - fp(6)) return B.D | act;
+      if (dy > fp(16) && dy < diag && Math.abs(ax - dy) < fp(30)) return (side > 0 ? B.R : B.L) | B.D | act;
+      if (ax < reach - fp(10) && Math.abs(dy) < fp(18)) return (side > 0 ? B.R : B.L) | act;
+    }
+    // hover on the 45-degree line above the target, where a diagonal dive connects
+    return this.fly(w, me, me.x + dx - side * fp(56), Math.max(fp(140), me.y + dy - fp(56)));
+  }
+}
+
+/** Default bot line-ups by role. */
+export const MATRIARCH_BOTS = ['usurper', 'opportunist', 'harrier', 'bulwark', 'gambler'];
+export const GLIMMER_BOTS = ['forager', 'shepherd', 'stargazer', 'harrier', 'opportunist', 'bulwark', 'gambler'];
+export function pickBots(seed: number, team: number, glimmers: number): { matriarch: string; glimmers: string[] } {
+  const r = mulberry(seed * 31 + team * 977 + 5);
+  const g = [...GLIMMER_BOTS];
+  for (let i = g.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [g[i], g[j]] = [g[j], g[i]]; }
+  // always keep a forager and a shepherd if there is room, so every race is contested
+  const core = ['forager', 'shepherd', 'stargazer'];
+  const rest = g.filter((x) => !core.includes(x));
+  const picks = [...core, ...rest].slice(0, glimmers);
+  return { matriarch: MATRIARCH_BOTS[Math.floor(r() * MATRIARCH_BOTS.length)], glimmers: picks };
+}

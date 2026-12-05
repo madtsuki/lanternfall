@@ -3,7 +3,8 @@
 import botsJson from '../../data/bots.json';
 import { World, TILE, FP, fp, fdiv, tileAt, wdx, FLOOR } from '../sim/world';
 import { B, State, Player, dims, isWalker, visibleTo, progress, onPlatform } from '../sim/sim';
-import { Nav, Navs, navsFor, nodeFor, nodeNear, route, actMask, Edge } from './nav';
+import { Nav, Navs, navsFor, nodeFor, nodeNear, route, actMask, Edge, simulateFrom } from './nav';
+import { flyWaypoint } from './flynav';
 
 type Obj = { snuff: number; harvest: number; procession: number; constellation: number };
 export interface Personality { id: string; name: string; aggression: number; greed: number; risk: number; focus: number; teamwork: number; objectives: Obj; adaptive: boolean; policy?: string }
@@ -41,7 +42,7 @@ export class Bot {
   private stuck = 0; private lastX = 0;
   private noise = [0, 0];
   /** recent player positions: reflexes see the world `lag` ticks late, like a human */
-  private hist: { x: number; y: number; dive: number; alive: boolean }[][] = [];
+  private hist: { x: number; y: number; dive: number; diveCd: number; alive: boolean }[][] = [];
   private dodge = 0; private dodgeMask = 0; private calm = 0;
   /** duel fatigue: after a stalemate with the rival Matriarch, go do something else for a while */
   private duel = 0; private bored = 0; private boredOf = -1; private wary = -1;
@@ -75,7 +76,7 @@ export class Bot {
       const n = this.skill.aimNoisePx;
       this.noise = [fp((this.rng() * 2 - 1) * n), fp((this.rng() * 2 - 1) * n * 0.5)];
     }
-    this.hist.push(s.players.map((q) => ({ x: q.x, y: q.y, dive: q.dive, alive: q.alive })));
+    this.hist.push(s.players.map((q) => ({ x: q.x, y: q.y, dive: q.dive, diveCd: q.diveCd, alive: q.alive })));
     if (this.hist.length > 40) this.hist.shift();
     if (me.riding) return 0;
     let m = isWalker(me.form) ? this.walkTo(s, w, me, navs) : me.form === 'matriarch' ? this.matriarchAct(s, w, me) : this.emberAct(s, w, me);
@@ -124,7 +125,7 @@ export class Bot {
     const dist = (x: number, y: number) => (Math.abs(wdx(me.x, x)) + Math.abs(me.y - y)) / FP;
     const near = (d: number) => 1 / (1 + d / 700);
     const vis = (q: Player) => this.cheatVision || visibleTo(s, w, me.team, q);
-    const enemies = s.players.filter((q) => q.team === enemyTeam && q.alive && q.kiln < 0 && vis(q));
+    const enemies = s.players.filter((q) => q.team === enemyTeam && q.alive && vis(q)); // includes fireflies upgrading in a kiln: they sit still and can be hit
     const ownKilns = s.kilns.map((k, i) => ({ k, i })).filter(({ k }) => k.owner === me.team);
     const enemyStones = s.stones.filter((x) => x.owner === enemyTeam).length;
     const rider = s.beetle.rider >= 0 ? s.players[s.beetle.rider] : null;
@@ -256,9 +257,10 @@ export class Bot {
           const dx = wdx(me.x, nav.nodes[this.from].x);
           const tol = (me.form === 'gossamer' ? w.tun.sRun : w.tun.gRun) / 2 + FP;
           if (!me.onGround) { this.edge = null; return 0; }
-          if (Math.abs(dx) > tol) return dx > 0 ? B.R : B.L;
-          if (me.prev & B.JUMP) return 0;
-          this.aligned = true; this.k = 0;
+          // take off from here if the same move still lands on the right platform; only walk back when it wouldn't
+          if (Math.abs(dx) > tol && !(me.prev & B.JUMP) && simulateFrom(w, nav, me.x, me.y, e.act)?.to === e.to) { this.aligned = true; this.k = 0; }
+          else if (Math.abs(dx) > tol) return dx > 0 ? B.R : B.L;
+          if (!this.aligned) { if (me.prev & B.JUMP) return 0; this.aligned = true; this.k = 0; }
         }
         if (this.k >= 2 && me.onGround) this.edge = null;
         else { const mk = actMask(e.act, this.k++); if (this.k > 360) this.edge = null; return mk; }
@@ -279,10 +281,13 @@ export class Bot {
 
   // ---------------------------------------------------------------- flyers
   private fly(w: World, me: Player, tx: number, ty: number): number {
+    const [hw, h] = dims(me.form);
+    // follow the flight grid around stone and under-branch ceilings; straight in once close
+    const wp = flyWaypoint(w, me.x, me.y - (h >> 1), tx, ty - (h >> 1));
+    if (wp) { tx = wp.x; ty = wp.y + (h >> 1); }
     const dx = wdx(me.x, tx), dy = ty - me.y;
     let m = 0;
     if (dx > fp(6)) m |= B.R; else if (dx < -fp(6)) m |= B.L;
-    const [hw, h] = dims(me.form);
     // hold altitude at the target's height (flapping earlier left flyers bobbing 30-80 px above it)
     if ((dy < -fp(8) || (me.vy > fp(1.5) && dy < fp(6))) && !(me.prev & B.JUMP) && me.vy > -fp(1.5)) m |= B.JUMP;
     // escape a solid ceiling when the target is above
@@ -347,6 +352,16 @@ export class Bot {
     return m;
   }
 
+  private rival(s: State, me: Player): Player | null {
+    const seen = this.hist[Math.max(0, this.hist.length - 1 - this.lag)];
+    const r = s.players.find((q) => q.team !== me.team && q.form === 'matriarch');
+    return r && seen?.[r.slot]?.alive && r.alive ? r : null;
+  }
+  /** she can start a dive right now (as last seen) */
+  private rivalReady(o: { dive: number; diveCd: number }) { return o.dive === 0 && o.diveCd <= this.lag; }
+  /** how far a ready rival reaches, plus room for her to drift in while we react */
+  private zone(w: World) { return w.tun.mDive * w.tun.mDiveTicks + w.tun.mDiveReach + fp(40); }
+
   private matriarchAct(s: State, w: World, me: Player): number {
     const g = this.goal;
     if (me.dive > 0) return 0;
@@ -363,11 +378,10 @@ export class Bot {
       const dx = Math.abs(wdx(me.x, o.x)), dy = me.y - o.y;
       const away = wdx(o.x, me.x) > 0 ? B.R : B.L;
       // a rival's dive lands unless you dive back at her: get out of her reach (only now and then, by temperament)
-      const threat = q.form === 'matriarch' && q.diveCd === 0 && dx < fp(170) && Math.abs(dy) < fp(170) && me.diveCd > 0 || (q.form === 'matriarch' && o.dive > 0 && dx < fp(120) && Math.abs(dy) < fp(120));
       const facingMe = (wdx(o.x, me.x) > 0 ? 1 : -1) === q.facing;
       const lance = q.form === 'lance' && dx < fp(100) && Math.abs(dy) < fp(40);
       const flare = q.form === 'flare' && facingMe && dx < w.tun.fSpeed * w.tun.fTtl + fp(40) && Math.abs(dy) < fp(28);
-      if ((threat || lance || flare) && this.calm === 0) {
+      if ((lance || flare) && this.calm === 0) {
         // one roll per threat, then commit for a while: bold bots often stay and trade
         if (this.rng() < 0.2 + this.p.risk * 0.4) { this.calm = this.lag * 3; continue; }
         this.calm = this.lag * 3;
@@ -388,11 +402,31 @@ export class Bot {
       if (ay < fp(18) && ax < reach - fp(10)) return h | act;
       if (ax < diag && ay < diag && Math.abs(ax - ay) < fp(30)) return h | v | act;
     }
+    // Spacing. A dive can't be dodged on reaction (it lands in about the time it takes to see it), and a Matriarch who
+    // isn't diving straight back loses to it. So the rival is only dangerous while she can dive: stay out of her
+    // reach then, and go in while she is diving at someone else or recovering.
+    const rv = this.rival(s, me);
+    if (rv) {
+      const o = seen[rv.slot], D = this.zone(w);
+      const rdx = wdx(o.x, me.x), rdy = me.y - o.y;
+      const chasingHer = g.k === 'hunt' && g.target === rv.slot;
+      if (this.rivalReady(o) && Math.abs(rdx) < D && Math.abs(rdy) < D && !(chasingHer && this.p.risk >= 0.95)) {
+        const ax = rdx >= 0 ? 1 : -1;
+        return this.fly(w, me, me.x + ax * fp(240), Math.min(FLOOR - fp(80), Math.max(fp(140), me.y + (rdy >= 0 ? fp(40) : -fp(80)))));
+      }
+    }
     if (g.k === 'answer') { const c = s.players[g.target]; return this.fly(w, me, c.x, c.y - fp(30)); }
     if (g.k === 'claim') return this.fly(w, me, g.x, g.y - fp(20));
     if (g.k !== 'hunt' || g.target < 0) return this.fly(w, me, g.x || me.x, g.y || fp(300));
     const q = s.players[g.target], o = seen[g.target];
     if (!q.alive) { this.think = 0; this.duel = 0; return 0; }
+    if (q.form === 'matriarch' && this.rivalReady(o)) {
+      // she can dive: wait just outside her reach, a little above, for her to commit to something
+      const side0 = wdx(o.x, me.x) >= 0 ? 1 : -1, D = this.zone(w);
+      this.duel++;
+      if (this.duel > 300) { this.duel = 0; this.bored = 420 + Math.floor(this.rng() * 240); this.boredOf = q.slot; this.think = 0; }
+      return this.fly(w, me, o.x + side0 * (D + fp(30)), Math.max(fp(140), o.y - fp(60)));
+    }
     if (q.form === 'matriarch') {
       // a stalemate (long chase, or both pinned near the top) ends with this bot breaking off
       this.duel += me.y < CEIL ? 3 : 1;

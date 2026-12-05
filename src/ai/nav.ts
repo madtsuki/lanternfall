@@ -53,9 +53,13 @@ export function buildNav(w: World, kind: NavKind): Nav {
   return nav;
 }
 
-function simulate(w: World, nav: Nav, n: NavNode, a: Act): { to: number; cost: number } | null {
+function simulate(w: World, nav: Nav, n: NavNode, a: Act): { to: number; cost: number } | null { return simulateFrom(w, nav, n.x, n.y, a); }
+
+/** where `a` taken from standing at (x, y) lands: lets a bot jump from where it is instead of walking back to a tile centre */
+export function simulateFrom(w: World, nav: Nav, x: number, y: number, a: Act): { to: number; cost: number } | null {
   const [hw, h] = dims('glimmer');
-  const p = { x: n.x, y: n.y, vx: 0, vy: 0, onGround: true, drop: 0, facing: 1 as 1 | -1, kb: 0, kvx: 0 };
+  const n = { x };
+  const p = { x, y, vx: 0, vy: 0, onGround: true, drop: 0, facing: 1 as 1 | -1, kb: 0, kvx: 0 };
   let prev = 0;
   for (let k = 0; k < 360; k++) {
     const mk = actMask(a, k);
