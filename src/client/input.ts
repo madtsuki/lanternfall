@@ -16,6 +16,8 @@ export class Input {
   onKey: (code: string) => void = () => {};
   constructor() {
     addEventListener('keydown', (e) => {
+      // typing in a text field (lobby name, report note) is not game input
+      if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select')) { if (e.code === 'Escape') this.onKey(e.code); return; }
       if (e.code in SOLO || e.code === 'F1' || e.code === 'F8') e.preventDefault();
       if (!e.repeat) this.onKey(e.code);
       this.keys.add(e.code); this.tapped.add(e.code);

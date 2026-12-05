@@ -2,6 +2,8 @@
   "version": "0.0.1",
   "configurations": [
     { "name": "static", "runtimeExecutable": "python", "runtimeArgs": ["-m", "http.server", "8765"], "port": 8765 },
-    { "name": "game", "runtimeExecutable": "npx", "runtimeArgs": ["vite", "--port", "5173", "--strictPort"], "port": 5173 }
+    { "name": "game", "runtimeExecutable": "npx", "runtimeArgs": ["vite", "--port", "5173", "--strictPort"], "port": 5173 },
+    { "name": "game-online", "runtimeExecutable": "npx", "runtimeArgs": ["vite", "--port", "5180", "--strictPort"], "port": 5180 },
+    { "name": "relay", "runtimeExecutable": "npx", "runtimeArgs": ["tsx", "apps/server/relay.ts"], "port": 8787 }
   ]
 }

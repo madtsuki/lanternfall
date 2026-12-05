@@ -108,6 +108,9 @@ export class RollbackSession {
     return ev;
   }
 
+  /** true when the remote side runs well ahead of us (say after this tab was hidden): run an extra frame */
+  catchUp(): boolean { return this.s.winner < 0 && (this.remoteAdv - this.advantage()) / 2 >= 2; }
+
   /** frames we are ahead of the slowest remote human, as far as we can see */
   private advantage(): number {
     let r = Infinity;

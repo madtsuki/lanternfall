@@ -64,17 +64,15 @@ function leave(c: Client) {
   const r = c.room; if (!r) return;
   c.room = null;
   r.members = r.members.filter((m) => m !== c);
+  r.claims = r.claims.map((x) => x === c ? null : x);
+  if (r.host === c && r.members.length) r.host = r.members[0];
   if (r.live) {
     const L = r.live;
     L.owner.forEach((o, i) => { if (o === c) { L.dropped[i] = true; L.owner[i] = null; for (const m of r.members) send(m, { t: 'drop', slot: i, name: c.name }); } });
     feedDropped(r);
-    if (!r.members.length) { saveMatch(r, 'abandoned'); rooms.delete(r.code); }
-    return;
   }
-  r.claims = r.claims.map((x) => x === c ? null : x);
-  if (!r.members.length) { rooms.delete(r.code); return; }
-  if (r.host === c) r.host = r.members[0];
-  r.broadcastLobby();
+  if (!r.members.length) { saveMatch(r, 'abandoned'); rooms.delete(r.code); return; }
+  if (!r.live) r.broadcastLobby();
 }
 
 function start(r: Room) {
@@ -114,7 +112,11 @@ function advance(r: Room) {
     const last = m.log[m.log.length - 1];
     if (last.t === 'hash') { L.hashes.set(last.tick, last.h); L.hashes.delete(last.tick - 60 * 30); for (const h of L.pending.get(last.tick) ?? []) check(r, last.tick, h); L.pending.delete(last.tick); }
   }
-  if (m.s.winner >= 0 && !L.saved) saveMatch(r, 'end');
+  if (m.s.winner >= 0 && !L.saved) {
+    saveMatch(r, 'end');
+    r.live = null; // back to the lobby: same room, same claims, ready for a rematch
+    r.broadcastLobby();
+  }
 }
 
 /** compare a peer's hash with the relay's own; peers can run ahead of the relay, so park early ones */

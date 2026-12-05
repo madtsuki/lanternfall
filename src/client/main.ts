@@ -5,6 +5,8 @@ import { Renderer, Asset } from './render';
 import { Input, Device, mountTouch } from './input';
 import { Sfx } from './audio';
 import { Match, lineup, SlotSpec } from '../net/match';
+import { RollbackSession } from '../net/rollback';
+import { NetClient, uploadLog } from '../net/online';
 import { B, TEAM, Ev, progress, hashState, Team } from '../sim/sim';
 import { observeAscii } from '../sim/observe';
 import type { Tier } from '../ai/bot';
@@ -17,8 +19,10 @@ const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySe
 const TICK_MS = 1000 / 60;
 const COUNTDOWN = 180;
 
-type Mode = 'solo' | 'couch' | 'watch';
-interface Settings { mode: Mode; team: Team; role: 'glimmer' | 'matriarch'; size: number; tier: Tier }
+type Mode = 'solo' | 'couch' | 'online' | 'watch';
+interface Settings { mode: Mode; team: Team; role: 'glimmer' | 'matriarch'; size: number; tier: Tier; share: boolean }
+/** a local match and an online rollback session look the same to the client */
+type Game = Match | RollbackSession;
 interface Local { slot: number; devs: Device[] }
 
 const store = {
@@ -26,12 +30,20 @@ const store = {
   set(k: string, v: unknown) { try { localStorage.setItem('lanternfall.' + k, JSON.stringify(v)); } catch { /* storage unavailable */ } },
 };
 
-const settings: Settings = { mode: 'solo', team: 0, role: 'glimmer', size: 4, tier: 'silver', ...store.get<Partial<Settings>>('settings', {}) };
+const settings: Settings = { mode: 'solo', team: 0, role: 'glimmer', size: 4, tier: 'silver', share: false, ...store.get<Partial<Settings>>('settings', {}) };
 const input = new Input();
 const sfx = new Sfx();
 const ren = new Renderer();
 
-let match: Match | null = null;
+let match: Game | null = null;
+let net: NetClient | null = null;
+let netSize = 3;
+let endPending = false;
+const isOnline = () => !!net && !!match && match === net.session;
+const session = () => match as RollbackSession;
+const DEFAULT_RELAY = (import.meta.env.VITE_RELAY_URL as string | undefined) ?? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.hostname || 'localhost'}:8787/ws`;
+const relayUrl = () => store.get<string>('relay', '') || DEFAULT_RELAY;
+const httpBase = () => relayUrl().replace(/^ws/, 'http').replace(/\/ws\/?$/, '');
 let locals: Local[] = [];
 let attract = true;
 let paused = false;
@@ -52,6 +64,7 @@ async function boot() {
   bindMenu();
   startAttract();
   showMenu();
+  if (new URLSearchParams(location.search).get('room')) openLobby(); // invite link
   if (TOUCH) mountTouch($('#touch'), input);
   requestAnimationFrame(frame);
 }
@@ -73,14 +86,19 @@ function bindMenu() {
       store.set('settings', settings); syncMenu();
     });
   });
-  $('#play').addEventListener('click', () => { ensureAudio(); startMatch(); });
+  $('#play').addEventListener('click', () => { ensureAudio(); settings.mode === 'online' ? openLobby() : startMatch(); });
+  const share = $<HTMLInputElement>('#share');
+  share.checked = settings.share;
+  share.addEventListener('change', () => { settings.share = share.checked; store.set('settings', settings); });
+  bindLobby();
   document.querySelectorAll<HTMLButtonElement>('[data-act]').forEach((b) => b.addEventListener('click', () => act(b.dataset.act!, b)));
   input.onKey = (code) => {
+    if (code === 'Escape' && !$('#report').hidden) { closeReport(); return; }
     if (code === 'Escape' && match && !attract) { if (endShown) return; paused ? act('resume') : pause(); }
     if (code === 'F1') { ren.debug = !ren.debug; $('#debug').hidden = !ren.debug; }
-    if (code === 'F8' && match && !attract && locals[0]) { input.pulse(locals[0].devs[0], B.REPORT); }
+    if (code === 'F8' && match && !attract && locals[0]) openReport();
     if (settings.mode === 'watch' && !attract && ['Digit1', 'Digit2', 'Digit3'].includes(code)) { speed = [1, 2, 4][Number(code.slice(5)) - 1]; toast(`Speed ×${speed}`); }
-    if ((code === 'Enter' || code === 'Space') && !$('#menu').hidden && document.activeElement === document.body) { ensureAudio(); startMatch(); }
+    if ((code === 'Enter' || code === 'Space') && !$('#menu').hidden && document.activeElement === document.body) { ensureAudio(); settings.mode === 'online' ? openLobby() : startMatch(); }
   };
   syncMenu();
 }
@@ -92,15 +110,35 @@ function syncMenu() {
   });
   const watch = settings.mode === 'watch';
   for (const k of ['team', 'role']) $(`.seg[data-k=${k}]`).querySelectorAll('button').forEach((b) => { b.disabled = watch; });
-  $('#play').textContent = watch ? 'Watch' : settings.mode === 'couch' ? 'Play couch match' : 'Play';
+  $('#play').textContent = watch ? 'Watch' : settings.mode === 'couch' ? 'Play couch match' : settings.mode === 'online' ? 'Host or join a room' : 'Play';
+  onlineUi(settings.mode === 'online');
 }
 
-function showMenu() { $('#menu').hidden = false; $('#pause').hidden = true; $('#end').hidden = true; $('#hud').hidden = true; }
+/** show [data-online] and hide [data-offline] elements, or the reverse */
+function onlineUi(on: boolean) {
+  document.querySelectorAll<HTMLElement>('[data-offline]').forEach((el) => { el.hidden = on; });
+  document.querySelectorAll<HTMLElement>('[data-online]').forEach((el) => { el.hidden = !on; });
+}
+
+function showMenu() { $('#menu').hidden = false; $('#pause').hidden = true; $('#end').hidden = true; $('#hud').hidden = true; $('#lobby').hidden = true; syncMenu(); }
 
 function act(a: string, btn?: HTMLButtonElement) {
   if (a === 'resume') { paused = false; $('#pause').hidden = true; last = performance.now(); }
-  if (a === 'restart') { $('#pause').hidden = true; $('#end').hidden = true; startMatch(); }
-  if (a === 'menu') { $('#pause').hidden = true; $('#end').hidden = true; paused = false; startAttract(); showMenu(); }
+  if (a === 'restart') {
+    $('#pause').hidden = true; $('#end').hidden = true;
+    if (net && match === net.session) { paused = false; startAttract(); openLobby(); } else startMatch();
+  }
+  if (a === 'menu') { $('#pause').hidden = true; $('#end').hidden = true; paused = false; net?.close(); net = null; startAttract(); showMenu(); }
+  if (a === 'report') openReport();
+  if (a === 'reportCancel') closeReport();
+  if (a === 'host') { const n = netName(); if (n) connect().create(n, netSize); }
+  if (a === 'join') { const n = netName(); const code = $<HTMLInputElement>('#netCode').value.trim().toUpperCase(); if (!n) return; if (code.length !== 4) { netMsg('Room codes are 4 letters.'); return; } connect().join(code, n); }
+  if (a === 'netStart') net?.start();
+  if (a === 'invite' && net?.room) {
+    const link = `${location.origin}${location.pathname}?room=${net.room.code}`;
+    navigator.clipboard.writeText(link).then(() => { if (btn) btn.textContent = 'Link copied'; }, () => netMsg(`Share this link: ${link}`));
+  }
+  if (a === 'lobbyBack') { net?.close(); net = null; showMenu(); }
   if (a === 'copy' && match) {
     navigator.clipboard.writeText(match.ndjson()).then(() => { if (btn) btn.textContent = 'Copied'; }, () => { if (btn) btn.textContent = 'Copy blocked here'; });
   }
@@ -140,13 +178,15 @@ function startMatch() {
   store.set('lastSeed', seed);
 }
 
-function begin(m: Match, cd: number) {
-  match = m; countdown = cd; acc = 0; last = performance.now();
+function begin(m: Game, cd: number) {
+  match = m; countdown = cd; acc = 0; last = performance.now(); endPending = false;
+  onlineUi(isOnline());
   ren.setup(m.w, m.s);
   ren.locals = locals.map((l) => l.slot);
   $('#toasts').innerHTML = '';
   tipsShown.clear();
-  if (!attract && settings.mode !== 'watch') tip('role', settings.role === 'matriarch'
+  const myRole = locals[0] ? m.header.slots[locals[0].slot].role : settings.role;
+  if (!attract && locals.length) tip('role', myRole === 'matriarch'
     ? 'You are the Matriarch: flap to fly, action to dive (hold a direction to aim it). Touch kilns to claim them for your Glimmers. Lose 3 wicks and your team loses.'
     : 'You are a Glimmer: grab seeds from pods, deposit at your hearth, ride the beetle to your gate, or stand on moonstones to light them.');
   banner('');
@@ -157,9 +197,12 @@ function frame(now: number) {
   requestAnimationFrame(frame);
   if (!match) return;
   acc += Math.min(now - last, 250); last = now;
-  const steps = paused ? 0 : Math.floor(acc / TICK_MS);
+  // an online match never stops for a menu: the other players are still playing
+  const hold = paused && !isOnline();
+  let steps = hold ? 0 : Math.floor(acc / TICK_MS);
   acc -= steps * TICK_MS;
-  if (paused) acc = 0;
+  if (hold) acc = 0;
+  if (steps && isOnline() && session().catchUp()) steps++;
   for (let i = 0; i < steps * (attract ? 1 : speed); i++) tick();
   ren.draw(match.s, paused ? 1 : acc / TICK_MS, viewerTeam);
   hud();
@@ -175,12 +218,14 @@ function tick() {
     if (--countdown === 0) { banner('Go!', 600); sfx.play('countdown_go'); }
     return;
   }
-  if (m.s.winner >= 0) {
+  const online = isOnline();
+  if (!online && m.s.winner >= 0) {
     if (attract && m.s.tick > m.s.endTick + 300) startAttract();
     return;
   }
   ren.capture(m.s);
-  const masks = new Map(locals.map((l) => [l.slot, input.read(l.devs)]));
+  const typing = !$('#report').hidden;
+  const masks = new Map(locals.map((l) => [l.slot, paused || typing ? 0 : input.read(l.devs)]));
   input.endTick();
   const ev = m.tick((slot) => masks.get(slot) ?? 0);
   ren.events(ev, m.s);
@@ -189,8 +234,12 @@ function tick() {
     narrate(ev);
     tipsForTick();
   }
-  if (m.s.winner >= 0 && !attract) {
+  // online, a win only counts once every player's inputs up to it have arrived (no rollback can undo it)
+  const over = online ? session().ended : m.s.winner >= 0;
+  if (over && !attract && !endPending) {
+    endPending = true;
     saveLog(m);
+    shareLog(m);
     setTimeout(showEnd, 1600);
   }
 }
@@ -207,7 +256,7 @@ function hud() {
   const key = `${secs}|${s.wicks}|${s.hearth}|${s.stones.map((x) => x.owner)}|${Math.round(s.beetle.x / 2560)}|${s.cTeam}|${Math.floor(s.cT / 60)}`;
   if (key === hudKey) return; hudKey = key;
   $('#clock').textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-  const sub = s.tick >= w.tun.moonsetStart ? 'Moonset: deposits count double' : settings.mode === 'watch' ? `Watching · speed ×${speed}` : '';
+  const sub = s.tick >= w.tun.moonsetStart ? 'Moonset: deposits count double' : isOnline() ? `Online · room ${net!.room?.code ?? ''}` : settings.mode === 'watch' ? `Watching · speed ×${speed}` : '';
   $('#sub').textContent = s.cTeam >= 0 ? `${TEAM[s.cTeam] === 'dusk' ? 'Dusk' : 'Dawn'} constellation ${Math.ceil((w.tun.stoneHold - s.cT) / 60)}s` : sub;
   document.querySelectorAll<HTMLElement>('#hud .side').forEach((el) => {
     const t = Number(el.dataset.team);
@@ -221,7 +270,8 @@ function hud() {
     ].join('');
   });
   if (ren.debug) {
-    $('#debug').textContent = `tick ${s.tick} hash ${hashState(s)}\n` + m.bots.map((b, i) => `${i} ${TEAM[s.players[i].team]} ${s.players[i].form} ${b ? `${b.p.id}: ${b.intent}` : 'HUMAN'}`).join('\n');
+    const ns = isOnline() ? session().stats : null;
+    $('#debug').textContent = `tick ${s.tick} hash ${hashState(s)}\n` + (ns ? `net: confirmed ${ns.confirmed} · rollbacks ${ns.rollbacks} (max ${ns.maxDepth}) · stalls ${ns.stalls} · ahead ${ns.advantage}\n` : '') + m.bots.map((b, i) => `${i} ${TEAM[s.players[i].team]} ${s.players[i].form} ${b ? `${b.p.id}: ${b.intent}` : 'HUMAN'}`).join('\n');
   }
 }
 
@@ -280,7 +330,7 @@ function narrate(ev: Ev[]) {
       } break;
       case 'kill': if (you(e.victim as number)) toast(`You were taken out by ${e.cause}`); break;
       case 'moonset': banner('Moonset', 2200, 'Deposits count double, the beetle hurries'); break;
-      case 'report': toast(`Bug marker saved at ${Math.floor(s.tick / 3600)}:${String(Math.floor(s.tick / 60) % 60).padStart(2, '0')}. Copy the log from the pause menu.`); break;
+      case 'report': if (you(e.slot as number)) toast(`Report marked at ${Math.floor(s.tick / 3600)}:${String(Math.floor(s.tick / 60) % 60).padStart(2, '0')} in the match log.`); break;
     }
   }
 }
@@ -304,14 +354,118 @@ function showEnd() {
     <tr><th>Moonstones lit</th><td>${stones[0]}</td><td>${stones[1]}</td></tr>
     <tr><th>Wicks left</th><td>${s.wicks[0]}</td><td>${s.wicks[1]}</td></tr>`;
   resetButtons();
+  $('#endNote').textContent = isOnline() ? 'Rematch takes everyone back to the room.' : '';
   $('#end').hidden = false;
 }
 
-function saveLog(m: Match) {
+function saveLog(m: Game) {
   const logs = store.get<string[]>('logs', []);
   logs.unshift(m.ndjson());
   store.set('logs', logs.slice(0, 3));
 }
+
+/** opt-in: send the finished log to the relay so balance work sees real matches (AGENTS.md §6) */
+function shareLog(m: Game) {
+  if (!settings.share) return;
+  void uploadLog(httpBase(), m.ndjson()).then((id) => { if (id && endShown) $('#endNote').textContent += ' Match log shared, thanks.'; });
+}
+
+// ------------------------------------------------------------------ report a problem (F8, pause menu)
+let reportPaused = false;
+function openReport() {
+  if (!match || attract || !locals[0] || !$('#report').hidden) return;
+  reportPaused = paused; paused = true;
+  $<HTMLTextAreaElement>('#reportNote').value = '';
+  $('#report').hidden = false;
+  $<HTMLTextAreaElement>('#reportNote').focus();
+}
+function closeReport() {
+  $('#report').hidden = true;
+  paused = reportPaused && !$('#pause').hidden; last = performance.now();
+}
+function sendReport(note: string) {
+  const m = match; const l = locals[0]; if (!m || !l) return;
+  input.pulse(l.devs[0], B.REPORT);          // the marker travels in the input log, so a replay has it too
+  m.mark(l.slot, 'report', note);             // and the note goes next to it
+  if (isOnline()) net!.report(note);          // the relay saves its canonical log right away
+  if (settings.share) void uploadLog(httpBase(), m.ndjson());
+  if (!isOnline()) toast(settings.share ? 'Thanks: report sent with the match log.' : 'Thanks: report saved in the match log (copy it from the pause menu).');
+}
+
+// ------------------------------------------------------------------ online lobby
+function netMsg(text: string) { $('#netMsg').textContent = text; }
+function netName(): string {
+  const v = $<HTMLInputElement>('#netName').value.trim().slice(0, 16);
+  if (!v) { netMsg('Pick a name first.'); $<HTMLInputElement>('#netName').focus(); return ''; }
+  store.set('name', v); return v;
+}
+
+function bindLobby() {
+  const url = $<HTMLInputElement>('#netUrl');
+  url.value = relayUrl();
+  url.addEventListener('change', () => { store.set('relay', url.value.trim() === DEFAULT_RELAY ? '' : url.value.trim()); });
+  $<HTMLInputElement>('#netName').value = store.get('name', '');
+  const code = new URLSearchParams(location.search).get('room');
+  if (code) { $<HTMLInputElement>('#netCode').value = code.toUpperCase().slice(0, 4); settings.mode = 'online'; }
+  document.querySelectorAll<HTMLElement>('[data-net]').forEach((seg) => seg.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button'); if (!b || b.disabled) return;
+    const v = Number(b.dataset.v);
+    if (seg.dataset.net === 'size') { netSize = v; seg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }
+    else net?.size(v);
+  }));
+  $('#slots').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-slot]'); if (b) net?.claim(Number(b.dataset.slot)); });
+  $('#reportForm').addEventListener('submit', (e) => { e.preventDefault(); const note = $<HTMLTextAreaElement>('#reportNote').value.trim(); closeReport(); sendReport(note); });
+}
+
+function openLobby() {
+  $('#menu').hidden = true; $('#end').hidden = true; $('#pause').hidden = true; $('#hud').hidden = true;
+  $('#lobby').hidden = false;
+  netMsg('');
+  renderRoom();
+  if (!net?.room) ($('#netName') as HTMLInputElement).value ? $<HTMLInputElement>('#netCode').focus() : $<HTMLInputElement>('#netName').focus();
+}
+
+function connect(): NetClient {
+  const url = relayUrl();
+  if (net && !net.closed && net.url === url) return net;
+  net?.close();
+  const c = new NetClient(url);
+  net = c;
+  netMsg('Connecting…');
+  c.onRoom = () => { if (net !== c) return; netMsg(''); if (!isOnline() || session().ended) renderRoom(); };
+  c.onStart = (s, mine) => {
+    if (net !== c) return;
+    attract = false; endShown = false; paused = false; speed = 1;
+    $('#lobby').hidden = true; $('#menu').hidden = true; $('#end').hidden = true; $('#pause').hidden = true; $('#hud').hidden = false;
+    locals = mine.map((slot) => ({ slot, devs: ['kbAny', 'pad0', 'touch'] as Device[] }));
+    viewerTeam = mine.length ? s.header.slots[mine[0]].team : -1;
+    begin(s, COUNTDOWN);
+  };
+  c.onError = (msg) => { if (net !== c) return; netMsg(msg); if (isOnline()) toast(msg); };
+  c.onClose = () => { if (net !== c) return; if (isOnline() && !session().ended) toast('Lost the connection to the relay.'); else netMsg('Disconnected from the relay.'); };
+  c.onDrop = (_slot, name) => toast(`${name} left the match. Their firefly stands still.`);
+  c.onDesync = (tick) => toast(`Desync at tick ${tick}: saved on the relay for debugging.`);
+  c.onSaved = (what) => { if (what === 'report') toast('The relay saved your report.'); };
+  return c;
+}
+
+function renderRoom() {
+  const r = net?.room;
+  $('#lobbyJoin').hidden = !!r; $('#lobbyRoom').hidden = !r;
+  if (!r) return;
+  $('#roomCode').textContent = r.code;
+  const roleName = (role: string) => role === 'matriarch' ? 'Matriarch' : 'Glimmer';
+  const col = (team: number) => r.slots.map((sl, i) => ({ sl, i })).filter(({ sl }) => sl.team === team).map(({ sl, i }) =>
+    `<button type="button" data-slot="${i}" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-left text-sm cursor-pointer ${sl.mine ? 'border-seed bg-seed/15 text-ink' : sl.owner ? 'border-white/15 bg-deep text-ink cursor-default' : 'border-dashed border-white/20 bg-transparent text-mute hover:bg-white/5'}" ${sl.owner && !sl.mine ? 'disabled' : ''}>
+      <span class="font-bold" style="color:${COLORS[team]}">${roleName(sl.role)}</span><span class="truncate">${sl.owner ? esc(sl.owner) + (sl.mine ? ' (you)' : '') : 'Bot · take slot'}</span></button>`).join('');
+  $('#slots').innerHTML = `<div class="flex flex-col gap-2"><b class="font-display text-dusk">Dusk</b>${col(0)}</div><div class="flex flex-col gap-2"><b class="font-display text-dawn">Dawn</b>${col(1)}</div>`;
+  $('#roomPlayers').textContent = `In the room: ${r.players.join(', ')}`;
+  document.querySelectorAll<HTMLButtonElement>('[data-net=roomSize] button').forEach((b) => { b.disabled = !r.host; b.setAttribute('aria-pressed', String(Number(b.dataset.v) === r.size)); });
+  const start = $<HTMLButtonElement>('#netStart');
+  start.disabled = !r.host || !r.slots.some((s) => s.owner);
+  start.textContent = r.host ? 'Start match' : 'Waiting for the host to start';
+}
+const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // ------------------------------------------------------------------ agent hooks (AGENTS.md §5)
 Object.assign(window, {
@@ -320,6 +474,7 @@ Object.assign(window, {
     ascii: () => match && observeAscii(match.s, match.w),
     hash: () => match && hashState(match.s),
     log: () => match?.ndjson(),
+    get net() { return net; },
     pause: () => { paused = true; }, resume: () => { paused = false; },
     step: (n = 1) => { for (let i = 0; i < n; i++) tick(); ren.draw(match!.s, 1, viewerTeam); return match!.s.tick; },
     savedLogs: () => store.get<string[]>('logs', []),

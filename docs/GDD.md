@@ -72,6 +72,18 @@ SFX in `assets/audio/sfx/` (procedurally generated placeholders, see `tools/gen-
 
 1. Sim core + headless CLI + ASCII observe + 2 bots (Forager, Harrier). Golden replay in CI.
 2. Pixi renderer with these assets, local 4-player couch, debug overlay.
-3. Relay server + rollback online, log upload, report button.
+3. Relay server + rollback online, log upload, report button. **Done** (see §11).
 4. Full bot roster, nightly tournament, tuning sweeps.
 5. Tauri + Capacitor builds, second map, final art pass.
+
+## 11. Online play (milestone 3)
+
+- **Rooms.** `npm run relay` starts the relay (port 8787: WebSocket `/ws`, `POST /logs`, `GET /health`). In the client, Mode → Online: host a 2v2–5v5 room or join with its 4-letter code or an invite link (`?room=CODE`). Each browser claims one slot; unclaimed slots are bots. The host starts; a finished match returns everyone to the room for a rematch.
+- **Netcode.** `src/net/rollback.ts`: GGPO-style rollback, input delay 2 frames, up to 8 frames of prediction (a peer further ahead waits). Only human inputs travel. Bots run on every peer inside the session and are rewound with the state (`Bot.save()/load()`), so a room full of bots costs no bandwidth. Peers that run ahead give up a frame now and then; a peer that fell behind (hidden tab) runs an extra frame per display frame.
+- **Canonical log.** The relay steps the same sim once every human input for a tick has arrived, writes `logs/matches/*.ndjson`, and compares every peer's hash line with its own. A mismatch writes a `desync` marker and tells the players. Clients write their log for confirmed ticks only, so their log equals the relay's.
+- **Leaving.** A player who leaves keeps "sending" empty input from the relay, so nobody stalls; their firefly stands still.
+- **Report button.** F8 or Pause → Report a problem: the REPORT bit goes into the input log, the note is a `marker`, and online the relay saves `logs/reports/<room>-t<tick>.ndjson` at once.
+- **Log sharing.** Opt-in checkbox under Controls and rules. When on, finished logs (and logs at a report) are posted to the relay's `/logs` and stored in `logs/uploads/`. Logs carry no personal data: names stay in the lobby and never enter the log.
+- **Relay URL.** Defaults to `ws(s)://<page host>:8787/ws`; set `VITE_RELAY_URL` at build time or edit it under Online → Relay server.
+- **One-browser testing.** `npx tsx tools/dev/bot-peer.ts CODE [slot]` joins a room as a remote seat played by a random-input fuzzer at 60 Hz.
+- **Tests.** `tests/net.test.ts` (two peers with 0–8 frames of jittered lag: identical logs that replay; 8-frame rollback under 4 ms) and `tests/relay.test.ts` (two clients over real WebSockets: client logs = relay log, reports and uploads saved, a leaver never stalls the match).
