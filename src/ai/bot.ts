@@ -41,10 +41,10 @@ export class Bot {
   private stuck = 0; private lastX = 0;
   private noise = [0, 0];
   /** recent player positions: reflexes see the world `lag` ticks late, like a human */
-  private hist: { x: number; y: number; dive: number; alive: boolean }[][] = [];
+  private hist: { x: number; y: number; dive: number; open: number; alive: boolean }[][] = [];
   private dodge = 0; private dodgeMask = 0; private calm = 0;
   /** duel fatigue: after a stalemate with the rival Matriarch, go do something else for a while */
-  private duel = 0; private bored = 0; private boredOf = -1;
+  private duel = 0; private bored = 0; private boredOf = -1; private wary = -1;
   private get lag() { return Math.max(3, Math.round(this.skill.reactionMs / 16.7)); }
   constructor(readonly slot: number, personalityId: string, tier: Tier, seed: number, readonly cheatVision = false) {
     this.p = personality(personalityId);
@@ -55,7 +55,7 @@ export class Bot {
   /** Everything act() mutates, so rollback netcode can rewind a bot with the state (AGENTS.md §3). */
   save(): BotMem {
     return { goal: { ...this.goal }, intent: this.intent, rs: this.rs, think: this.think, edge: this.edge, from: this.from, k: this.k, aligned: this.aligned, edgeNav: this.edgeNav,
-      stuck: this.stuck, lastX: this.lastX, noise: [this.noise[0], this.noise[1]], hist: this.hist.slice(), dodge: this.dodge, dodgeMask: this.dodgeMask, calm: this.calm, duel: this.duel, bored: this.bored, boredOf: this.boredOf };
+      stuck: this.stuck, lastX: this.lastX, noise: [this.noise[0], this.noise[1]], hist: this.hist.slice(), dodge: this.dodge, dodgeMask: this.dodgeMask, calm: this.calm, duel: this.duel, bored: this.bored, boredOf: this.boredOf, wary: this.wary };
   }
   load(m: BotMem) {
     Object.assign(this, m);
@@ -73,7 +73,7 @@ export class Bot {
       const n = this.skill.aimNoisePx;
       this.noise = [fp((this.rng() * 2 - 1) * n), fp((this.rng() * 2 - 1) * n * 0.5)];
     }
-    this.hist.push(s.players.map((q) => ({ x: q.x, y: q.y, dive: q.dive, alive: q.alive })));
+    this.hist.push(s.players.map((q) => ({ x: q.x, y: q.y, dive: q.dive, open: q.open, alive: q.alive })));
     if (this.hist.length > 40) this.hist.shift();
     if (me.riding) return 0;
     let m = isWalker(me.form) ? this.walkTo(s, w, me, navs) : me.form === 'matriarch' ? this.matriarchAct(s, w, me) : this.emberAct(s, w, me);
@@ -287,7 +287,7 @@ export class Bot {
     // flare: line up at range
     const want = Math.abs(dx) < fp(160) ? q.x - side * fp(260) : q.x - side * fp(220);
     let m = this.fly(w, me, want + this.noise[0], q.y - fp(8) + this.noise[1]);
-    if (Math.abs(me.y - fp(13) - (q.y - fp(11))) < fp(14) && Math.abs(dx) < fp(560) && me.recharge === 0) {
+    if (Math.abs(me.y - fp(13) - (q.y - fp(11))) < fp(14) && Math.abs(dx) < w.tun.fSpeed * w.tun.fTtl - fp(20) && me.recharge === 0) {
       m = (m & ~(B.L | B.R)) | (side > 0 ? B.R : B.L);
       if (me.facing === side && !(me.prev & B.ACT)) m |= B.ACT;
     }
@@ -310,10 +310,10 @@ export class Bot {
       const dx = Math.abs(wdx(me.x, o.x)), dy = me.y - o.y;
       const away = wdx(o.x, me.x) > 0 ? B.R : B.L;
       // height wins Matriarch duels: try to climb away from a rival above (only now and then, by temperament)
-      const threat = (q.form === 'matriarch' && dx < fp(180) && dy > fp(10) && dy < fp(220)) || (q.form === 'matriarch' && o.dive > 0 && dx < fp(120) && dy > -fp(20));
+      const threat = !o.open && ((q.form === 'matriarch' && dx < fp(180) && dy > fp(10) && dy < fp(220)) || (q.form === 'matriarch' && o.dive > 0 && dx < fp(120) && dy > -fp(20)));
       const facingMe = (wdx(o.x, me.x) > 0 ? 1 : -1) === q.facing;
       const lance = q.form === 'lance' && dx < fp(100) && Math.abs(dy) < fp(40);
-      const flare = q.form === 'flare' && facingMe && dx < fp(460) && Math.abs(dy) < fp(28);
+      const flare = q.form === 'flare' && facingMe && dx < w.tun.fSpeed * w.tun.fTtl + fp(40) && Math.abs(dy) < fp(28);
       if ((threat || lance || flare) && this.calm === 0) {
         // one roll per threat, then commit for a while: bold bots often stay and trade
         if (this.rng() < 0.2 + this.p.risk * 0.4) { this.calm = this.lag * 3; continue; }
@@ -323,6 +323,17 @@ export class Bot {
         this.dodgeMask = flare ? (me.y < CEIL ? B.D : B.JUMP) : me.y < CEIL ? away | B.D : B.JUMP | away;
         return this.dodgeMask & B.JUMP ? flapPulse | away : this.dodgeMask;
       }
+    }
+    // a rival Matriarch who just whiffed is open from any angle: punish her
+    if (me.diveCd === 0) for (const q of s.players) {
+      if (q.team === me.team || q.form !== 'matriarch' || !q.alive) continue;
+      const o = seen[q.slot]; if (!o.alive || !o.open) continue;
+      const pdx = wdx(me.x, o.x), pdy = o.y - me.y, ax = Math.abs(pdx), ay = Math.abs(pdy);
+      const reach = w.tun.mDive * w.tun.mDiveTicks, diag = w.tun.mDiveDiag * w.tun.mDiveTicks;
+      const h = pdx >= 0 ? B.R : B.L, v = pdy >= 0 ? B.D : B.U, act = me.prev & B.ACT ? 0 : B.ACT;
+      if (ax < fp(22) && ay < reach - fp(6)) return v | act;
+      if (ay < fp(18) && ax < reach - fp(10)) return h | act;
+      if (ax < diag && ay < diag && Math.abs(ax - ay) < fp(30)) return h | v | act;
     }
     if (g.k === 'claim') return this.fly(w, me, g.x, g.y - fp(20));
     if (g.k !== 'hunt' || g.target < 0) return this.fly(w, me, g.x || me.x, g.y || fp(300));
@@ -335,7 +346,12 @@ export class Bot {
     } else this.duel = 0;
     // aim at where the target was a reaction-time ago, plus aim noise
     const dx = wdx(me.x, o.x) + this.noise[0], dy = o.y - me.y + this.noise[1], side = dx >= 0 ? 1 : -1;
-    if (me.diveCd === 0) {
+    // a miss leaves her open, so with the rival Matriarch close she only dives at her or when bold enough
+    const exposed = q.form !== 'matriarch' && s.players.some((r) => r.team !== me.team && r.form === 'matriarch' && seen[r.slot].alive
+      && Math.abs(wdx(me.x, seen[r.slot].x)) < fp(220) && Math.abs(seen[r.slot].y - me.y) < fp(220));
+    if (exposed && this.wary < 0) this.wary = this.rng() < this.p.risk * 0.6 ? 0 : 1;
+    if (!exposed) this.wary = -1;
+    if (me.diveCd === 0 && this.wary !== 1) {
       const ax = Math.abs(dx);
       const act = me.prev & B.ACT ? 0 : B.ACT;
       // fire only when the target sits inside the dive's real reach (speed x duration):

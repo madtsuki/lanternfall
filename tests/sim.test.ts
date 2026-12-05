@@ -90,3 +90,26 @@ test('depositing a seed takes a second and holds the carrier in place', () => {
   assert.ok(at >= w.tun.depositTicks && at <= w.tun.depositTicks + 2, `deposited at tick ${at}`);
   assert.ok(Math.abs(p.x - h.x) <= 4 * 256, 'held in place while depositing (one step on the arrival tick)');
 });
+
+test('a missed dive leaves the Matriarch open, and holding flap keeps her flying', async () => {
+  const { lineup } = await import('../src/net/match');
+  const w = makeWorld();
+  const slots = lineup(3, 2, [{ team: 0, role: 'matriarch' }]);
+  const s = createState(w, slots, 3);
+  const me = s.players.findIndex((p) => p.team === 0 && p.role === 'matriarch');
+  const masks = new Array(slots.length).fill(0);
+  // hold flap: she keeps climbing for two seconds instead of flapping once
+  masks[me] = B.JUMP;
+  const y0 = s.players[me].y;
+  let flaps = 0;
+  for (let i = 0; i < 120; i++) flaps += step(s, masks, w).filter((e) => e.e === 'flap' && e.slot === me).length;
+  assert.ok(flaps >= 4, `only ${flaps} flaps while holding`);
+  assert.ok(s.players[me].y < y0, 'did not gain height');
+  // dive into empty air: a whiff, then open for whiffOpenTicks
+  s.players[me].shield = 0;
+  masks[me] = B.ACT;
+  const ev = [];
+  for (let i = 0; i < w.tun.mDiveTicks + 2; i++) { ev.push(...step(s, masks, w)); masks[me] = 0; }
+  assert.ok(ev.some((e) => e.e === 'whiff' && e.slot === me), 'no whiff event');
+  assert.ok(s.players[me].open > 0, 'not open after a whiff');
+});

@@ -3,7 +3,7 @@
 // state is plain JSON. step() advances the state in place; clone with cloneState() to branch or roll back.
 import { World, FP, TILE, FLOOR, fp, fdiv, tileAt, wdx, wrapX, boxHit, strHash } from './world';
 
-export const SIM_VERSION = '0.7.0';
+export const SIM_VERSION = '0.8.0';
 export const B = { L: 1, R: 2, U: 4, D: 8, JUMP: 16, ACT: 32, START: 64, REPORT: 128 } as const;
 export const TEAM = ['dusk', 'dawn'] as const;
 export type Team = 0 | 1;
@@ -21,6 +21,8 @@ export interface Player {
   alive: boolean; respawn: number; carrying: boolean; riding: boolean; tug: boolean;
   kiln: number; kilnT: number; kb: number; kvx: number;
   dive: number; dvx: number; dvy: number; diveCd: number; strike: number; cd: number; recharge: number; prev: number; shield: number;
+  /** Matriarch: 1 once the current dive has connected; a dive that ends at 0 leaves her `open` */
+  diveHit: number; open: number;
 }
 export interface State {
   v: 1; tick: number; /** xorshift32 state; rolls back with the rest of State */ rng: number; players: Player[]; wicks: [number, number]; hearth: [number, number];
@@ -60,7 +62,7 @@ export function createState(w: World, slots: SlotCfg[], seed = 1): State {
       slot, team: c.team, role: c.role, form: c.role === 'matriarch' ? 'matriarch' : 'glimmer', idx, swift: false, dep: 0,
       x: 0, y: 0, vx: 0, vy: 0, facing: c.team === 0 ? 1 : -1, onGround: false, drop: 0,
       alive: true, respawn: 0, carrying: false, riding: false, tug: false, kiln: -1, kilnT: 0, kb: 0, kvx: 0,
-      dive: 0, dvx: 0, dvy: 0, diveCd: 0, strike: 0, cd: 0, recharge: 0, prev: 0, shield: 0,
+      dive: 0, dvx: 0, dvy: 0, diveCd: 0, strike: 0, cd: 0, recharge: 0, prev: 0, shield: 0, diveHit: 0, open: 0,
     };
     placeAtSpawn(w, p);
     return p;
@@ -148,6 +150,9 @@ function flyerControl(w: World, p: Player, m: number, pressed: number, run: numb
   if (pressed & B.JUMP) {
     if ((m & B.D) && onPlatform(w, p, DIMS[p.form][0])) p.drop = 10;
     else { p.vy = flap; ev.push({ e: 'flap', tick, slot: p.slot, noisy: true }); }
+  } else if ((m & B.JUMP) && !(m & B.D) && p.vy >= 0) {
+    // holding jump keeps flying: it flaps again each time the climb runs out. Tapping still climbs faster.
+    p.vy = flap; ev.push({ e: 'flap', tick, slot: p.slot, noisy: true });
   }
   p.vy += grav;
   if (p.vy > maxFall) p.vy = maxFall;
@@ -203,10 +208,15 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
     if (p.tug) continue;
     if (p.dep > 0) { p.vx = 0; p.vy = 0; continue; }
     if (p.form === 'matriarch') {
+      if (p.open > 0) p.open--;
       if (p.dive > 0) {
         p.dive--; p.vx = p.dvx; p.vy = p.dvy;
         if (p.dvy > 0) p.drop = Math.max(p.drop, 2); // a downward dive punches through branches
-        if (p.dive === 0) { p.diveCd = t.mDiveCd; if (p.vy < 0) p.vy = 0; }
+        if (p.dive === 0) {
+          p.diveCd = t.mDiveCd; if (p.vy < 0) p.vy = 0;
+          // a whiffed dive leaves her winded: any enemy dive lands, whatever the height, and she cannot clash it away
+          if (!p.diveHit) { p.open = t.mOpen; ev.push({ e: 'whiff', tick, slot: p.slot }); }
+        }
       } else {
         if (p.diveCd > 0) p.diveCd--;
         if ((pressed & B.ACT) && p.diveCd === 0) {
@@ -215,7 +225,7 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
           const dx = dirOf(m) || (dy ? 0 : p.facing);
           if (dx) p.facing = dx as 1 | -1;
           const sp = dx && dy ? t.mDiveDiag : t.mDive;
-          p.dvx = dx * sp; p.dvy = dy * sp; p.dive = t.mDiveTicks; p.vx = p.dvx; p.vy = p.dvy;
+          p.dvx = dx * sp; p.dvy = dy * sp; p.dive = t.mDiveTicks; p.diveHit = 0; p.vx = p.dvx; p.vy = p.dvy;
           ev.push({ e: 'dive', tick, slot: p.slot });
         } else flyerControl(w, p, m, pressed, t.mRun, t.mFlap, t.mGrav, t.mMaxFall, ev, tick);
       }
@@ -361,12 +371,12 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
         // Matriarch duels: only a dive from clearly above lands; anything else bounces both apart.
         const above = a.y + MATRIARCH_EDGE < b.y;
         const bAbove = b.dive > 0 && b.y + MATRIARCH_EDGE < a.y;
-        if (above) kill(b, a.slot, 'dive');
+        if (above || b.open > 0) { kill(b, a.slot, 'dive'); a.diveHit = 1; }
         else if (!bAbove && (a.slot < b.slot || b.dive === 0)) {
-          for (const q of [a, b]) { q.dive = 0; q.diveCd = t.mDiveCd; q.kb = 10; q.kvx = (q === a ? -a.facing : a.facing) * t.lBounce; }
+          for (const q of [a, b]) { q.dive = 0; q.diveHit = 1; q.diveCd = t.mDiveCd; q.kb = 10; q.kvx = (q === a ? -a.facing : a.facing) * t.lBounce; }
           ev.push({ e: 'clash', tick, a: a.slot, b: b.slot });
         }
-      } else kill(b, a.slot, 'dive');
+      } else { kill(b, a.slot, 'dive'); a.diveHit = 1; }
     }
     if (a.form === 'lance' && a.strike > 0) {
       const [lx, ly, lhw, lh] = lanceBox(a);
@@ -419,7 +429,7 @@ function mount(s: State, p: Player, ev: Ev[]) {
 function die(s: State, w: World, p: Player, by: number, cause: string, ev: Ev[], win: (t: number, b: WinBy) => void) {
   if (!p.alive) return;
   ev.push({ e: 'kill', tick: s.tick, victim: p.slot, by, cause, form: p.form, x: Math.round(p.x / FP), y: Math.round(p.y / FP) });
-  p.alive = false; p.dep = 0; p.dive = 0; p.strike = 0; p.kb = 0; p.vx = 0; p.vy = 0;
+  p.alive = false; p.dep = 0; p.dive = 0; p.open = 0; p.strike = 0; p.kb = 0; p.vx = 0; p.vy = 0;
   const bt = s.beetle;
   if (bt.tugBy === p.slot) { bt.tugBy = -1; bt.tugT = 0; }
   if (bt.rider === p.slot) {

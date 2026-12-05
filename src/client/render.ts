@@ -239,7 +239,7 @@ export class Renderer {
     const step = (s.tick >> 3) & 1;
     switch (p.form) {
       case 'matriarch': {
-        const pose = p.dive > 0 ? 'dive' : p.shield > 60 ? 'hurt' : (!p.onGround && (p.vy < 0 || step)) ? 'flap' : 'idle';
+        const pose = p.dive > 0 ? 'dive' : p.shield > 60 || p.open > 0 ? 'hurt' : (!p.onGround && (p.vy < 0 || step)) ? 'flap' : 'idle';
         return `characters.${team}.matriarch_${pose}`;
       }
       case 'gossamer': return `characters.${team}.gossamer_${p.carrying ? 'carry' : 'run'}`;

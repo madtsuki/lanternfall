@@ -187,7 +187,7 @@ function begin(m: Game, cd: number) {
   tipsShown.clear();
   const myRole = locals[0] ? m.header.slots[locals[0].slot].role : settings.role;
   if (!attract && locals.length) tip('role', myRole === 'matriarch'
-    ? 'You are the Matriarch: flap to fly, action to dive (hold a direction to aim it). Touch kilns to claim them for your Glimmers. Lose 3 wicks and your team loses.'
+    ? 'You are the Matriarch: flap to fly (hold to keep flying), action to dive (hold a direction to aim it). Touch kilns to claim them for your Glimmers. Lose 3 wicks and your team loses.'
     : 'You are a Glimmer: grab seeds from pods, deposit at your hearth, ride the beetle to your gate, or stand on moonstones to light them.');
   banner('');
 }
@@ -320,6 +320,7 @@ function narrate(ev: Ev[]) {
     const team = (slot: number) => s.players[slot].team;
     switch (e.e) {
       case 'kiln_claimed': toast(`${e.team === 'dusk' ? 'Dusk' : 'Dawn'} claimed the ${KILN[s.kilns[e.kiln as number].type]}`, e.team === 'dusk' ? 0 : 1); break;
+      case 'whiff': if (you(e.slot as number)) tip('whiff', 'Missed dive: you are open for a moment, and any dive from the rival Matriarch lands. Land your dives or keep your distance.'); break;
       case 'stone_lit': toast(`${e.team === 'dusk' ? 'Dusk' : 'Dawn'} lit a moonstone`, e.team === 'dusk' ? 0 : 1); break;
       case 'wick_lost': toast(`${e.team === 'dusk' ? 'Dusk' : 'Dawn'} Matriarch snuffed: ${e.left} wick${e.left === 1 ? '' : 's'} left`, e.team === 'dusk' ? 0 : 1); break;
       case 'beetle_mount': toast(`${NAME[team(e.slot as number)]} rides the beetle${you(e.slot as number) ? ' (you)' : ''}`, team(e.slot as number)); break;

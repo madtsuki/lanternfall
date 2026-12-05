@@ -15,10 +15,10 @@ Genre reference: asymmetric team arcade RTS-platformers with several win conditi
 
 | Role | Moves | Can | Dies to |
 |---|---|---|---|
-| **Matriarch** (moth queen) | Free flight (flap), **dive strike** | Claim kilns by touch; kill anything with a dive; 3 **wicks** (lives) | Enemy Matriarch dive (wins the clash if higher), Lance Ember thrust, Flare bolt |
+| **Matriarch** (moth queen) | Free flight (tap flap to climb, hold to keep flying), **dive strike** | Claim kilns by touch; kill anything with a dive; 3 **wicks** (lives) | Enemy Matriarch dive (wins the clash if higher; after a missed dive she is *open* for 0.6 s and any dive lands), Lance Ember thrust, Flare bolt |
 | **Glimmer** (worker) | Run, jump | Carry 1 glowseed; deposit in hearth; enter a claimed kiln to transform; ride the Lamp Beetle; light moonstones | Any Ember, Matriarch dive |
 | **Lance Ember** | Run, fly | Thrust (short melee). Two lances meeting head-on bounce both | Matriarch dive, Lance from behind/above, Flare bolt |
-| **Flare Ember** | Run, fly | Fires one lantern bolt, 1.5 s recharge, travels across a third of the screen | Same as Lance; bolt can be blocked by a Lance |
+| **Flare Ember** | Run, fly | Fires one lantern bolt, 1.5 s recharge, fizzles after 360 px (under a fifth of the map), so it controls a lane instead of the whole screen | Same as Lance; bolt can be blocked by a Lance |
 | **Gossamer Glimmer** | Fast run, glide | Same as Glimmer, 40% faster, glides while holding jump; keeps the upgrade until death | Same as Glimmer |
 
 Embers revert to Glimmers on death. Glimmers respawn on their hearth ledge after 2.5 s. A Matriarch respawns after 3 s while she still has wicks.
