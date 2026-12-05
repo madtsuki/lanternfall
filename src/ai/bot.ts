@@ -27,11 +27,15 @@ function mulberry(seed: number) {
 type GoalKind = 'seed' | 'deposit' | 'kiln' | 'beetle' | 'stone' | 'hunt' | 'claim' | 'ride' | 'flee' | 'idle';
 interface Goal { k: GoalKind; x: number; y: number; target: number; score: number; hold?: number }
 
+export type BotMem = Record<string, unknown> & { goal: Goal; noise: number[]; hist: unknown[] };
+
 export class Bot {
   readonly p: Personality; readonly skill: Skill;
   goal: Goal = { k: 'idle', x: 0, y: 0, target: -1, score: 0 };
   intent = 'idle';
-  private rng: () => number;
+  /** rng state is a plain number so a rollback can restore it */
+  private rs: number;
+  private rng(): number { const a = this.rs = (this.rs + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
   private think = 0;
   private edge: Edge | null = null; private from = -1; private k = 0; private aligned = false; private edgeNav: Nav | null = null;
   private stuck = 0; private lastX = 0;
@@ -45,7 +49,17 @@ export class Bot {
   constructor(readonly slot: number, personalityId: string, tier: Tier, seed: number, readonly cheatVision = false) {
     this.p = personality(personalityId);
     this.skill = overrides[personalityId] ?? SKILLS[tier];
-    this.rng = mulberry(seed * 7919 + slot * 104729 + 1);
+    this.rs = (seed * 7919 + slot * 104729 + 1) >>> 0;
+  }
+
+  /** Everything act() mutates, so rollback netcode can rewind a bot with the state (AGENTS.md §3). */
+  save(): BotMem {
+    return { goal: { ...this.goal }, intent: this.intent, rs: this.rs, think: this.think, edge: this.edge, from: this.from, k: this.k, aligned: this.aligned, edgeNav: this.edgeNav,
+      stuck: this.stuck, lastX: this.lastX, noise: [this.noise[0], this.noise[1]], hist: this.hist.slice(), dodge: this.dodge, dodgeMask: this.dodgeMask, calm: this.calm, duel: this.duel, bored: this.bored, boredOf: this.boredOf };
+  }
+  load(m: BotMem) {
+    Object.assign(this, m);
+    this.goal = { ...m.goal }; this.noise = [m.noise[0], m.noise[1]]; this.hist = m.hist.slice() as Bot["hist"];
   }
 
   act(s: State, w: World): number {
