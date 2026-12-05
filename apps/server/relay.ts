@@ -2,7 +2,7 @@
 // The relay runs the same sim headless: once every human input for a tick is in, it steps its own Match,
 // so its log is the canonical one and it can tell which peer desynced.
 // It also serves the built web app (dist/) on the same port, so one process (or one Docker image) runs the whole game.
-//   npm run relay            (PORT=8787 LOG_DIR=./logs STATIC_DIR=dist LAN_HOST=<this machine's LAN address>)
+//   npm run relay            (PORT=8787 LOG_DIR=./logs LOG_MAX_MB=1024 LOG_KEEP_DAYS=30 STATIC_DIR=dist LAN_HOST=<this machine's LAN address>)
 import { createServer, IncomingMessage, ServerResponse } from 'node:http';
 import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { extname, join, resolve, sep } from 'node:path';
@@ -13,6 +13,8 @@ import { Match, lineup, SlotSpec } from '../../src/net/match';
 import { C2S, S2C, Kind, LobbySlot, DEFAULT_DELAY, HANDOVER_MARGIN, ROOM_ALPHABET, PROTOCOL } from '../../src/net/protocol';
 import type { Team } from '../../src/sim/sim';
 import { MAPS, DEFAULT_MAP } from '../../src/sim/world';
+import { prune } from './retention';
+import { APP_VERSION, GIT_COMMIT } from '../../src/version';
 
 const PORT = Number(process.env.PORT ?? 8787);
 const LOG_DIR = process.env.LOG_DIR ?? 'logs';
@@ -27,6 +29,16 @@ const LAN = process.env.LAN_HOST || (existsSync('/.dockerenv') ? '' : (() => {
   return all.find((a) => /^(192\.168|10)\./.test(a)) ?? all.find((a) => /^172\.(1[6-9]|2\d|3[01])\./.test(a)) ?? all[0] ?? '';
 })());
 for (const d of ['', 'matches', 'reports', 'uploads']) mkdirSync(join(LOG_DIR, d), { recursive: true });
+/** logs older than LOG_KEEP_DAYS go, then the oldest until all of them fit in LOG_MAX_MB; checked at start and after writes, at most once a minute */
+const RETAIN = { maxBytes: Number(process.env.LOG_MAX_MB ?? 1024) * (1 << 20), maxAgeMs: Number(process.env.LOG_KEEP_DAYS ?? 30) * 86_400_000 };
+let pruned = 0;
+function retain(force = false) {
+  if (!force && Date.now() - pruned < 60_000) return;
+  pruned = Date.now();
+  const r = prune(['matches', 'reports', 'uploads'].map((d) => join(LOG_DIR, d)), RETAIN);
+  if (r.files) console.log(`[relay] pruned ${r.files} old logs (${(r.bytes / (1 << 20)).toFixed(1)} MB)`);
+}
+retain(true);
 
 interface Client { ws: WebSocket; name: string; room: Room | null; kind: Kind; id: number; attach: Client | null }
 /** who plays a slot: `by` claimed it (a display's own player, or a phone); `display` runs its input */
@@ -196,6 +208,7 @@ function saveMatch(r: Room, why: string) {
   L.saved = true;
   const file = join(LOG_DIR, 'matches', `${stamp()}-${r.code}-${why}.ndjson`);
   writeFileSync(file, L.m.ndjson());
+  retain();
   console.log(`[relay] saved ${file} (tick ${L.m.s.tick})`);
 }
 
@@ -266,6 +279,7 @@ function onMessage(c: Client, raw: string) {
       L.m.log.push({ t: 'marker', tick: m.tick | 0, slot: m.slot | 0, kind: 'report', note });
       const id = `${stamp()}-${r!.code}-t${m.tick | 0}`;
       writeFileSync(join(LOG_DIR, 'reports', `${id}.ndjson`), L.m.ndjson());
+      retain();
       console.log(`[relay] report ${id}: ${note}`);
       return send(c, { t: 'saved', what: 'report', id });
     }
@@ -284,7 +298,7 @@ function cors(res: ServerResponse) {
 function http(req: IncomingMessage, res: ServerResponse) {
   cors(res);
   if (req.method === 'OPTIONS') { res.writeHead(204).end(); return; }
-  if (req.method === 'GET' && req.url === '/health') { res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ ok: true, protocol: PROTOCOL, rooms: rooms.size })); return; }
+  if (req.method === 'GET' && req.url === '/health') { res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ ok: true, version: APP_VERSION, commit: GIT_COMMIT, protocol: PROTOCOL, rooms: rooms.size })); return; }
   if (req.method === 'POST' && req.url === '/logs') {
     const chunks: Buffer[] = []; let size = 0;
     req.on('data', (d: Buffer) => { size += d.length; if (size > MAX_UPLOAD) { res.writeHead(413).end(); req.destroy(); } else chunks.push(d); });
@@ -295,6 +309,7 @@ function http(req: IncomingMessage, res: ServerResponse) {
       try { if ((JSON.parse(first) as { t?: string }).t !== 'header') throw new Error(); } catch { res.writeHead(400).end('not a match log'); return; }
       const id = `${stamp()}-${randomBytes(3).toString('hex')}`;
       writeFileSync(join(LOG_DIR, 'uploads', `${id}.ndjson`), text);
+      retain();
       res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ id }));
     });
     return;
@@ -342,7 +357,7 @@ export function startRelay(port = PORT) {
   });
   return new Promise<{ close: () => Promise<void>; port: number }>((resolve) => server.listen(port, () => {
     const addr = server.address(); const p = typeof addr === 'object' && addr ? addr.port : port;
-    console.log(`[relay] listening on :${p} (ws /ws, POST /logs), logs in ${LOG_DIR}${SERVE_STATIC ? `, game at http://localhost:${p}/ from ${STATIC_DIR}` : ''}${LAN ? `, LAN ${LAN}` : ''}`);
+    console.log(`[relay] lanternfall ${APP_VERSION} (${GIT_COMMIT}) listening on :${p} (ws /ws, POST /logs), logs in ${LOG_DIR}${SERVE_STATIC ? `, game at http://localhost:${p}/ from ${STATIC_DIR}` : ''}${LAN ? `, LAN ${LAN}` : ''}`);
     resolve({ port: p, close: () => new Promise((ok) => { for (const c of wss.clients) c.terminate(); wss.close(); server.close(() => ok()); }) });
   }));
 }

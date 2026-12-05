@@ -6,6 +6,9 @@ import { NetClient } from '../net/online';
 import { B } from '../sim/bits';
 import type { PadView } from '../net/protocol';
 import { isHandheld } from '../client/device';
+import { BUILD_LABEL, GIT_COMMIT } from '../version';
+
+for (const el of document.querySelectorAll<HTMLElement>('.build-label')) { el.textContent = `v${BUILD_LABEL}`; el.title = `commit ${GIT_COMMIT}`; }
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T;
 const qs = new URLSearchParams(location.search);

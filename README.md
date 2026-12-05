@@ -33,7 +33,7 @@ docker run -d --name lanternfall -p 8787:8787 -v lanternfall-data:/data lanternf
 
 ## Deploy
 
-Any host that runs a container and passes WebSockets works (Fly.io, Railway, Render, a VPS). Set the service port to `8787` (or set `PORT`), attach a volume at `/data` if you want to keep logs, and put it behind HTTPS: the page then uses `wss://<your host>/ws` on its own. Rooms live in memory, so run one instance.
+Any host that runs a container and passes WebSockets works (Fly.io, Railway, Render, a VPS). Set the service port to `8787` (or set `PORT`), attach a volume at `/data` if you want to keep logs (the relay keeps them for `LOG_KEEP_DAYS`, default 30, within `LOG_MAX_MB`, default 1024, deleting the oldest first), and put it behind HTTPS: the page then uses `wss://<your host>/ws` on its own. Rooms live in memory, so run one instance.
 
 Without Docker: `npm ci && npm run build && npm run build:relay && npm start` serves the same thing from `dist/` and `build/relay.js` (`STATIC_DIR`, `PORT`, `LOG_DIR`, `LAN_HOST` work the same).
 

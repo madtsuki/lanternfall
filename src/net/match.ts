@@ -1,5 +1,6 @@
 // Match = world + state + one input source per slot + an event-sourced log.
 // The same class runs headless (CLI, tests, tournaments) and in the browser client.
+import { APP_VERSION, GIT_COMMIT } from '../version';
 import { World, makeWorld, DEFAULT_MAP } from '../sim/world';
 import { State, Ev, SlotCfg, Team, createState, step, hashState, SIM_VERSION, TEAM } from '../sim/sim';
 import { Bot, Tier, pickBots } from '../ai/bot';
@@ -9,6 +10,8 @@ export interface SlotSpec extends SlotCfg { kind: 'human' | 'bot'; bot?: string;
 export interface Header {
   t: 'header'; v: 1; game: 'lanternfall'; sim: string; tuning: string; tuningHash: string; map: string; seed: number;
   slots: SlotSpec[]; hashEvery: number; platform?: string; created?: string;
+  /** the app build that recorded it: package version and git commit (src/version.ts) */
+  app?: string; commit?: string;
 }
 export type LogLine = Header | { t: 'input'; tick: number; slot: number; b: number } | { t: 'ev'; tick: number; [k: string]: unknown }
   | { t: 'hash'; tick: number; h: string } | { t: 'marker'; tick: number; slot: number; kind: string; note?: string } | { t: 'end'; tick: number; winner: string; by: string; hash: string };
@@ -52,7 +55,7 @@ export class Match {
   }
   static create(seed: number, slots: SlotSpec[], platform = 'node', map = DEFAULT_MAP): Match {
     const w = makeWorld(map);
-    return new Match({ t: 'header', v: 1, game: 'lanternfall', sim: SIM_VERSION, tuning: w.tuningVersion, tuningHash: w.tuningHash, map: w.map.id, seed, slots, hashEvery: HASH_EVERY, platform }, w);
+    return new Match({ t: 'header', v: 1, game: 'lanternfall', sim: SIM_VERSION, tuning: w.tuningVersion, tuningHash: w.tuningHash, map: w.map.id, seed, slots, hashEvery: HASH_EVERY, platform, app: APP_VERSION, commit: GIT_COMMIT }, w);
   }
 
   /** Advance one tick. `human` supplies masks for human slots. Returns events. */

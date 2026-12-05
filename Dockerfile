@@ -8,6 +8,9 @@ WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
+# .git is not in the build context: CI passes the commit (build-arg GIT_COMMIT) so the build can show and log it
+ARG GIT_COMMIT=
+ENV GIT_COMMIT=$GIT_COMMIT
 # generated assets (assets/) are committed; regenerate only if they are missing
 RUN [ -f assets/manifest.json ] || npm run assets
 RUN npm run build && npm run build:relay

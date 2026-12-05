@@ -14,8 +14,10 @@ import type { PadView } from '../net/protocol';
 import { isHandheld } from './device';
 import type { Tier } from '../ai/bot';
 import { MAPS, DEFAULT_MAP } from '../sim/world';
+import { BUILD_LABEL, GIT_COMMIT } from '../version';
 
 const BASE = import.meta.env.BASE_URL;
+for (const el of document.querySelectorAll<HTMLElement>('.build-label')) { el.textContent = `v${BUILD_LABEL}`; el.title = `commit ${GIT_COMMIT}`; }
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 /** on-screen buttons only while a human is playing, never over menus */
 const syncTouch = () => { $('#touch').hidden = !(TOUCH && !attract && settings.mode !== 'watch' && $('#menu').hidden && $('#pause').hidden && $('#end').hidden); };
@@ -323,7 +325,7 @@ function hud() {
   });
   if (ren.debug) {
     const ns = isOnline() ? session().stats : null;
-    $('#debug').textContent = `tick ${s.tick} hash ${hashState(s)}\n` + (ns ? `net: confirmed ${ns.confirmed} · rollbacks ${ns.rollbacks} (max ${ns.maxDepth}) · stalls ${ns.stalls} · ahead ${ns.advantage}\n` : '') + m.bots.map((b, i) => `${i} ${TEAM[s.players[i].team]} ${s.players[i].form} ${b ? `${b.p.id}: ${b.intent}` : 'HUMAN'}`).join('\n');
+    $('#debug').textContent = `v${BUILD_LABEL} · tick ${s.tick} hash ${hashState(s)}\n` + (ns ? `net: confirmed ${ns.confirmed} · rollbacks ${ns.rollbacks} (max ${ns.maxDepth}) · stalls ${ns.stalls} · ahead ${ns.advantage}\n` : '') + m.bots.map((b, i) => `${i} ${TEAM[s.players[i].team]} ${s.players[i].form} ${b ? `${b.p.id}: ${b.intent}` : 'HUMAN'}`).join('\n');
   }
 }
 
