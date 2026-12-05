@@ -28,7 +28,7 @@ export function observeAscii(s: State, w: World): string {
     `tick ${s.tick} (${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')})${isDark(s, w) ? ' dark' : ''}${s.winner >= 0 ? ` WINNER ${TEAM[s.winner]} by ${s.winBy}` : ''}`,
     ...[0, 1].map((t) => `${TEAM[t].padEnd(4)} wicks ${s.wicks[t]} hearth ${s.hearth[t]}/${w.tun.sockets} stones ${s.stones.filter((x) => x.owner === t).length}/3 beetle ${(pr[t].procession * 100).toFixed(0)}%${s.cTeam === t ? ` constellation ${s.cT}/${w.tun.stoneHold}` : ''}`),
     `beetle rider ${s.beetle.rider}${s.beetle.tugBy >= 0 ? ` tug by ${s.beetle.tugBy} (${s.beetle.tugT})` : ''}`,
-    ...s.players.map((p) => `slot ${p.slot} ${TEAM[p.team]} ${p.form}${p.alive ? ` @${Math.round(p.x / FP)},${Math.round(p.y / FP)}` : ` dead(${p.respawn})`}${p.swift ? ' swift' : ''}${p.carrying ? ' carrying' : ''}${p.riding ? ' riding' : ''}${p.kiln >= 0 ? ' in-kiln' : ''}${p.open > 0 ? ' open' : ''}`),
+    ...s.players.map((p) => `slot ${p.slot} ${TEAM[p.team]} ${p.form}${p.alive ? ` @${Math.round(p.x / FP)},${Math.round(p.y / FP)}` : ` dead(${p.respawn})`}${p.swift ? ' swift' : ''}${p.carrying ? ' carrying' : ''}${p.riding ? ' riding' : ''}${p.kiln >= 0 ? ' in-kiln' : ''}`),
   ];
   return g.map((r) => r.join('')).join('\n') + '\n' + lines.join('\n') +
     '\nlegend: dusk lowercase / dawn uppercase  m matriarch g glimmer s gossamer l lance f flare | h/H hearth k/K/x kiln c/C/O moonstone 0-3 pod seeds * loose seed B beetle';

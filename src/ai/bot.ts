@@ -41,7 +41,7 @@ export class Bot {
   private stuck = 0; private lastX = 0;
   private noise = [0, 0];
   /** recent player positions: reflexes see the world `lag` ticks late, like a human */
-  private hist: { x: number; y: number; dive: number; open: number; alive: boolean }[][] = [];
+  private hist: { x: number; y: number; dive: number; alive: boolean }[][] = [];
   private dodge = 0; private dodgeMask = 0; private calm = 0;
   /** duel fatigue: after a stalemate with the rival Matriarch, go do something else for a while */
   private duel = 0; private bored = 0; private boredOf = -1; private wary = -1;
@@ -73,7 +73,7 @@ export class Bot {
       const n = this.skill.aimNoisePx;
       this.noise = [fp((this.rng() * 2 - 1) * n), fp((this.rng() * 2 - 1) * n * 0.5)];
     }
-    this.hist.push(s.players.map((q) => ({ x: q.x, y: q.y, dive: q.dive, open: q.open, alive: q.alive })));
+    this.hist.push(s.players.map((q) => ({ x: q.x, y: q.y, dive: q.dive, alive: q.alive })));
     if (this.hist.length > 40) this.hist.shift();
     if (me.riding) return 0;
     let m = isWalker(me.form) ? this.walkTo(s, w, me, navs) : me.form === 'matriarch' ? this.matriarchAct(s, w, me) : this.emberAct(s, w, me);
@@ -309,8 +309,8 @@ export class Bot {
       const o = seen[q.slot]; if (!o.alive) continue;
       const dx = Math.abs(wdx(me.x, o.x)), dy = me.y - o.y;
       const away = wdx(o.x, me.x) > 0 ? B.R : B.L;
-      // height wins Matriarch duels: try to climb away from a rival above (only now and then, by temperament)
-      const threat = !o.open && ((q.form === 'matriarch' && dx < fp(180) && dy > fp(10) && dy < fp(220)) || (q.form === 'matriarch' && o.dive > 0 && dx < fp(120) && dy > -fp(20)));
+      // a rival's dive lands unless you dive back at her: get out of her reach (only now and then, by temperament)
+      const threat = q.form === 'matriarch' && q.diveCd === 0 && dx < fp(170) && Math.abs(dy) < fp(170) && me.diveCd > 0 || (q.form === 'matriarch' && o.dive > 0 && dx < fp(120) && Math.abs(dy) < fp(120));
       const facingMe = (wdx(o.x, me.x) > 0 ? 1 : -1) === q.facing;
       const lance = q.form === 'lance' && dx < fp(100) && Math.abs(dy) < fp(40);
       const flare = q.form === 'flare' && facingMe && dx < w.tun.fSpeed * w.tun.fTtl + fp(40) && Math.abs(dy) < fp(28);
@@ -324,10 +324,10 @@ export class Bot {
         return this.dodgeMask & B.JUMP ? flapPulse | away : this.dodgeMask;
       }
     }
-    // a rival Matriarch who just whiffed is open from any angle: punish her
+    // a rival Matriarch in reach who is not diving cannot block: strike her from any angle
     if (me.diveCd === 0) for (const q of s.players) {
       if (q.team === me.team || q.form !== 'matriarch' || !q.alive) continue;
-      const o = seen[q.slot]; if (!o.alive || !o.open) continue;
+      const o = seen[q.slot]; if (!o.alive || o.dive > 0) continue;
       const pdx = wdx(me.x, o.x), pdy = o.y - me.y, ax = Math.abs(pdx), ay = Math.abs(pdy);
       const reach = w.tun.mDive * w.tun.mDiveTicks, diag = w.tun.mDiveDiag * w.tun.mDiveTicks;
       const h = pdx >= 0 ? B.R : B.L, v = pdy >= 0 ? B.D : B.U, act = me.prev & B.ACT ? 0 : B.ACT;
@@ -346,7 +346,7 @@ export class Bot {
     } else this.duel = 0;
     // aim at where the target was a reaction-time ago, plus aim noise
     const dx = wdx(me.x, o.x) + this.noise[0], dy = o.y - me.y + this.noise[1], side = dx >= 0 ? 1 : -1;
-    // a miss leaves her open, so with the rival Matriarch close she only dives at her or when bold enough
+    // a miss leaves her without a dive to answer with, so with the rival Matriarch close she only dives at her or when bold enough
     const exposed = q.form !== 'matriarch' && s.players.some((r) => r.team !== me.team && r.form === 'matriarch' && seen[r.slot].alive
       && Math.abs(wdx(me.x, seen[r.slot].x)) < fp(220) && Math.abs(seen[r.slot].y - me.y) < fp(220));
     if (exposed && this.wary < 0) this.wary = this.rng() < this.p.risk * 0.6 ? 0 : 1;

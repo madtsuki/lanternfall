@@ -91,7 +91,7 @@ test('depositing a seed takes a second and holds the carrier in place', () => {
   assert.ok(Math.abs(p.x - h.x) <= 4 * 256, 'held in place while depositing (one step on the arrival tick)');
 });
 
-test('a missed dive leaves the Matriarch open, and holding flap keeps her flying', async () => {
+test('a missed dive is a whiff, and holding flap keeps her flying', async () => {
   const { lineup } = await import('../src/net/match');
   const w = makeWorld();
   const slots = lineup(3, 2, [{ team: 0, role: 'matriarch' }]);
@@ -105,11 +105,57 @@ test('a missed dive leaves the Matriarch open, and holding flap keeps her flying
   for (let i = 0; i < 120; i++) flaps += step(s, masks, w).filter((e) => e.e === 'flap' && e.slot === me).length;
   assert.ok(flaps >= 4, `only ${flaps} flaps while holding`);
   assert.ok(s.players[me].y < y0, 'did not gain height');
-  // dive into empty air: a whiff, then open for whiffOpenTicks
+  // dive into empty air: a whiff
   s.players[me].shield = 0;
   masks[me] = B.ACT;
   const ev = [];
   for (let i = 0; i < w.tun.mDiveTicks + 2; i++) { ev.push(...step(s, masks, w)); masks[me] = 0; }
   assert.ok(ev.some((e) => e.e === 'whiff' && e.slot === me), 'no whiff event');
-  assert.ok(s.players[me].open > 0, 'not open after a whiff');
+});
+
+test('a Matriarch dive lands unless the rival dives straight back', async () => {
+  const { lineup } = await import('../src/net/match');
+  const w = makeWorld();
+  const slots = lineup(4, 2, [{ team: 0, role: 'matriarch' }]);
+  const setup = () => {
+    const s = createState(w, slots, 4);
+    const a = s.players.find((p) => p.team === 0 && p.role === 'matriarch')!, b = s.players.find((p) => p.team === 1 && p.role === 'matriarch')!;
+    for (const p of [a, b]) { p.shield = 0; p.y = 300 * 256; }
+    a.x = 900 * 256; b.x = 980 * 256; a.facing = 1; b.facing = -1;
+    return { s, a, b };
+  };
+  const masks = (s: ReturnType<typeof createState>, ma: number, mb: number, a: number, b: number) => { const m = new Array(slots.length).fill(0); m[a] = ma; m[b] = mb; return m; };
+  // side dive into a hovering rival: she cannot block
+  { const { s, a, b } = setup(); const ev = [];
+    for (let i = 0; i < 12; i++) ev.push(...step(s, masks(s, i === 0 ? B.R | B.ACT : 0, 0, a.slot, b.slot), w));
+    assert.ok(ev.some((e) => e.e === 'kill' && e.victim === b.slot && e.cause === 'dive'), 'side dive on a hovering Matriarch did not land'); }
+  // both dive at each other at the same height: bounce
+  { const { s, a, b } = setup(); const ev = [];
+    for (let i = 0; i < 12; i++) ev.push(...step(s, masks(s, i === 0 ? B.R | B.ACT : 0, i === 0 ? B.L | B.ACT : 0, a.slot, b.slot), w));
+    assert.ok(ev.some((e) => e.e === 'clash'), 'head-on dives did not clash');
+    assert.ok(!ev.some((e) => e.e === 'kill' && e.cause === 'dive'), 'head-on dives killed someone'); }
+});
+
+test('Matriarch vs Lance joust: the Lance wins only with a well-timed thrust', async () => {
+  const { lineup } = await import('../src/net/match');
+  const w = makeWorld();
+  const slots = lineup(5, 2, [{ team: 0, role: 'matriarch' }]);
+  const outcome = (strikeAt: number) => {
+    const s = createState(w, slots, 5);
+    const q = s.players.find((p) => p.team === 0 && p.role === 'matriarch')!, l = s.players.find((p) => p.team === 1 && p.role === 'glimmer')!;
+    for (const p of [q, l]) { p.shield = 0; p.y = 300 * 256; }
+    l.form = 'lance'; q.x = 900 * 256; l.x = 1010 * 256; q.facing = 1; l.facing = -1;
+    for (let i = 0; i < 20; i++) {
+      const m = new Array(slots.length).fill(0);
+      m[q.slot] = i === 0 ? B.R | B.ACT : 0;
+      m[l.slot] = i === strikeAt ? B.ACT : 0;
+      l.y = 300 * 256; l.vy = 0; // hold the Lance level in the air
+      for (const e of step(s, m, w)) if (e.e === 'kill') return e.victim === q.slot ? 'lance' : 'queen';
+    }
+    return 'none';
+  };
+  const res = Array.from({ length: 14 }, (_, k) => outcome(k));
+  const lance = res.filter((r) => r === 'lance').length, queen = res.filter((r) => r === 'queen').length;
+  assert.ok(lance >= 1, `the Lance never wins: ${res.join(' ')}`);
+  assert.ok(queen > lance, `the Matriarch should win most timings: ${res.join(' ')}`);
 });

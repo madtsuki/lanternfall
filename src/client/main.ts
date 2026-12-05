@@ -355,7 +355,7 @@ function narrate(ev: Ev[]) {
     const team = (slot: number) => s.players[slot].team;
     switch (e.e) {
       case 'kiln_claimed': toast(`${e.team === 'dusk' ? 'Dusk' : 'Dawn'} claimed the ${KILN[s.kilns[e.kiln as number].type]}`, e.team === 'dusk' ? 0 : 1); break;
-      case 'whiff': if (you(e.slot as number)) tip('whiff', 'Missed dive: you are open for a moment, and any dive from the rival Matriarch lands. Land your dives or keep your distance.'); break;
+      case 'whiff': if (you(e.slot as number)) tip('whiff', 'Missed dive: until you can dive again you have no answer, and any dive from the rival Matriarch lands. Land your dives or keep your distance.'); break;
       case 'stone_lit': toast(`${e.team === 'dusk' ? 'Dusk' : 'Dawn'} lit a moonstone`, e.team === 'dusk' ? 0 : 1); break;
       case 'wick_lost': toast(`${e.team === 'dusk' ? 'Dusk' : 'Dawn'} Matriarch snuffed: ${e.left} wick${e.left === 1 ? '' : 's'} left`, e.team === 'dusk' ? 0 : 1); break;
       case 'beetle_mount': toast(`${NAME[team(e.slot as number)]} rides the beetle${you(e.slot as number) ? ' (you)' : ''}`, team(e.slot as number)); break;
