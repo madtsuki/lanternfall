@@ -73,6 +73,17 @@
   </div>
 </section>
 
+<!-- 0. opened on a computer: the controller is for phones -->
+<section id="desktop" hidden class="fixed inset-0 overflow-y-auto touch-auto">
+  <div class="mx-auto flex min-h-full max-w-md flex-col justify-center gap-4 p-6 text-center">
+    <img src="ui/logo.svg" alt="Lanternfall" class="mx-auto w-56">
+    <p class="m-0 font-display text-2xl font-semibold">This page turns a phone into a controller</p>
+    <p class="m-0 text-mute">Scan the QR code on the big screen with your phone. On a computer, play on the big screen itself with the keyboard or a gamepad, or join an online room from the game's menu.</p>
+    <a id="toGame" href="./" class="btn btn-primary no-underline">Open the game instead</a>
+    <button id="anyway" type="button" class="text-sm text-mute underline">Use this browser as a controller anyway</button>
+  </div>
+</section>
+
 <!-- 4. gone -->
 <section id="gone" hidden class="fixed inset-0 grid place-content-center gap-4 p-8 text-center">
   <p id="goneMsg" class="m-0 font-display text-2xl"></p>

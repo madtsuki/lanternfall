@@ -11,6 +11,7 @@ import { B, TEAM, Ev, progress, hashState, Team } from '../sim/sim';
 import { observeAscii } from '../sim/observe';
 import { renderSVG } from 'uqr';
 import type { PadView } from '../net/protocol';
+import { isHandheld } from './device';
 import type { Tier } from '../ai/bot';
 
 const BASE = import.meta.env.BASE_URL;
@@ -33,6 +34,9 @@ const store = {
 };
 
 const settings: Settings = { mode: 'solo', team: 0, role: 'glimmer', size: 4, tier: 'silver', share: false, ...store.get<Partial<Settings>>('settings', {}) };
+/** phones and tablets are controllers, not the big screen: they don't host TV rooms */
+const HANDHELD = isHandheld();
+if (HANDHELD && settings.mode === 'party') settings.mode = 'solo';
 const input = new Input();
 const sfx = new Sfx();
 const ren = new Renderer();
@@ -85,6 +89,7 @@ function ensureAudio() {
 
 // ------------------------------------------------------------------ menus
 function bindMenu() {
+  if (HANDHELD) $('.seg[data-k=mode] button[data-v=party]').hidden = true;
   document.querySelectorAll<HTMLElement>('.seg').forEach((seg) => {
     const k = seg.dataset.k as keyof Settings;
     seg.addEventListener('click', (e) => {
@@ -451,7 +456,12 @@ function connect(): NetClient {
   const c = new NetClient(url);
   net = c;
   netMsg('Connecting…');
-  c.onRoom = () => { if (net !== c) return; netMsg(''); if (!isOnline() || session().ended) renderRoom(); };
+  c.onRoom = (r) => {
+    if (net !== c) return;
+    // a TV room code typed into the online lobby: that room wants controllers, which live on pad.html
+    if (r.party) { c.close(); net = null; location.href = `pad.html?room=${r.code}${store.get('relay', '') ? `&relay=${encodeURIComponent(relayUrl())}` : ''}`; return; }
+    netMsg(''); if (!isOnline() || session().ended) renderRoom();
+  };
   c.onStart = (s, mine) => {
     if (net !== c) return;
     attract = false; endShown = false; paused = false; speed = 1;

@@ -5,6 +5,7 @@ import '../client/style.css';
 import { NetClient } from '../net/online';
 import { B } from '../sim/bits';
 import type { PadView } from '../net/protocol';
+import { isHandheld } from '../client/device';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T;
 const qs = new URLSearchParams(location.search);
@@ -22,8 +23,8 @@ let mySlot = -1;
 let playing = false;
 let wantsLobby = false; // "Change slot" pressed mid-match
 
-function show(id: 'join' | 'lobby' | 'pad' | 'gone') {
-  for (const s of ['join', 'lobby', 'pad', 'gone']) $('#' + s).hidden = s !== id;
+function show(id: 'desktop' | 'join' | 'lobby' | 'pad' | 'gone') {
+  for (const s of ['desktop', 'join', 'lobby', 'pad', 'gone']) $('#' + s).hidden = s !== id;
 }
 
 // ------------------------------------------------------------------ join
@@ -213,4 +214,6 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { wak
 addEventListener('contextmenu', (e) => e.preventDefault());
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-show('join');
+// the controller is a phone thing; a computer that lands here (a pasted link, say) is sent to the game
+$('#anyway').addEventListener('click', () => show('join'));
+show(isHandheld() || qs.has('anyway') ? 'join' : 'desktop');
