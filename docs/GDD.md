@@ -46,6 +46,8 @@ Embers revert to Glimmers on death. Glimmers respawn on their hearth ledge after
 
 ## 5. Maps
 
+Stone (`#`) is solid from every side. Branches (`=`) carry anyone standing on them; Glimmers and Gossamers jump up through them, but flyers (Matriarchs and Embers) bump into their undersides and have to go around, so branches give cover from below. Holding Down drops anyone through a branch, and a downward dive still punches through.
+
 All maps are 48 × 27 tiles (40 px), 1920 × 1080 logical, wrap left to right, and are mirror-symmetric (only the left half is authored, in `tools/gen-maps.mjs`, which writes `assets/maps/*.json`). Each has 3 moonstones, 5 kilns (2 Lance, 2 Flare, 1 Gossamer in the centre), 7 seed pods and a beetle track along the whole floor with gates at each edge.
 
 **Sheltered hearths.** Every hearth sits in an alcove: a stone wall on its outer (map-edge) side and a stone roof above, open toward the centre. A Matriarch can't wrap around the screen edge or drop in from above to catch carriers mid-deposit; she has to come in through the front, where defenders can see her.

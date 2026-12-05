@@ -259,7 +259,7 @@ export class Bot {
     // escape a solid ceiling when the target is above
     if (dy < -fp(30)) {
       const row = fdiv(me.y - h, TILE) - 1;
-      const blocked = (c: number) => tileAt(w.map, c, row) === '#' || tileAt(w.map, c, row - 1) === '#';
+      const blocked = (c: number) => tileAt(w.map, c, row) !== '.' || tileAt(w.map, c, row - 1) !== '.'; // stone, or a branch's underside
       const c0 = fdiv(me.x - hw, TILE), c1 = fdiv(me.x + hw - 1, TILE);
       if (blocked(c0) || blocked(c1)) {
         let l = c0, r = c1; while (blocked(l) && c0 - l < 20) l--; while (blocked(r) && r - c1 < 20) r++;

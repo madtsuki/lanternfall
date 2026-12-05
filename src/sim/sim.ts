@@ -3,7 +3,7 @@
 // state is plain JSON. step() advances the state in place; clone with cloneState() to branch or roll back.
 import { World, FP, TILE, FLOOR, fp, fdiv, tileAt, wdx, wrapX, boxHit, strHash } from './world';
 
-export const SIM_VERSION = '0.10.0';
+export const SIM_VERSION = '0.11.0';
 export { B } from './bits';
 import { B } from './bits';
 export const TEAM = ['dusk', 'dawn'] as const;
@@ -90,7 +90,8 @@ function placeAtSpawn(w: World, p: Player) {
 // ------------------------------------------------------------------ movement
 export interface Body { x: number; y: number; vx: number; vy: number; onGround: boolean; drop: number }
 
-export function moveBody(w: World, b: Body, hw: number, h: number) {
+/** `ceil`: branches are solid from below too (flyers bump their heads; walkers jump up through them) */
+export function moveBody(w: World, b: Body, hw: number, h: number, ceil = false) {
   const m = w.map;
   b.x += b.vx;
   const r0 = fdiv(b.y - h, TILE), r1 = fdiv(b.y - 1, TILE);
@@ -114,7 +115,7 @@ export function moveBody(w: World, b: Body, hw: number, h: number) {
     }
   } else {
     const nr = fdiv(b.y - h, TILE), or = fdiv(oldY - h, TILE);
-    if (nr < or) for (let c = c0; c <= c1; c++) if (tileAt(m, c, nr) === '#') { b.y = (nr + 1) * TILE + h; b.vy = 0; break; }
+    if (nr < or) for (let c = c0; c <= c1; c++) { const tt = tileAt(m, c, nr); if (tt === '#' || (ceil && tt === '=')) { b.y = (nr + 1) * TILE + h; b.vy = 0; break; } }
     if (b.y - h < 0) { b.y = h; b.vy = 0; }
   }
 }
@@ -249,7 +250,7 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
       if (wasGround && p.vy < 0) ev.push({ e: 'jump', tick, slot: p.slot, noisy: true });
     }
     const [hw, h] = DIMS[p.form];
-    moveBody(w, p, hw, h);
+    moveBody(w, p, hw, h, !isWalker(p.form));
   }
 
   // 2. beetle: tug resolution, movement, riders

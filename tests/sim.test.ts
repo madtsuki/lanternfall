@@ -245,3 +245,28 @@ test('Embers carry seeds: pick up, deposit, re-forge at a kiln, ride the beetle'
   assert.ok(run(2, () => 0).some((x) => x.e === 'beetle_mount' && x.slot === g.slot), 'a carrier could not board');
   assert.ok(g.carrying, 'the carrier lost the seed on boarding');
 });
+
+test('branches are solid from below for flyers; walkers jump up through; Down sinks flyers through', async () => {
+  const { lineup } = await import('../src/net/match');
+  const w = makeWorld('night_garden');
+  // Night Garden row 11 (y 440) has a branch over columns 11-16: x 540 is under it
+  assert.equal(w.map.tiles[11][13], '=');
+  const slots = lineup(8, 3, [{ team: 0, role: 'matriarch' }]);
+  const s = createState(w, slots, 8);
+  const q = s.players.find((p) => p.team === 0 && p.role === 'matriarch')!, g = s.players.find((p) => p.team === 0 && p.role === 'glimmer')!;
+  const e = s.players.find((p) => p.team === 1 && p.role === 'glimmer')!;
+  for (const p of s.players) if (p !== q && p !== g && p !== e) { p.alive = false; p.respawn = 9999; }
+  q.x = 540 * 256; q.y = 560 * 256; e.form = 'lance'; e.x = 600 * 256; e.y = 560 * 256; g.x = 500 * 256; g.y = 550 * 256; g.vy = w.tun.gJump; g.onGround = false;
+  let qTop = Infinity, eTop = Infinity, gTop = Infinity;
+  for (let i = 0; i < 60; i++) {
+    const m = new Array(slots.length).fill(0); m[q.slot] = B.JUMP; m[e.slot] = B.JUMP;
+    step(s, m, w); qTop = Math.min(qTop, q.y); eTop = Math.min(eTop, e.y); gTop = Math.min(gTop, g.y);
+  }
+  assert.ok(qTop >= 480 * 256, `Matriarch flew up through a branch (${qTop / 256})`);
+  assert.ok(eTop >= 480 * 256, `Ember flew up through a branch (${eTop / 256})`);
+  assert.ok(gTop <= 440 * 256, `Glimmer could not jump up through a branch (${gTop / 256})`);
+  // from above, Down still sinks a flyer through
+  q.x = 540 * 256; q.y = 440 * 256; q.vy = 0;
+  for (let i = 0; i < 30; i++) { const m = new Array(slots.length).fill(0); m[q.slot] = B.D; step(s, m, w); }
+  assert.ok(q.y > 480 * 256, 'holding Down did not sink the Matriarch through the branch');
+});

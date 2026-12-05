@@ -8,7 +8,7 @@
  "legend": {
   ".": "air",
   "#": "stone (solid)",
-  "=": "branch platform (one-way, jump through from below)"
+  "=": "branch platform (walkers jump up through it; flyers bump into it from below; Down drops through)"
  },
  "tiles": [
   "................................................",

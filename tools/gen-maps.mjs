@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 
 const W = 48, H = 27, PX = 1920;
-const LEGEND = { '.': 'air', '#': 'stone (solid)', '=': 'branch platform (one-way, jump through from below)' };
+const LEGEND = { '.': 'air', '#': 'stone (solid)', '=': 'branch platform (walkers jump up through it; flyers bump into it from below; Down drops through)' };
 
 /** rows: { row: [[fromCol, toCol, ch], ...] } over an empty left half */
 function build({ id, name, rows, objects, center = [], spawns }) {
