@@ -125,7 +125,18 @@ function syncMenu() {
     seg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(String(settings[k]) === b.dataset.v)));
   });
   const watch = settings.mode === 'watch';
-  for (const k of ['team', 'role']) $(`.seg[data-k=${k}]`).querySelectorAll('button').forEach((b) => { b.disabled = watch || settings.mode === 'party'; });
+  // every row stays in place in every mode (no layout shift); rows a mode doesn't use are disabled, not hidden
+  const off: Record<string, boolean> = {
+    team: watch || settings.mode === 'party' || settings.mode === 'online',
+    role: watch || settings.mode === 'party' || settings.mode === 'online',
+    size: settings.mode === 'online',  // the online room picks its size in the lobby
+    tier: settings.mode === 'online',  // online bots are always silver
+  };
+  for (const k of Object.keys(off)) {
+    const seg = $(`.seg[data-k=${k}]`);
+    seg.querySelectorAll('button').forEach((b) => { b.disabled = off[k]; });
+    seg.previousElementSibling?.classList.toggle('opacity-45', off[k]);
+  }
   $('#play').textContent = watch ? 'Watch' : settings.mode === 'couch' ? 'Play couch match' : settings.mode === 'online' ? 'Host or join a room' : settings.mode === 'party' ? 'Open a room for phones' : 'Play';
   onlineUi(settings.mode === 'online');
 }
