@@ -676,6 +676,9 @@ function padFeedback(ev: Ev[]) {
   for (const e of ev) {
     if (e.e === 'kill') { buzz(e.victim as number, 300); buzz(e.by as number, 60); }
     else if (e.e === 'deposit' || e.e === 'transform' || e.e === 'beetle_mount') buzz(e.slot as number, 50);
+    else if (e.e === 'kiln_claimed') buzz(e.slot as number, 40);
+    else if (e.e === 'seed_picked' || e.e === 'spawn') buzz(e.slot as number, 20);
+    else if (e.e === 'win') for (const i of phoneSlots) buzz(i, s.players[i].team === TEAM.indexOf(e.team as 'dusk' | 'dawn') ? 400 : 150);
     else if (e.e === 'ping') { buzz(e.slot as number, e.busy ? 120 : 40); if (e.busy) padBusy.set(e.slot as number, s.tick + 120); }
   }
   for (const i of phoneSlots) {

@@ -7,6 +7,7 @@ import { B } from '../sim/bits';
 import type { PadView } from '../net/protocol';
 import { isHandheld } from '../client/device';
 import { BUILD_LABEL, GIT_COMMIT } from '../version';
+import { haptic } from './haptics';
 
 for (const el of document.querySelectorAll<HTMLElement>('.build-label')) { el.textContent = `v${BUILD_LABEL}`; el.title = `commit ${GIT_COMMIT}`; }
 
@@ -67,7 +68,7 @@ function connect(code: string, name: string) {
   c.onFb = (d, buzz) => {
     if (net !== c) return;
     view = d;
-    if (buzz && navigator.vibrate) navigator.vibrate(buzz);
+    if (buzz) haptic(buzz);
     renderPad();
   };
   c.onError = (msg) => {
@@ -156,7 +157,7 @@ for (const [id, bit] of [['#jump', B.JUMP], ['#act', B.ACT], ['#ping', B.PING]] 
   el.addEventListener('pointerdown', (e) => {
     e.preventDefault(); el.setPointerCapture(e.pointerId); held.set(e.pointerId, bit); el.dataset.on = '';
     btns = [...held.values()].reduce((a, b) => a | b, 0); update();
-    navigator.vibrate?.(8);
+    haptic(8);
   });
   const up = (e: PointerEvent) => {
     if (!held.delete(e.pointerId)) return;
@@ -192,7 +193,7 @@ zone.addEventListener('pointermove', (e) => {
   const ax = Math.abs(dx), ay = Math.abs(dy), dead = R * 0.3;
   if (ax > dead && ax > ay * 0.45) m |= dx < 0 ? B.L : B.R;
   if (ay > dead && ay > ax * 0.45) m |= dy < 0 ? B.U : B.D;
-  if (m !== stick) { stick = m; update(); if (m) navigator.vibrate?.(4); }
+  if (m !== stick) { stick = m; update(); if (m) haptic(4); }
 });
 const stickUp = (e: PointerEvent) => { if (e.pointerId !== stickId) return; stickId = -1; stick = 0; update(); parkStick(); };
 zone.addEventListener('pointerup', stickUp); zone.addEventListener('pointercancel', stickUp);
