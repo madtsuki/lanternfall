@@ -397,7 +397,7 @@ function tipsForTick() {
     const p = s.players[l.slot]; if (!p.alive) continue;
     const onStone = s.stones.some((st) => st.progTeam === p.team && st.prog > 0 && Math.abs(st.x - p.x) < 40 * 256 && Math.abs(st.y - p.y) < 30 * 256);
     if (onStone) tip('stone', `Lighting a moonstone: stay on it for ${secs(m.w.tun.stoneLight)} seconds. Light all three and hold them for ${secs(m.w.tun.stoneHold)} seconds to win (constellation).`);
-    if (p.carrying) tip('seed', `Got a seed! Bring it to your hearth (${m.w.tun.sockets} fill it and win), or stand still at a kiln your Matriarch claimed to become a warrior.`);
+    if (p.carrying) tip('seed', `Got a seed! Bring it to your hearth (${m.w.tun.sockets} fill it and win), or stand still at a kiln your Matriarch claimed to become an Ember.`);
     if (p.riding) tip('ride', 'Riding the beetle: it carries you toward your gate (getting there wins). Press Jump to hop off.');
   }
 }
