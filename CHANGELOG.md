@@ -1,5 +1,21 @@
 # lanternfall
 
+## 0.5.0
+
+### Minor Changes
+
+- [#14](https://github.com/osbytes/lanternfall/pull/14) [`a9a31ca`](https://github.com/osbytes/lanternfall/commit/a9a31ca231b3e413af1bead988b49b552ecf9197) Thanks [@dillonstreator](https://github.com/dillonstreator)! - Bots now use kilns: Glimmers arm up when their team has no Ember, seed runners grab the Gossamer kiln early, Embers can re-forge again, and Matriarch bots no longer freeze in a standoff at the edge of each other's dive reach. Retuned from 2,000+ bot matches so each win condition takes about a quarter of games: moonstones must be held 18 s (was 12), the hearth needs 28 seeds (was 32), the beetle walks a little slower, and at 5v5 each Matriarch has 6 wicks.
+
+- [#14](https://github.com/osbytes/lanternfall/pull/14) [`aca4b62`](https://github.com/osbytes/lanternfall/commit/aca4b62d0170068e93e3514c20568ea1a938b800) Thanks [@dillonstreator](https://github.com/dillonstreator)! - Matches now always end. At daybreak (8:00) the team furthest along its best race wins (ties go to the second-best race, and so on); if both teams are dead even, overtime starts and the first team to pull ahead wins, with a coin toss after one more minute. The menu, HUD and end screen explain it.
+
+- [#16](https://github.com/osbytes/lanternfall/pull/16) [`b4297f2`](https://github.com/osbytes/lanternfall/commit/b4297f29ba35b94a0a9f3544b529c34e50f7ce43) Thanks [@dillonstreator](https://github.com/dillonstreator)! - Phone-first controls: the right half of the phone is an attack stick: push it to attack that way at once, hold it to keep attacking (the big screen shows the arrow), and flyers climb on the stick and float when it's let go. Gamepads aim with the right stick.
+
+- [#17](https://github.com/osbytes/lanternfall/pull/17) [`1c62940`](https://github.com/osbytes/lanternfall/commit/1c62940e183a25283fe94ab6b7eb08131e5d2eb0) Thanks [@dillonstreator](https://github.com/dillonstreator)! - Phones now send their buttons straight to the screen they play on over WebRTC, so on the same Wi-Fi a press no longer makes a round trip to the hosted relay. The relay still sets up the link and carries the buttons whenever the link is down or quiet. Links heal on their own after Wi-Fi blips and locked screens, a phone whose relay connection drops gets its slot back for 20 s instead of handing it to a bot, and a screen lets go of a silent phone's buttons after 1.5 s. The controller shows "· direct" while the link is up. Relay hosts can set `ICE_SERVERS` (a JSON array of STUN/TURN servers).
+
+### Patch Changes
+
+- [#14](https://github.com/osbytes/lanternfall/pull/14) [`aca4b62`](https://github.com/osbytes/lanternfall/commit/aca4b62d0170068e93e3514c20568ea1a938b800) Thanks [@dillonstreator](https://github.com/dillonstreator)! - Firefly Steps: the side moonstones moved down from the top steps to the step just outside each hearth, and two seed pods moved closer to the hearths (one in the hearth mouth, one on the hearth roof). Constellation no longer ends almost half of the matches there, and harvest wins happen again.
+
 ## 0.4.2
 
 ### Patch Changes
