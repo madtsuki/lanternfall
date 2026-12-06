@@ -3,14 +3,14 @@
 // state is plain JSON. step() advances the state in place; clone with cloneState() to branch or roll back.
 import { World, FP, TILE, FLOOR, fp, fdiv, tileAt, isSolid, stopsBolt, wdx, wdy, wrapX, wrapY, boxHit, boxHitY, strHash } from './world';
 
-export const SIM_VERSION = '0.20.0';
+export const SIM_VERSION = '0.21.0';
 export { B } from './bits';
 import { B } from './bits';
 export const TEAM = ['dusk', 'dawn'] as const;
 export type Team = 0 | 1;
 export type Form = 'matriarch' | 'glimmer' | 'gossamer' | 'lance' | 'flare';
 export type Role = 'matriarch' | 'glimmer';
-export type WinBy = 'snuff' | 'harvest' | 'procession' | 'constellation' | '';
+export type WinBy = 'snuff' | 'harvest' | 'procession' | 'constellation' | 'daybreak' | '';
 
 export interface Player {
   slot: number; team: Team; role: Role; form: Form; idx: number;
@@ -235,10 +235,10 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
   const tick = ++s.tick;
   const moonset = tick >= t.moonsetStart;
   if (tick === t.moonsetStart) ev.push({ e: 'moonset', tick });
-  const win = (team: number, by: WinBy) => {
+  const win = (team: number, by: WinBy, extra?: Record<string, unknown>) => {
     if (s.winner >= 0) return;
     s.winner = team; s.winBy = by; s.endTick = tick;
-    ev.push({ e: 'win', tick, team: TEAM[team], by });
+    ev.push({ e: 'win', tick, team: TEAM[team], by, ...extra });
   };
 
   // Fair tie-breaks: a seeded coin flip each tick picks the processing order, so no slot or team always moves,
@@ -530,6 +530,15 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
     if (++s.cT >= t.stoneHold) win(o0, 'constellation');
   } else { s.cTeam = -1; s.cT = 0; }
 
+  // 6. daybreak: the night has to end. At daybreak the team further along its races wins (see raceLeader); dead even
+  // means overtime, where the first team to pull ahead wins; still even when overtime runs out, a seeded coin decides.
+  if (s.winner < 0 && tick >= t.daybreak) {
+    const lead = raceLeader(s, w);
+    if (lead >= 0) win(lead, 'daybreak', { overtime: tick > t.daybreak });
+    else if (tick >= t.daybreak + t.overtime) win((s.rng >>> 9) & 1, 'daybreak', { overtime: true, coin: true });
+    else if (tick === t.daybreak) ev.push({ e: 'overtime', tick, ticks: t.overtime });
+  }
+
   for (const e of ev) e.tick = tick;
   return ev;
 }
@@ -586,6 +595,30 @@ export function visibleTo(s: State, w: World, viewerTeam: number, p: Player): bo
   for (const q of s.players) if (q.alive && q.team === viewerTeam && near(q.x, q.y)) return true;
   for (const l of w.lanterns) if (near(l.x, l.y)) return true;
   return false;
+}
+
+/** One race point = 1/1000 of a race. */
+export const RACE = 1000;
+/**
+ * Each team's progress on its four races in whole race points (integers, so the sim can judge with it), best race
+ * first. Same measures as progress().
+ */
+export function raceScores(s: State, w: World): [number[], number[]] {
+  const start = fp(960);
+  const owned = (tm: number) => s.stones.filter((x) => x.owner === tm).length;
+  const sc = (tm: number) => {
+    const wk = wicksFor(w, s.players, 1 - tm);
+    const proc = tm === 0 ? fdiv(Math.max(0, start - s.beetle.x) * RACE, start - w.gateX[0]) : fdiv(Math.max(0, s.beetle.x - start) * RACE, w.gateX[1] - start);
+    return [fdiv((wk - s.wicks[1 - tm]) * RACE, wk), fdiv(s.hearth[tm] * RACE, w.tun.sockets), Math.min(RACE, proc), fdiv(owned(tm) * RACE, Math.max(1, s.stones.length))]
+      .sort((a, b) => b - a);
+  };
+  return [sc(0), sc(1)];
+}
+/** The team further along: compare best races, then second best, and so on. -1 when dead even. */
+export function raceLeader(s: State, w: World): number {
+  const [a, b] = raceScores(s, w);
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] > b[i] ? 0 : 1;
+  return -1;
 }
 
 /** Race progress 0..1 per team, used by HUD, bots and stats. */

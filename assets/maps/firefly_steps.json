@@ -141,14 +141,14 @@
   {
    "id": "moonstone_l",
    "type": "moonstone",
-   "x": 480,
-   "y": 200
+   "x": 400,
+   "y": 680
   },
   {
    "id": "moonstone_r",
    "type": "moonstone",
-   "x": 1440,
-   "y": 200
+   "x": 1520,
+   "y": 680
   },
   {
    "id": "pod_floor_l",
@@ -163,28 +163,28 @@
    "y": 1040
   },
   {
-   "id": "pod_mid_l",
+   "id": "pod_hearth_l",
    "type": "seedpod",
-   "x": 560,
-   "y": 800
+   "x": 320,
+   "y": 880
   },
   {
-   "id": "pod_mid_r",
+   "id": "pod_hearth_r",
    "type": "seedpod",
-   "x": 1360,
-   "y": 800
+   "x": 1600,
+   "y": 880
   },
   {
-   "id": "pod_high_l",
+   "id": "pod_roof_l",
    "type": "seedpod",
-   "x": 600,
-   "y": 320
+   "x": 120,
+   "y": 680
   },
   {
-   "id": "pod_high_r",
+   "id": "pod_roof_r",
    "type": "seedpod",
-   "x": 1320,
-   "y": 320
+   "x": 1800,
+   "y": 680
   }
  ],
  "spawns": {

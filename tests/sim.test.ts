@@ -496,3 +496,34 @@ test('branches and stone stop Flare bolts', async () => {
   assert.ok(!killed, 'a bolt went through a branch');
   assert.equal(s.bolts.length, 0);
 });
+
+test('daybreak ends a stalled match: furthest ahead wins, dead even goes to overtime, then a seeded coin', () => {
+  const w = makeWorld();
+  const slots = [{ team: 0, role: 'matriarch' }, { team: 1, role: 'matriarch' }] as const;
+  const idle = [0, 0];
+  const run = (setup: (s: ReturnType<typeof createState>) => void, until: number) => {
+    const s = createState(w, slots.map((x) => ({ ...x })), 3);
+    setup(s); s.tick = w.tun.daybreak - 1;
+    const evs = [];
+    while (s.winner < 0 && s.tick < until) evs.push(...step(s, idle, w));
+    return { s, evs };
+  };
+  // ahead on the best race (snuff: dusk took a wick) wins at once
+  const a = run((s) => { s.wicks[1]--; }, w.tun.daybreak + 10);
+  assert.equal(a.s.winner, 0); assert.equal(a.s.winBy, 'daybreak'); assert.equal(a.s.endTick, w.tun.daybreak);
+  // tied best race: the second-best race decides (dawn has more seeds)
+  const b = run((s) => { s.wicks[0]--; s.wicks[1]--; s.hearth[1] = 3; }, w.tun.daybreak + 10);
+  assert.equal(b.s.winner, 1); assert.equal(b.s.endTick, w.tun.daybreak);
+  // dead even: overtime, then pulling ahead wins
+  const c = run(() => {}, w.tun.daybreak + 5);
+  assert.equal(c.s.winner, -1);
+  assert.ok(c.evs.some((e) => e.e === 'overtime'));
+  c.s.hearth[0] = 1;
+  const ev = step(c.s, idle, w);
+  assert.equal(c.s.winner, 0);
+  assert.deepEqual(ev.find((e) => e.e === 'win'), { e: 'win', tick: c.s.tick, team: 'dusk', by: 'daybreak', overtime: true });
+  // still dead even when overtime runs out: a coin decides, and the match ends
+  const d = run(() => {}, w.tun.daybreak + w.tun.overtime + 10);
+  assert.ok(d.s.winner >= 0); assert.equal(d.s.endTick, w.tun.daybreak + w.tun.overtime);
+  assert.ok(d.evs.some((e) => e.e === 'win' && e.coin === true));
+});

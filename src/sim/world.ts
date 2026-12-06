@@ -43,6 +43,7 @@ export function compileTuning(t: TuningJson) {
     stoneLight: t.moonstone.lightTicks, stoneHold: t.moonstone.holdAllTicks,
     darkCycle: t.darkness.cycleTicks, revealR: fp(t.darkness.revealRadius),
     moonsetStart: t.moonset.startTicks, moonsetDep: t.moonset.depositMultiplier,
+    daybreak: t.daybreak.startTicks, overtime: t.daybreak.overtimeTicks,
     bounce: fp(t.mushroom.bounceVel),
   };
 }

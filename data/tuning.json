@@ -1,5 +1,5 @@
 {
-  "version": "0.10.0",
+  "version": "0.11.0",
   "units": "per tick @60Hz, px (sim stores 1/256 px fixed-point)",
   "tickRate": 60,
   "spawnShieldTicks": 120,
@@ -17,5 +17,6 @@
   "moonstone": { "lightTicks": 210, "holdAllTicks": 1080 },
   "darkness":  { "cycleTicks": 5400, "revealRadius": 140 },
   "moonset":   { "startTicks": 18000, "depositMultiplier": 2, "beetleSpeedMultiplier": 1.5 },
+  "daybreak":  { "startTicks": 28800, "overtimeTicks": 3600 },
   "mushroom":  { "bounceVel": -17 }
 }
