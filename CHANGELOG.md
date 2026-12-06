@@ -1,5 +1,17 @@
 # lanternfall
 
+## 0.3.0
+
+### Minor Changes
+
+- [#5](https://github.com/osbytes/lanternfall/pull/5) [`b54f786`](https://github.com/osbytes/lanternfall/commit/b54f786f779d634def76aeba62f79e030c33d10a) Thanks [@dillonstreator](https://github.com/dillonstreator)! - Lance and Flare Embers now attack in all eight directions, aimed like the Matriarch's dive: hold a direction (or a diagonal) as you press Action, or hold none to attack the way you face. A thrust tilts toward its aim and a bolt flies along it, so Embers can hit fireflies above and below them. Bots aim the same way. Golden replays re-recorded for sim 0.19.0.
+
+- [#5](https://github.com/osbytes/lanternfall/pull/5) [`b54f786`](https://github.com/osbytes/lanternfall/commit/b54f786f779d634def76aeba62f79e030c33d10a) Thanks [@dillonstreator](https://github.com/dillonstreator)! - Rooms: screens can now join a match that is already running. They replay it to catch up, then their players can take over a bot. At the end of a match, Rematch starts again at once with the same setup, and "Change map, size or positions" opens the room, which can now swap the teams or shuffle the players. Mid-match, the pause menu's "Room: change slot" lets any screen's players take over a bot or give their slot back.
+
+### Patch Changes
+
+- [#5](https://github.com/osbytes/lanternfall/pull/5) [`b54f786`](https://github.com/osbytes/lanternfall/commit/b54f786f779d634def76aeba62f79e030c33d10a) Thanks [@dillonstreator](https://github.com/dillonstreator)! - Flapping sounds softer: each wingbeat is a gentle whoosh that changes a little every time, and holding jump to keep flying no longer repeats the same harsh noise.
+
 ## 0.2.0
 
 ### Minor Changes
