@@ -1,5 +1,15 @@
 # lanternfall
 
+## 0.4.2
+
+### Patch Changes
+
+- [#12](https://github.com/osbytes/lanternfall/pull/12) [`48ee023`](https://github.com/osbytes/lanternfall/commit/48ee0230647e179577e21776f1f2f24a3ed3d69d) Thanks [@dillonstreator](https://github.com/dillonstreator)! - Flare bolts no longer fly through branches: ledges stop them from every side, like stone, so they give cover from shots. Flare bots hold fire when a branch is in the way.
+
+- [#12](https://github.com/osbytes/lanternfall/pull/12) [`48ee023`](https://github.com/osbytes/lanternfall/commit/48ee0230647e179577e21776f1f2f24a3ed3d69d) Thanks [@dillonstreator](https://github.com/dillonstreator)! - Embers take twice as long to deposit a seed at the hearth (2 s instead of 1 s), so a fighting carrier stands exposed for longer. Glimmers and Gossamers are unchanged, and the deposit ring fills at each carrier's own pace.
+
+- [#12](https://github.com/osbytes/lanternfall/pull/12) [`17c55d4`](https://github.com/osbytes/lanternfall/commit/17c55d44db80184a95a574dc5b56d7109f3d858c) Thanks [@dillonstreator](https://github.com/dillonstreator)! - The main menu is laid out better: on wide screens and landscape phones the win conditions sit on the left and the match setup and Play button on the right, so Play is on screen without scrolling. On portrait phones the setup and Play come first, with the win conditions below them.
+
 ## 0.4.1
 
 ### Patch Changes
