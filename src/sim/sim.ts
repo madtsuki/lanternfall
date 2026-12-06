@@ -3,7 +3,7 @@
 // state is plain JSON. step() advances the state in place; clone with cloneState() to branch or roll back.
 import { World, FP, TILE, FLOOR, fp, fdiv, tileAt, wdx, wrapX, boxHit, strHash } from './world';
 
-export const SIM_VERSION = '0.15.0';
+export const SIM_VERSION = '0.16.0';
 export { B } from './bits';
 import { B } from './bits';
 export const TEAM = ['dusk', 'dawn'] as const;
@@ -20,6 +20,10 @@ export interface Player {
   dep: number;
   /** ticks left on this firefly's ping to its Matriarch (0 = not pinging) */
   ping: number;
+  /** ticks spent standing still beside a kiln (0 = not at one): starts an upgrade at our own, calls the Matriarch at another */
+  kw: number;
+  /** 1 after hopping off the beetle, until we are clear of it (a walker: standing clear of it): otherwise we would board again at once */
+  off: number;
   x: number; y: number; vx: number; vy: number; facing: 1 | -1; onGround: boolean; drop: number;
   alive: boolean; respawn: number; carrying: boolean; riding: boolean; tug: boolean;
   kiln: number; kilnT: number; kb: number; kvx: number;
@@ -62,7 +66,7 @@ export function createState(w: World, slots: SlotCfg[], seed = 1): State {
   const players: Player[] = slots.map((c, slot) => {
     const idx = c.role === 'glimmer' ? count[c.team]++ : -1;
     const p: Player = {
-      slot, team: c.team, role: c.role, form: c.role === 'matriarch' ? 'matriarch' : 'glimmer', idx, swift: false, dep: 0, ping: 0,
+      slot, team: c.team, role: c.role, form: c.role === 'matriarch' ? 'matriarch' : 'glimmer', idx, swift: false, dep: 0, ping: 0, kw: 0, off: 0,
       x: 0, y: 0, vx: 0, vy: 0, facing: c.team === 0 ? 1 : -1, onGround: false, drop: 0,
       alive: true, respawn: 0, carrying: false, riding: false, tug: false, kiln: -1, kilnT: 0, kb: 0, kvx: 0,
       dive: 0, dvx: 0, dvy: 0, diveCd: 0, strike: 0, cd: 0, recharge: 0, prev: 0, shield: 0, diveHit: 0,
@@ -205,7 +209,7 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
     }
     if (p.riding) {
       if ((pressed & (B.ACT | B.JUMP)) && s.beetle.tugBy < 0) {
-        p.riding = false; s.beetle.rider = -1; p.vy = t.gJump; p.y -= fp(4);
+        p.riding = false; s.beetle.rider = -1; p.vy = t.gJump; p.y -= fp(4); p.off = 1;
         ev.push({ e: 'dismount', tick, slot: p.slot });
       }
       continue;
@@ -303,9 +307,18 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
       }
       continue;
     }
+    // Standing still beside a kiln: at our own it starts the upgrade (below) as if Up were held; at one our team
+    // doesn't own it calls the Matriarch over once, since she flips kilns by touch.
+    const still = !(p.prev & (B.L | B.R)) && Math.abs(p.vx) < fp(0.5) && (p.onGround || !isWalker(p.form));
+    let atKiln = -1;
+    if (still) for (let i = 0; i < s.kilns.length; i++) if (boxHit(p.x, p.y, hw, h, s.kilns[i].x, s.kilns[i].y, Z.kiln[0], Z.kiln[1])) { atKiln = i; break; }
+    if (atKiln < 0) p.kw = 0; else if (p.kw < t.kilnPingWait + 1) p.kw++;
+    if (atKiln >= 0 && s.kilns[atKiln].owner !== p.team && p.kw === t.kilnPingWait && p.ping === 0) ping(s, w, p, ev, true);
     // Walkers board the beetle by touching it. Embers fly past it all the time, so they board by holding Down on it.
     // A seed carrier can ride too; the seed stays in hand (and drops if the rider is knocked off and dies).
-    if (boxHit(p.x, p.y, hw, h, bt.x, FLOOR, bhw, bh) && (isWalker(p.form) || (p.prev & B.D))) {
+    const onBeetle = boxHit(p.x, p.y, hw, h, bt.x, FLOOR, bhw, bh);
+    if (!onBeetle && (p.onGround || !isWalker(p.form))) p.off = 0; // a walker must land clear of it first, or a hop straight up rides again
+    if (onBeetle && !p.off && (isWalker(p.form) || (p.prev & B.D))) {
       if (bt.rider < 0) { mount(s, p, ev); continue; }
       if (bt.rider >= 0 && bt.tugBy < 0 && s.players[bt.rider].team !== p.team) {
         bt.tugBy = p.slot; bt.tugT = t.tugTicks; p.tug = true; p.vx = 0; p.vy = 0;
@@ -336,11 +349,11 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
         s.hearth[p.team] = Math.min(t.sockets, s.hearth[p.team] + (moonset ? t.moonsetDep : 1));
         ev.push({ e: 'deposit', tick, slot: p.slot, team: TEAM[p.team], total: s.hearth[p.team] });
         if (s.hearth[p.team] >= t.sockets) win(p.team, 'harvest');
-      } else if (p.prev & B.U) {
+      } else if ((p.prev & B.U) || p.kw >= t.kilnAutoWait) {
         for (let i = 0; i < s.kilns.length; i++) {
           const k = s.kilns[i];
           if (k.owner === p.team && !(k.type === 'gossamer' ? p.swift : k.type === p.form) && boxHit(p.x, p.y, hw, h, k.x, k.y, Z.kiln[0], Z.kiln[1])) {
-            p.kiln = i; p.kilnT = t.kilnTicks; p.carrying = false; p.x = k.x; p.y = k.y; p.vx = 0; p.vy = 0;
+            p.kiln = i; p.kilnT = t.kilnTicks; p.kw = 0; p.carrying = false; p.x = k.x; p.y = k.y; p.vx = 0; p.vy = 0;
             ev.push({ e: 'kiln_enter', tick, slot: p.slot, kiln: i }); break;
           }
         }
@@ -460,14 +473,14 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
  * she picks whom to answer. The event says if she was busy at that moment (taken out, diving, or dueling the rival
  * Matriarch) so the caller knows not to count on her. Pinging again cancels.
  */
-function ping(s: State, w: World, p: Player, ev: Ev[]) {
+function ping(s: State, w: World, p: Player, ev: Ev[], auto = false) {
   if (p.ping > 0) { p.ping = 0; ev.push({ e: 'ping_end', tick: s.tick, slot: p.slot, team: TEAM[p.team], why: 'cancelled' }); return; }
   const q = s.players.find((x) => x.team === p.team && x.form === 'matriarch');
   const rival = s.players.find((x) => x.team !== p.team && x.form === 'matriarch');
   const busy = !q || !q.alive ? 'down' : q.dive > 0 ? 'diving'
     : rival && rival.alive && Math.abs(wdx(q.x, rival.x)) < w.tun.pingDuel && Math.abs(q.y - rival.y) < w.tun.pingDuel ? 'dueling' : '';
   p.ping = w.tun.pingTicks;
-  ev.push({ e: 'ping', tick: s.tick, slot: p.slot, team: TEAM[p.team], ...(busy ? { busy } : {}), x: Math.round(p.x / FP), y: Math.round(p.y / FP) });
+  ev.push({ e: 'ping', tick: s.tick, slot: p.slot, team: TEAM[p.team], ...(busy ? { busy } : {}), ...(auto ? { auto: true } : {}), x: Math.round(p.x / FP), y: Math.round(p.y / FP) });
 }
 
 function mount(s: State, p: Player, ev: Ev[]) {
@@ -478,7 +491,7 @@ function mount(s: State, p: Player, ev: Ev[]) {
 function die(s: State, w: World, p: Player, by: number, cause: string, ev: Ev[], win: (t: number, b: WinBy) => void) {
   if (!p.alive) return;
   ev.push({ e: 'kill', tick: s.tick, victim: p.slot, by, cause, form: p.form, x: Math.round(p.x / FP), y: Math.round(p.y / FP) });
-  p.alive = false; p.dep = 0; p.dive = 0; p.strike = 0; p.kb = 0; p.vx = 0; p.vy = 0; p.kiln = -1; p.kilnT = 0;
+  p.alive = false; p.dep = 0; p.dive = 0; p.strike = 0; p.kb = 0; p.vx = 0; p.vy = 0; p.kiln = -1; p.kilnT = 0; p.kw = 0; p.off = 0;
   const bt = s.beetle;
   if (bt.tugBy === p.slot) { bt.tugBy = -1; bt.tugT = 0; }
   if (bt.rider === p.slot) {

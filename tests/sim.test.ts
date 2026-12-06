@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { makeWorld, WIDTH, wrapX } from '../src/sim/world';
+import { makeWorld, WIDTH, wrapX, FLOOR, wdx } from '../src/sim/world';
 import { createState, step, hashState, cloneState, B } from '../src/sim/sim';
 import { runHeadless } from '../src/net/match';
 import { verify } from '../src/net/replay';
@@ -83,6 +83,44 @@ test('kiln upgrades stack: speed then weapon, or weapon then speed, a seed each 
   assert.ok(s.players[0].carrying, 'a seed was spent re-forging into the same weapon');
   use(s, kiln(s, 'lance'));
   assert.equal(s.players[0].form, 'lance');
+});
+
+test('jumping off the beetle gets you off, even straight up, and walking back on boards again', () => {
+  for (const map of ['night_garden', 'hollow_oak', 'firefly_steps']) {
+    const w = makeWorld(map);
+    const s = createState(w, [{ team: 0, role: 'glimmer' }, { team: 1, role: 'glimmer' }] as any);
+    const p = s.players[0];
+    p.x = s.beetle.x; p.y = FLOOR; p.vy = 0;
+    for (let t = 0; t < 30; t++) step(s, [0, 0], w);
+    assert.ok(p.riding, `${map}: did not board`);
+    for (let t = 0; t < 90; t++) step(s, [t === 2 ? B.JUMP : 0, 0], w);
+    assert.ok(!p.riding, `${map}: jumped off but was back on the beetle`);
+    // walk away, then back onto it
+    for (let t = 0; t < 90; t++) step(s, [B.L, 0], w);
+    for (let t = 0; t < 200 && !p.riding; t++) step(s, [wdx(p.x, s.beetle.x) > 0 ? B.R : B.L, 0], w);
+    assert.ok(p.riding, `${map}: could not board again`);
+  }
+});
+
+test('standing still at a kiln: our own starts the upgrade, one we do not own calls the Matriarch once', () => {
+  const w = makeWorld();
+  const s = createState(w, [{ team: 0, role: 'matriarch' }, { team: 0, role: 'glimmer' }, { team: 1, role: 'glimmer' }] as any);
+  const p = s.players[1], k = s.kilns.findIndex((x) => x.type === 'lance');
+  const stand = (n: number, mask = 0) => {
+    const ev = [];
+    for (let t = 0; t < n; t++) { p.x = s.kilns[k].x; p.y = s.kilns[k].y; p.vy = 0; p.onGround = true; ev.push(...step(s, [0, mask, 0], w)); }
+    return ev;
+  };
+  // someone else's kiln: after 1.5 s one automatic ping, no upgrade, and no second ping however long we wait
+  s.kilns[k].owner = 1; p.carrying = true;
+  const waited = stand(w.tun.kilnPingWait + 200);
+  assert.equal(waited.filter((e) => e.e === 'ping' && e.slot === p.slot && e.auto).length, 1, 'expected exactly one automatic ping');
+  assert.ok(!waited.some((e) => e.e === 'kiln_enter'));
+  // walking about at our own kiln does nothing; standing still for a second starts the upgrade without Up
+  s.kilns[k].owner = 0; p.ping = 0;
+  assert.ok(!stand(120, B.R).some((e) => e.e === 'kiln_enter'), 'entered while walking');
+  const ev = stand(w.tun.kilnAutoWait + 2);
+  assert.ok(ev.some((e) => e.e === 'kiln_enter' && e.slot === p.slot), 'standing still did not start the upgrade');
 });
 
 test('depositing a seed takes a second and holds the carrier in place', () => {

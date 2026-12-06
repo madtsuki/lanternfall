@@ -362,7 +362,8 @@ function tipsForTick() {
     const p = s.players[l.slot]; if (!p.alive) continue;
     const onStone = s.stones.some((st) => st.progTeam === p.team && st.prog > 0 && Math.abs(st.x - p.x) < 40 * 256 && Math.abs(st.y - p.y) < 30 * 256);
     if (onStone) tip('stone', 'Lighting a moonstone: stay on it for 4 seconds. Light all three and hold them for 10 seconds to win (constellation).');
-    if (p.carrying) tip('seed', 'Got a seed! Bring it to your hearth (16 fills it and wins), or hold Up at a kiln your Matriarch claimed to become a warrior.');
+    if (p.carrying) tip('seed', 'Got a seed! Bring it to your hearth (16 fills it and wins), or stand still at a kiln your Matriarch claimed to become a warrior.');
+    if (p.riding) tip('ride', 'Riding the beetle: it carries you toward your gate (getting there wins). Press Jump to hop off.');
   }
 }
 const NAME = ['Dusk', 'Dawn'];
@@ -390,8 +391,8 @@ function narrate(ev: Ev[]) {
       case 'ping': {
         const sl = e.slot as number, tm = team(sl);
         const queenIsYou = s.players.some((q) => q.team === tm && q.form === 'matriarch' && you(q.slot));
-        if (you(sl)) toast(e.busy ? `Pinged, but your Matriarch is busy (${BUSY[e.busy as string] ?? e.busy})` : 'Pinged your Matriarch', tm);
-        else if (queenIsYou) toast(`${this_name(sl)} needs you`, tm);
+        if (you(sl)) toast(e.busy ? `Pinged, but your Matriarch is busy (${BUSY[e.busy as string] ?? e.busy})` : e.auto ? 'Called your Matriarch to claim this kiln' : 'Pinged your Matriarch', tm);
+        else if (queenIsYou) toast(e.auto ? `${this_name(sl)} is waiting at a kiln for you to claim` : `${this_name(sl)} needs you`, tm);
       } break;
       case 'ping_end': if (you(e.slot as number) && e.why === 'expired') toast('Your ping ran out', team(e.slot as number)); break;
       case 'report': if (you(e.slot as number)) toast(`Report marked at ${Math.floor(s.tick / 3600)}:${String(Math.floor(s.tick / 60) % 60).padStart(2, '0')} in the match log.`); break;
