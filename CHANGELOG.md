@@ -1,5 +1,15 @@
 # lanternfall
 
+## 0.2.0
+
+### Minor Changes
+
+- [#3](https://github.com/osbytes/lanternfall/pull/3) [`942c998`](https://github.com/osbytes/lanternfall/commit/942c9989dcf927e85db599287cc6cfc7e346dab0) Thanks [@dillonstreator](https://github.com/dillonstreator)! - Rebalanced so all four ways to win come up. Harvest used to end about two thirds of games in roughly a minute. Hearths now hold 32 seeds, pods start with one seed and regrow every 30 s, the beetle walks slower, moonstones light faster (3.5 s) but must be held longer (12 s), and Matriarchs have 4 wicks. In 4v4 bot matches each win condition now ends 16–33% of games, and a typical match lasts about 3.5–4 minutes. Rules text and tips now quote numbers from the tuning file, and each socket on the hearth art counts for two seeds.
+
+- [#3](https://github.com/osbytes/lanternfall/pull/3) [`942c998`](https://github.com/osbytes/lanternfall/commit/942c9989dcf927e85db599287cc6cfc7e346dab0) Thanks [@dillonstreator](https://github.com/dillonstreator)! - Two new maps that wrap top to bottom: **Rootfall** and **Toadstool Ring**. Drop through a gap in the floor and you fall back in from the top of the sky. Both maps add mushroom caps that throw you high into the air. Flying bots no longer get stuck under ledges: on Hollow Oak, Matriarchs and Embers used to bounce forever between the trunk wall and the hollow beneath it.
+  
+  The HUD now sits in its own strip above the playfield instead of covering the top of the map.
+
 ## 0.1.1
 
 ### Patch Changes
