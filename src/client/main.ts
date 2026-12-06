@@ -7,7 +7,7 @@ import { Sfx } from './audio';
 import { Match, lineup, SlotSpec } from '../net/match';
 import { RollbackSession } from '../net/rollback';
 import { NetClient, uploadLog, RoomMsg } from '../net/online';
-import { B, TEAM, Ev, progress, hashState, Team } from '../sim/sim';
+import { B, TEAM, Ev, progress, hashState, Team, wicksFor } from '../sim/sim';
 import { observeAscii } from '../sim/observe';
 import { renderSVG } from 'uqr';
 import type { PadView } from '../net/protocol';
@@ -259,7 +259,7 @@ function begin(m: Game, cd: number) {
   tipsShown.clear();
   const myRole = locals[0] ? m.header.slots[locals[0].slot].role : settings.role;
   if (!attract && locals.length) tip('role', myRole === 'matriarch'
-    ? `You are the Matriarch: flap to fly (hold to keep flying), action to dive (hold a direction to aim it). Touch kilns to claim them for your Glimmers. Lose ${m.w.tun.wicks} wicks and your team loses.`
+    ? `You are the Matriarch: flap to fly (hold to keep flying), action to dive (hold a direction to aim it). Touch kilns to claim them for your Glimmers. Lose ${wicksFor(m.w, m.s.players, m.s.players[locals[0].slot].team)} wicks and your team loses.`
     : 'You are a Glimmer: grab seeds from pods, deposit at your hearth, ride the beetle to your gate, or stand on moonstones to light them.');
   banner('');
 }
@@ -344,7 +344,7 @@ function hud() {
   $('#sub').textContent = s.cTeam >= 0 ? `${TEAM[s.cTeam] === 'dusk' ? 'Dusk' : 'Dawn'} constellation ${Math.ceil((w.tun.stoneHold - s.cT) / 60)}s` : sub;
   document.querySelectorAll<HTMLElement>('#hud .side').forEach((el) => {
     const t = Number(el.dataset.team);
-    el.querySelector('.wicks')!.innerHTML = Array.from({ length: w.tun.wicks }, (_, i) => `<img class="h-[1.95cqw] w-[1.3cqw]" src="ui/${i < s.wicks[t] ? 'wick_lit' : 'wick_out'}.svg" alt="">`).join('');
+    el.querySelector('.wicks')!.innerHTML = Array.from({ length: wicksFor(w, s.players, t) }, (_, i) => `<img class="h-[1.95cqw] w-[1.3cqw]" src="ui/${i < s.wicks[t] ? 'wick_lit' : 'wick_out'}.svg" alt="">`).join('');
     const p = pr[t];
     const race = (k: keyof typeof ICON, v: number, label: string) => `<span class="flex items-center gap-[.3cqw] whitespace-nowrap font-display text-[clamp(9px,1.15cqw,17px)] font-semibold${v >= 0.75 ? ' text-seed' : ''}" title="${k}"><img class="size-[1.6cqw] opacity-90" src="${ICON[k]}" alt="${k}"><span class="h-[.55cqw] w-[4.2cqw] overflow-hidden rounded-full bg-[#1b2d36] @max-3xl:hidden"><i class="block h-full" style="width:${Math.round(v * 100)}%;background:${COLORS[t]}"></i></span>${label}</span>`;
     el.querySelector('.races')!.innerHTML = [
@@ -393,7 +393,7 @@ const secs = (ticks: number) => String(Math.round(ticks / 30) / 2);
 /** the rules text in the menu quotes tuning numbers: fill them from data/tuning.json so they never drift */
 function fillRuleNumbers() {
   const t = compileTuning(tuningJson);
-  const v: Record<string, string> = { wicks: String(t.wicks), sockets: String(t.sockets), light: secs(t.stoneLight), hold: secs(t.stoneHold) };
+  const v: Record<string, string> = { wicks: String(t.wicks), bigWicks: String(t.bigWicks), bigTeam: `${t.bigTeam}v${t.bigTeam}`, sockets: String(t.sockets), light: secs(t.stoneLight), hold: secs(t.stoneHold) };
   document.querySelectorAll<HTMLElement>('[data-tun]').forEach((el) => { el.textContent = v[el.dataset.tun!] ?? el.textContent; });
 }
 fillRuleNumbers();

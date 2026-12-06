@@ -3,7 +3,7 @@
 // state is plain JSON. step() advances the state in place; clone with cloneState() to branch or roll back.
 import { World, FP, TILE, FLOOR, fp, fdiv, tileAt, isSolid, stopsBolt, wdx, wdy, wrapX, wrapY, boxHit, boxHitY, strHash } from './world';
 
-export const SIM_VERSION = '0.19.0';
+export const SIM_VERSION = '0.20.0';
 export { B } from './bits';
 import { B } from './bits';
 export const TEAM = ['dusk', 'dawn'] as const;
@@ -81,7 +81,7 @@ export function createState(w: World, slots: SlotCfg[], seed = 1): State {
   const o = (t: string) => m.objects.filter((x) => x.type === t);
   const beetle = o('beetle')[0];
   return {
-    v: 1, tick: 0, rng: (Math.imul(seed | 0, 0x9e3779b1) ^ 0x2545f491) >>> 0 || 1, players, wicks: [w.tun.wicks, w.tun.wicks], hearth: [0, 0],
+    v: 1, tick: 0, rng: (Math.imul(seed | 0, 0x9e3779b1) ^ 0x2545f491) >>> 0 || 1, players, wicks: [wicksFor(w, players, 0), wicksFor(w, players, 1)], hearth: [0, 0],
     pods: o('seedpod').map((p) => ({ x: fp(p.x), y: fp(p.y), seeds: w.tun.podStart, t: 0 })),
     loose: [],
     kilns: o('kiln').map((k) => ({ x: fp(k.x), y: fp(k.y), type: k.kiln!, owner: -1 })),
@@ -89,6 +89,11 @@ export function createState(w: World, slots: SlotCfg[], seed = 1): State {
     beetle: { x: fp(beetle.x), rider: -1, tugBy: -1, tugT: 0, steps: 0 },
     bolts: [], cTeam: -1, cT: 0, winner: -1, winBy: '', endTick: 0,
   };
+}
+
+/** a Matriarch's wicks: a big team (5 fireflies) draws more fire from its own Embers' rivals, so she gets one more */
+export function wicksFor(w: World, players: { team: Team }[], team: number): number {
+  return players.filter((p) => p.team === team).length >= w.tun.bigTeam ? w.tun.bigWicks : w.tun.wicks;
 }
 
 function placeAtSpawn(w: World, p: Player) {
@@ -588,7 +593,7 @@ export function progress(s: State, w: World) {
   const start = fp(960);
   const proc = (team: number) => team === 0 ? Math.max(0, start - s.beetle.x) / (start - w.gateX[0]) : Math.max(0, s.beetle.x - start) / (w.gateX[1] - start);
   return [0, 1].map((tm) => ({
-    snuff: (w.tun.wicks - s.wicks[1 - tm]) / w.tun.wicks,
+    snuff: (wicksFor(w, s.players, 1 - tm) - s.wicks[1 - tm]) / wicksFor(w, s.players, 1 - tm),
     harvest: s.hearth[tm] / w.tun.sockets,
     procession: proc(tm),
     constellation: s.stones.filter((x) => x.owner === tm).length / Math.max(1, s.stones.length),

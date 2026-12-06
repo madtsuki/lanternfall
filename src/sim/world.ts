@@ -37,7 +37,7 @@ export function compileTuning(t: TuningJson) {
     fSpeed: fp(t.flare.boltSpeed), fSpeedDiag: fp(t.flare.boltSpeed * 0.7071), fTtl: Math.round(t.flare.boltRange / t.flare.boltSpeed), fRecharge: t.flare.rechargeTicks,
     mRun: fp(t.matriarch.run), mFlap: fp(t.matriarch.flapVel), mGrav: fp(t.matriarch.gravity), mMaxFall: fp(t.ember.maxFall),
     mDive: fp(t.matriarch.diveSpeed), mDiveDiag: fp(t.matriarch.diveSpeed * 0.7071), mDiveTicks: t.matriarch.diveTicks,
-    mDiveCd: t.matriarch.diveCooldownTicks, mDiveReach: fp(t.matriarch.diveReachBonus), wicks: t.matriarch.wicks, mRespawn: t.matriarch.respawnTicks,
+    mDiveCd: t.matriarch.diveCooldownTicks, mDiveReach: fp(t.matriarch.diveReachBonus), wicks: t.matriarch.wicks, bigWicks: t.matriarch.bigTeamWicks, bigTeam: t.matriarch.bigTeamSize, mRespawn: t.matriarch.respawnTicks,
     kilnTicks: t.kiln.transformTicks, kilnAutoWait: t.kiln.autoTicks, kilnPingWait: t.ping.kilnWaitTicks, pingTicks: t.ping.ticks, pingAnswer: fp(t.ping.answerPx), pingDuel: fp(t.ping.duelPx), podRegrow: t.pod.regrowTicks, podMax: t.pod.maxSeeds, podStart: t.pod.startSeeds, shield: t.spawnShieldTicks, sockets: t.hearth.sockets, depositTicks: t.hearth.depositTicks, emberDepositTicks: t.hearth.emberDepositTicks,
     beetle: fp(t.beetle.speed), beetleFast: fp(t.beetle.speed * t.moonset.beetleSpeedMultiplier), tugTicks: t.beetle.tugTicks,
     stoneLight: t.moonstone.lightTicks, stoneHold: t.moonstone.holdAllTicks,
