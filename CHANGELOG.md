@@ -1,5 +1,11 @@
 # lanternfall
 
+## 0.4.1
+
+### Patch Changes
+
+- [#10](https://github.com/osbytes/lanternfall/pull/10) [`a2c3a60`](https://github.com/osbytes/lanternfall/commit/a2c3a60c7d89a757f7f36b9d5133b76581a5c457) Thanks [@dillonstreator](https://github.com/dillonstreator)! - Phone controllers buzz on more moments (picking up a seed, claiming a kiln, coming back after a takedown, the win), and iPhones on iOS 18 and later now feel haptic taps too.
+
 ## 0.4.0
 
 ### Minor Changes
