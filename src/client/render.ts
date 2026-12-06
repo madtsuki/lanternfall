@@ -213,7 +213,7 @@ export class Renderer {
       sp.tint = p.tug ? 0xffd0d0 : p.kiln >= 0 ? ((s.tick >> 3) & 1 ? 0xffe08a : 0xffffff) : 0xffffff;
       halo.position.set(sp.x, sp.y - 16);
       halo.scale.set(p.carrying ? 0.6 : p.form === 'matriarch' ? 0.9 : 0.5);
-      halo.tint = p.carrying ? SEED_COL : p.swift && p.form !== 'gossamer' ? 0x7fe8ff : TEAM_COL[p.team];
+      halo.tint = p.carrying ? SEED_COL : p.swift ? 0x5fe6ff : TEAM_COL[p.team]; // speed is cyan everywhere (wings, trails, halo)
     });
     for (const i of this.locals) {
       const sp = this.players[i], p = s.players[i];
@@ -286,8 +286,8 @@ export class Renderer {
         return `characters.${team}.matriarch_${pose}`;
       }
       case 'gossamer': return `characters.${team}.gossamer_${p.carrying ? 'carry' : 'run'}`;
-      case 'lance': return `characters.${team}.ember_lance_${p.strike > 0 ? 'strike' : !p.onGround ? 'fly' : 'idle'}`;
-      case 'flare': return `characters.${team}.ember_flare_${p.recharge > this.world.tun.fRecharge - 10 ? 'shoot' : !p.onGround ? 'fly' : 'idle'}`;
+      case 'lance': return `characters.${team}.ember_lance${p.swift ? '_swift' : ''}_${p.strike > 0 ? 'strike' : !p.onGround ? 'fly' : 'idle'}`;
+      case 'flare': return `characters.${team}.ember_flare${p.swift ? '_swift' : ''}_${p.recharge > this.world.tun.fRecharge - 10 ? 'shoot' : !p.onGround ? 'fly' : 'idle'}`;
       default: return `characters.${team}.glimmer_${p.carrying ? 'carry' : p.riding ? 'idle' : !p.onGround ? 'jump' : moving && step ? 'run' : 'idle'}`;
     }
   }

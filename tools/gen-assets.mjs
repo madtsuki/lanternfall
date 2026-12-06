@@ -10,6 +10,7 @@ export const TEAMS = {
   dusk: { name: 'Dusk', pri: '#7a5cff', lite: '#b9a8ff', dark: '#33237f', glow: '#d6cbff', deep: '#1c1345' },
   dawn: { name: 'Dawn', pri: '#ff8a1e', lite: '#ffc477', dark: '#94400a', glow: '#ffe6a3', deep: '#4b1f02' },
 };
+export const SWIFT = '#5fe6ff', SWIFT_WING = '#d9fbff', FLAME = '#ffb43c';
 export const N = {
   shell: '#2b2535', shell2: '#433a52', eye: '#fffaf0', pupil: '#140f1c', wing: '#eaf3ff',
   clay: '#9a8574', clay2: '#5f5047', clayLite: '#c2ab95', stone: '#4c5863', stone2: '#35404a', stoneLite: '#71808c',
@@ -52,7 +53,8 @@ function bug(p, t, pose, o = {}) {
   const wingUp = airborne || pose === 'jump';
   let b = '';
   b += airborne ? `<ellipse cx="34" cy="60" rx="10" ry="2" fill="#000" opacity=".18"/>` : `<ellipse cx="34" cy="58" rx="17" ry="3.2" fill="#000" opacity=".28"/>`;
-  if (o.gossamer) b += `<g stroke="${t.lite}" stroke-linecap="round" opacity=".75"><path d="M2 30 H14" stroke-width="2.5"/><path d="M0 38 H10" stroke-width="2"/><path d="M4 46 H15" stroke-width="2.5"/></g>`;
+  // speed (Gossamer, swift Ember): long cyan wind ribbons streaming behind
+  if (o.gossamer) b += `<g fill="none" stroke="${SWIFT}" stroke-linecap="round"><path d="M0 27 Q8 24 15 27" stroke-width="3" opacity=".9"/><path d="M-2 36 Q5 33 11 36" stroke-width="2.4" opacity=".7"/><path d="M1 45 Q8 42 14 45" stroke-width="3" opacity=".9"/></g>`;
   b += `<g transform="translate(0 ${lift}) rotate(${tilt} 34 36)">`;
   b += `<circle cx="22" cy="38" r="21" fill="url(#${p}h)"/>`;
   b += `<path d="${legs}" stroke="${N.shell}" stroke-width="3" stroke-linecap="round" fill="none"/>`;
@@ -63,23 +65,24 @@ function bug(p, t, pose, o = {}) {
   b += `<path d="M17 29 Q14 38 17 47 M24 28.5 Q21 38 24 47.5" stroke="${t.dark}" stroke-width="1.6" fill="none" opacity=".35"/>`;
   // thorax
   b += o.armor
-    ? `<ellipse cx="34" cy="35" rx="9.5" ry="9" fill="${t.dark}" stroke="${t.lite}" stroke-width="1.5"/><path d="M28 31 Q34 27 40 31" stroke="${t.lite}" stroke-width="1.5" fill="none"/>`
+    ? `<ellipse cx="34" cy="35" rx="10" ry="9.5" fill="${t.dark}" stroke="${t.glow}" stroke-width="2"/><path d="M27 31 Q34 26 41 31" stroke="${t.glow}" stroke-width="2" fill="none"/>`
     : `<ellipse cx="34" cy="35" rx="8" ry="8" fill="${N.shell}"/><ellipse cx="32" cy="32" rx="3.5" ry="2.2" fill="${N.shell2}"/>`;
   // head
   b += `<circle cx="44" cy="27" r="9" fill="${t.pri}"/><path d="M37 23 Q42 17 49 19" stroke="${t.lite}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
   b += `<path d="M43 19 Q43 9 51 6 M46 19 Q50 11 58 11" stroke="${N.shell}" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="51" cy="6" r="2.2" fill="${t.lite}"/><circle cx="58" cy="11" r="2.2" fill="${t.lite}"/>`;
-  if (o.armor) b += `<path d="M35 25 Q37 15 47 16 Q54 18 54 25 L48 24 Q44 21 38 26 Z" fill="${t.dark}" stroke="${t.lite}" stroke-width="1.2"/><path d="M41 16 L45 5 L48.5 16.5 Z" fill="${t.lite}"/>`;
+  if (o.armor) b += `<path d="M34 27 Q35 13 46 13 Q56 14 55 26 L49 24 Q44 20 38 27 Z" fill="${t.dark}" stroke="${t.glow}" stroke-width="1.6"/><path d="M40 15 Q37 6 46 4 Q44 9 49 14 Z" fill="${o.weapon === 'flare' ? FLAME : '#ffffff'}" stroke="${t.dark}" stroke-width="1"/>`;
   b += `<circle cx="47.5" cy="27" r="3.8" fill="${N.eye}"/><circle cx="48.6" cy="27" r="1.9" fill="${N.pupil}"/>`;
   // near wing
   b += `<ellipse cx="30" cy="24" rx="13" ry="5.5" fill="${N.wing}" opacity=".62" stroke="#ffffff" stroke-opacity=".7" transform="rotate(${wingUp ? -55 : -18} 36 28)"/>`;
-  if (o.gossamer) b += `<path d="M26 22 Q14 18 6 24" stroke="${t.lite}" stroke-width="1.5" fill="none" opacity=".8"/>`;
+  // speed: a second pair of long dragonfly wings, swept back, cyan-edged
+  if (o.gossamer) b += `<g transform="rotate(${wingUp ? -30 : -8} 34 26)"><path d="M34 26 Q18 12 2 14 Q14 22 34 28 Z" fill="${SWIFT_WING}" opacity=".85" stroke="${SWIFT}" stroke-width="1.6"/><path d="M34 28 Q16 26 4 32 Q18 34 34 30 Z" fill="${SWIFT_WING}" opacity=".7" stroke="${SWIFT}" stroke-width="1.3"/></g>`;
   if (o.weapon === 'lance') {
     const dx = pose === 'strike' ? 7 : 0;
-    b += `<g transform="translate(${dx} 0)"><path d="M26 37 L54 34.5 L63 36 L54 37.5 Z" fill="#efe3c4" stroke="${N.barkLite}" stroke-width="1.2"/><path d="M45 35 L47 31 L49 35.2 Z M45 37 L47 41 L49 37 Z" fill="#efe3c4"/></g>`;
+    b += `<g transform="translate(${dx} 0)"><path d="M6 38 L50 35" stroke="${N.barkLite}" stroke-width="4" stroke-linecap="round"/><path d="M48 30 L64 35.5 L48 41 L51 35.5 Z" fill="#ffffff" stroke="${N.barkLite}" stroke-width="1.2"/><circle cx="10" cy="37.7" r="2.6" fill="${t.glow}"/></g>`;
     if (pose === 'strike') b += `<g stroke="#ffffff" stroke-linecap="round" opacity=".8"><path d="M14 33 H26" stroke-width="2"/><path d="M10 39 H24" stroke-width="2"/></g>`;
   }
   if (o.weapon === 'flare') {
-    b += `<g transform="rotate(-18 30 20)"><rect x="20" y="13" width="15" height="13" rx="3" fill="${N.clay2}"/><rect x="23" y="16" width="9" height="7" rx="2" fill="${t.glow}"/><rect x="34" y="16" width="9" height="7" rx="1.5" fill="${N.clay}"/></g>`;
+    b += `<circle cx="55" cy="40" r="10" fill="${FLAME}" opacity=".35"/><path d="M48 38 H62 L60 47 Q55 50 50 47 Z" fill="${N.clay2}" stroke="${N.clay}" stroke-width="1.2"/><path d="M50 38 Q51 30 55 27 Q55 32 58 31 Q60 35 60 38 Z" fill="${FLAME}"/><path d="M53 38 Q54 34 56 32 Q57 35 58 38 Z" fill="#ffffff"/><path d="M41 38 L49 41" stroke="${N.shell}" stroke-width="2.4" stroke-linecap="round"/>`;
     if (pose === 'shoot') b += `<path d="M50 6 L53 11 L59 10 L55 14 L58 19 L52 16 L48 19 L49 13 Z" fill="${t.glow}" stroke="#ffffff" stroke-width="1"/>`;
   }
   b += `</g>`;
@@ -393,12 +396,14 @@ function preview() {
 
 // ---------------------------------------------------------------- write everything
 for (const [tk, t] of Object.entries(TEAMS)) {
-  const meta = (role, pose, pivot) => ({ group: 'characters', team: tk, role, pose, pivot, worldScale: role === 'matriarch' ? 0.9 : 0.8 });
+  const meta = (role, pose, pivot) => ({ group: 'characters', team: tk, role, pose, pivot, worldScale: role === 'matriarch' ? 0.9 : role.startsWith('ember') ? 0.9 : 0.8 });
   for (const pose of ['idle', 'flap', 'dive', 'hurt']) write(`characters/${tk}/matriarch_${pose}.svg`, 96, 96, matriarch(`m${pose}_`, t, pose), meta('matriarch', pose, [50, 90]));
   for (const pose of ['idle', 'run', 'jump', 'carry']) write(`characters/${tk}/glimmer_${pose}.svg`, 64, 64, bug(`g${pose}_`, t, pose), meta('glimmer', pose, [34, 58]));
   for (const pose of ['run', 'carry']) write(`characters/${tk}/gossamer_${pose}.svg`, 64, 64, bug(`s${pose}_`, t, pose, { gossamer: true }), meta('gossamer', pose, [34, 58]));
-  for (const pose of ['idle', 'fly', 'strike']) write(`characters/${tk}/ember_lance_${pose}.svg`, 64, 64, bug(`l${pose}_`, t, pose, { armor: true, weapon: 'lance' }), meta('ember_lance', pose, [34, 58]));
-  for (const pose of ['idle', 'fly', 'shoot']) write(`characters/${tk}/ember_flare_${pose}.svg`, 64, 64, bug(`f${pose}_`, t, pose, { armor: true, weapon: 'flare' }), meta('ember_flare', pose, [34, 58]));
+  for (const sw of ['', '_swift']) {
+    for (const pose of ['idle', 'fly', 'strike']) write(`characters/${tk}/ember_lance${sw}_${pose}.svg`, 64, 64, bug(`l${sw}${pose}_`, t, pose, { armor: true, weapon: 'lance', gossamer: !!sw }), meta('ember_lance', pose, [34, 58]));
+    for (const pose of ['idle', 'fly', 'shoot']) write(`characters/${tk}/ember_flare${sw}_${pose}.svg`, 64, 64, bug(`f${sw}${pose}_`, t, pose, { armor: true, weapon: 'flare', gossamer: !!sw }), meta('ember_flare', pose, [34, 58]));
+  }
   write(`world/hearth_${tk}.svg`, 240, 200, hearth('h_', t, 0), { group: 'world', team: tk, pivot: [120, 196] });
   write(`world/beetle_gate_${tk}.svg`, 120, 200, gate('g_', t), { group: 'world', team: tk, pivot: [60, 200] });
   write(`world/moonstone_${tk}.svg`, 70, 100, moonstone('m_', tk), { group: 'world', team: tk, pivot: [35, 100] });
@@ -427,10 +432,12 @@ write('bg/leaf_frame.svg', 1920, 1080, bgFrame(), { group: 'background', paralla
 for (const [k, fn] of Object.entries(fx)) { const sz = { spark: 32, glow_halo: 128, wick_smoke: 32 }[k] || 64; write(`fx/${k}.svg`, sz, k === 'wick_smoke' ? 48 : sz, fn('x_'), { group: 'fx' }); }
 const uiSize = { icon_win_snuff: [64, 64], icon_win_harvest: [64, 64], icon_win_procession: [64, 64], icon_win_constellation: [64, 64], wick_lit: [32, 48], wick_out: [32, 48], hud_panel: [480, 72], button: [240, 64], button_pressed: [240, 64], prompt_jump: [48, 48], prompt_action: [48, 48], logo: [900, 200] };
 for (const [k, [w, h]] of Object.entries(uiSize)) write(`ui/${k}.svg`, w, h, ui[k]('u_'), { group: 'ui' });
-write('maps/night_garden_preview.svg', 1920, 1080, preview(), { group: 'maps' });
-
+// maps belong to tools/gen-maps.mjs now: only write the original one into an output folder that has none
 fs.mkdirSync(path.join(OUT, 'maps'), { recursive: true });
-fs.writeFileSync(path.join(OUT, 'maps/night_garden.json'), JSON.stringify(map, null, 1) + '\n');
+if (!fs.existsSync(path.join(OUT, 'maps/night_garden.json'))) {
+  write('maps/night_garden_preview.svg', 1920, 1080, preview(), { group: 'maps' });
+  fs.writeFileSync(path.join(OUT, 'maps/night_garden.json'), JSON.stringify(map, null, 1) + '\n');
+} else manifest.push({ id: 'maps.night_garden_preview', path: 'maps/night_garden_preview.svg', kind: 'svg', w: 1920, h: 1080, group: 'maps' });
 manifest.push({ id: 'maps.night_garden', path: 'maps/night_garden.json', kind: 'map', group: 'maps' });
 fs.writeFileSync(path.join(OUT, 'palette.json'), JSON.stringify({ teams: TEAMS, neutral: N }, null, 2) + '\n');
 // audio entries are appended by gen-sfx.mjs

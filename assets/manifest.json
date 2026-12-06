@@ -176,7 +176,7 @@
     34,
     58
    ],
-   "worldScale": 0.8
+   "worldScale": 0.9
   },
   {
    "id": "characters.dusk.ember_lance_fly",
@@ -192,7 +192,7 @@
     34,
     58
    ],
-   "worldScale": 0.8
+   "worldScale": 0.9
   },
   {
    "id": "characters.dusk.ember_lance_strike",
@@ -208,7 +208,7 @@
     34,
     58
    ],
-   "worldScale": 0.8
+   "worldScale": 0.9
   },
   {
    "id": "characters.dusk.ember_flare_idle",
@@ -224,7 +224,7 @@
     34,
     58
    ],
-   "worldScale": 0.8
+   "worldScale": 0.9
   },
   {
    "id": "characters.dusk.ember_flare_fly",
@@ -240,7 +240,7 @@
     34,
     58
    ],
-   "worldScale": 0.8
+   "worldScale": 0.9
   },
   {
    "id": "characters.dusk.ember_flare_shoot",
@@ -256,7 +256,103 @@
     34,
     58
    ],
-   "worldScale": 0.8
+   "worldScale": 0.9
+  },
+  {
+   "id": "characters.dusk.ember_lance_swift_idle",
+   "path": "characters/dusk/ember_lance_swift_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_lance",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9
+  },
+  {
+   "id": "characters.dusk.ember_lance_swift_fly",
+   "path": "characters/dusk/ember_lance_swift_fly.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_lance",
+   "pose": "fly",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9
+  },
+  {
+   "id": "characters.dusk.ember_lance_swift_strike",
+   "path": "characters/dusk/ember_lance_swift_strike.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_lance",
+   "pose": "strike",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9
+  },
+  {
+   "id": "characters.dusk.ember_flare_swift_idle",
+   "path": "characters/dusk/ember_flare_swift_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_flare",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9
+  },
+  {
+   "id": "characters.dusk.ember_flare_swift_fly",
+   "path": "characters/dusk/ember_flare_swift_fly.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_flare",
+   "pose": "fly",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9
+  },
+  {
+   "id": "characters.dusk.ember_flare_swift_shoot",
+   "path": "characters/dusk/ember_flare_swift_shoot.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_flare",
+   "pose": "shoot",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9
   },
   {
    "id": "world.hearth_dusk",
@@ -537,7 +633,7 @@
     34,
     58
    ],
-   "worldScale": 0.8
+   "worldScale": 0.9
   },
   {
    "id": "characters.dawn.ember_lance_fly",
@@ -553,7 +649,7 @@
     34,
     58
    ],
-   "worldScale": 0.8
+   "worldScale": 0.9
   },
   {
    "id": "characters.dawn.ember_lance_strike",
@@ -569,7 +665,7 @@
     34,
     58
    ],
-   "worldScale": 0.8
+   "worldScale": 0.9
   },
   {
    "id": "characters.dawn.ember_flare_idle",
@@ -585,7 +681,7 @@
     34,
     58
    ],
-   "worldScale": 0.8
+   "worldScale": 0.9
   },
   {
    "id": "characters.dawn.ember_flare_fly",
@@ -601,7 +697,7 @@
     34,
     58
    ],
-   "worldScale": 0.8
+   "worldScale": 0.9
   },
   {
    "id": "characters.dawn.ember_flare_shoot",
@@ -617,7 +713,103 @@
     34,
     58
    ],
-   "worldScale": 0.8
+   "worldScale": 0.9
+  },
+  {
+   "id": "characters.dawn.ember_lance_swift_idle",
+   "path": "characters/dawn/ember_lance_swift_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_lance",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9
+  },
+  {
+   "id": "characters.dawn.ember_lance_swift_fly",
+   "path": "characters/dawn/ember_lance_swift_fly.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_lance",
+   "pose": "fly",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9
+  },
+  {
+   "id": "characters.dawn.ember_lance_swift_strike",
+   "path": "characters/dawn/ember_lance_swift_strike.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_lance",
+   "pose": "strike",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9
+  },
+  {
+   "id": "characters.dawn.ember_flare_swift_idle",
+   "path": "characters/dawn/ember_flare_swift_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_flare",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9
+  },
+  {
+   "id": "characters.dawn.ember_flare_swift_fly",
+   "path": "characters/dawn/ember_flare_swift_fly.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_flare",
+   "pose": "fly",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9
+  },
+  {
+   "id": "characters.dawn.ember_flare_swift_shoot",
+   "path": "characters/dawn/ember_flare_swift_shoot.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_flare",
+   "pose": "shoot",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9
   },
   {
    "id": "world.hearth_dawn",
