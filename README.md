@@ -37,6 +37,8 @@ Any host that runs a container and passes WebSockets works (Fly.io, Railway, Ren
 
 Without Docker: `npm ci && npm run build && npm run build:relay && npm start` serves the same thing from `dist/` and `build/relay.js` (`STATIC_DIR`, `PORT`, `LOG_DIR`, `LAN_HOST` work the same).
 
+Phones open a direct WebRTC link to their screen and use the relay only to set it up. `ICE_SERVERS` (a JSON array of RTCIceServer) sets the STUN/TURN servers it uses. The default is one public STUN server; `[]` limits links to the same network.
+
 ## Releasing
 
 Releases use [changesets](https://github.com/changesets/changesets), as in the other osbytes repos ([.changeset/README.md](.changeset/README.md)):

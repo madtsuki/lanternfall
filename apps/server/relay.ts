@@ -10,10 +10,11 @@ import { randomInt, randomBytes } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
 import { WebSocketServer, WebSocket } from 'ws';
 import { Match, lineup, SlotSpec } from '../../src/net/match';
-import { C2S, S2C, Kind, LobbySlot, Past, DEFAULT_DELAY, HANDOVER_MARGIN, ROOM_ALPHABET, PROTOCOL } from '../../src/net/protocol';
+import { C2S, S2C, Kind, LobbySlot, IceServer, PHONE_GRACE_MS, Past, DEFAULT_DELAY, HANDOVER_MARGIN, ROOM_ALPHABET, PROTOCOL } from '../../src/net/protocol';
 import type { Team } from '../../src/sim/sim';
 import { MAPS, DEFAULT_MAP } from '../../src/sim/world';
 import { prune } from './retention';
+import { DEFAULT_ICE } from '../../src/net/p2p';
 import { APP_VERSION, GIT_COMMIT } from '../../src/version';
 
 const PORT = Number(process.env.PORT ?? 8787);
@@ -28,6 +29,12 @@ const LAN = process.env.LAN_HOST || (existsSync('/.dockerenv') ? '' : (() => {
   const all = Object.values(networkInterfaces()).flat().filter((a) => a && a.family === 'IPv4' && !a.internal).map((a) => a!.address);
   return all.find((a) => /^(192\.168|10)\./.test(a)) ?? all.find((a) => /^172\.(1[6-9]|2\d|3[01])\./.test(a)) ?? all[0] ?? '';
 })());
+/** STUN/TURN servers phones and screens use to open a direct WebRTC link (docs/GDD.md §12). ICE_SERVERS is a JSON array
+ *  of RTCIceServer; '[]' keeps links to host candidates (same Wi-Fi only). */
+const ICE: IceServer[] = (() => {
+  try { const v = JSON.parse(process.env.ICE_SERVERS ?? 'null'); if (Array.isArray(v)) return v as IceServer[]; } catch { console.warn('[relay] ICE_SERVERS is not a JSON array; using the default STUN server'); }
+  return DEFAULT_ICE;
+})();
 /** false when the log folder can't be written (e.g. a volume mounted read-only or owned by another user): the game still runs */
 let LOGS_OK = true;
 try { for (const d of ['', 'matches', 'reports', 'uploads']) mkdirSync(join(LOG_DIR, d), { recursive: true }); }
@@ -49,7 +56,17 @@ function retain(force = false) {
 }
 retain(true);
 
-interface Client { ws: WebSocket; name: string; room: Room | null; kind: Kind; id: number; attach: Client | null }
+/** `id`: a display's number in its room; `pid`: unique per connection, names a phone in WebRTC signaling */
+interface Client {
+  ws: WebSocket; name: string; room: Room | null; kind: Kind; id: number; pid: number; attach: Client | null;
+  /** a phone's secret: a new connection that names it takes this client over (same slot, same pid) */
+  key?: string;
+  /** set on a new connection that resumed a phone: its messages are that phone's */
+  alias?: Client;
+  /** a phone whose connection dropped leaves when this fires, unless it resumes first */
+  grace?: ReturnType<typeof setTimeout>;
+}
+let nextPid = 1;
 /** who plays a slot: `by` claimed it (a display's own player, or a phone); `display` runs its input */
 interface Claim { by: Client; name: string; display: Client }
 interface Live {
@@ -93,14 +110,14 @@ class Room {
     for (const c of this.members) {
       const slots: LobbySlot[] = lay.map((l, i) => {
         const k = this.claims[i];
-        return k ? { ...l, owner: k.name, display: k.display.id, phone: k.by.kind === 'phone', mine: k.by === c } : { ...l };
+        return k ? { ...l, owner: k.name, display: k.display.id, phone: k.by.kind === 'phone', mine: k.by === c, ...(k.by.kind === 'phone' ? { pid: k.by.pid } : {}) } : { ...l };
       });
       send(c, {
         t: 'room', code: this.code, host: c === this.host, size: this.size, map: this.map, slots,
         players: this.members.filter((m) => m.kind === 'phone').map((m) => m.name),
         displays: displays.map((d) => ({ id: d.id, label: d.name, me: d === c, host: d === this.host })),
         me: { kind: c.kind, display: c.kind === 'display' ? c.id : c.attach?.id ?? 0 },
-        playing: !!this.live, lan: LAN,
+        playing: !!this.live, lan: LAN, ice: ICE,
       });
     }
   }
@@ -147,6 +164,7 @@ function release(r: Room, i: number, displayGone: boolean) {
 }
 
 function leave(c: Client) {
+  clearTimeout(c.grace); c.grace = undefined;
   const r = c.room; if (!r) return;
   c.room = null;
   r.members = r.members.filter((m) => m !== c);
@@ -262,9 +280,17 @@ function onMessage(c: Client, raw: string) {
     case 'join': {
       const room = rooms.get(String(m.room ?? '').toUpperCase().trim());
       if (!room) return err(c, 'No room with that code.');
+      const key = m.as === 'phone' && typeof m.key === 'string' && m.key.length >= 16 && m.key.length <= 64 ? m.key : undefined;
+      const back = key && !c.room ? room.members.find((x) => x.kind === 'phone' && x.key === key) : undefined;
+      if (back) { // the same phone, on a new connection: it keeps its slot, its screen and its pid (and so its direct link)
+        clearTimeout(back.grace); back.grace = undefined;
+        const old = back.ws; back.ws = c.ws; c.alias = back;
+        if (old !== c.ws) old.terminate();
+        room.broadcastLobby(); return;
+      }
       const kind: Kind = m.as === 'phone' ? 'phone' : 'display';
       if (room.members.length >= 16) return err(c, 'That room is full.');
-      leave(c); c.name = cleanName(m.name); c.kind = kind;
+      leave(c); c.name = cleanName(m.name); c.kind = kind; c.key = key;
       if (kind === 'display') { c.id = room.nextId++; c.attach = null; }
       else { c.id = 0; c.attach = room.displays.find((d) => d.id === m.display) ?? room.host; }
       room.members.push(c); c.room = room; room.broadcastLobby();
@@ -319,7 +345,14 @@ function onMessage(c: Client, raw: string) {
       console.log(`[relay] report ${id}: ${note}`);
       return send(c, { t: 'saved', what: 'report', id });
     }
-    case 'p': { if (!r?.live || display) return; const s = r.claims.findIndex((k) => k?.by === c); if (s >= 0) send(r.claims[s]!.display, { t: 'p', s, b: (m.b | 0) & 0x1ff }); return; }
+    case 'p': { if (!r?.live || display) return; const s = r.claims.findIndex((k) => k?.by === c); if (s >= 0) send(r.claims[s]!.display, { t: 'p', s, b: (m.b | 0) & 0x1ff, n: typeof m.n === 'number' ? m.n : undefined }); return; }
+    case 'sig': { // WebRTC offer/answer/candidates, only between a phone and the screen it is attached to
+      if (!r || raw.length > 16 << 10) return;
+      if (!display) { if (c.attach) send(c.attach, { t: 'sig', from: c.pid, d: m.d }); return; }
+      const p = r.members.find((x) => x.kind === 'phone' && x.pid === m.to && x.attach === c);
+      if (p) send(p, { t: 'sig', from: 0, d: m.d });
+      return;
+    }
     case 'fb': { if (!r || !display) return; const k = r.claims[m.s | 0]; if (k && k.display === c && k.by.kind === 'phone') send(k.by, { t: 'fb', d: m.d, buzz: typeof m.buzz === 'number' ? m.buzz : undefined }); return; }
     case 'leave': leave(c); return;
   }
@@ -387,9 +420,15 @@ export function startRelay(port = PORT) {
   const server = createServer(http);
   const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 64 << 10 });
   wss.on('connection', (ws) => {
-    const c: Client = { ws, name: 'Player', room: null, kind: 'display', id: 0, attach: null };
-    ws.on('message', (d) => onMessage(c, d.toString()));
-    ws.on('close', () => leave(c));
+    const c: Client = { ws, name: 'Player', room: null, kind: 'display', id: 0, pid: nextPid++, attach: null };
+    ws.on('message', (d) => onMessage(c.alias ?? c, d.toString()));
+    ws.on('close', () => {
+      const cl = c.alias ?? c;
+      if (cl.ws !== ws) return; // this connection was already replaced by a resumed one
+      // a phone that drops (Wi-Fi blip, network switch, screen lock) keeps its slot for a while; anything else leaves now
+      if (cl.kind === 'phone' && cl.key && cl.room) { clearTimeout(cl.grace); cl.grace = setTimeout(() => { if (cl.ws === ws) leave(cl); }, PHONE_GRACE_MS); }
+      else leave(cl);
+    });
   });
   return new Promise<{ close: () => Promise<void>; port: number }>((resolve) => server.listen(port, () => {
     const addr = server.address(); const p = typeof addr === 'object' && addr ? addr.port : port;

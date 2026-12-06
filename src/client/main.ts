@@ -7,6 +7,9 @@ import { Sfx } from './audio';
 import { Match, lineup, SlotSpec } from '../net/match';
 import { RollbackSession } from '../net/rollback';
 import { NetClient, uploadLog, RoomMsg } from '../net/online';
+import { PadLink, PadInbox, p2pSupported, type Sig } from '../net/p2p';
+/** a phone that has sent nothing for this long (it resends every 100 ms over its link, every 500 ms through the relay) is let go of: no stuck buttons */
+const PAD_SILENT_MS = 1500;
 import { B, TEAM, Ev, progress, hashState, Team, wicksFor } from '../sim/sim';
 import { observeAscii } from '../sim/observe';
 import { renderSVG } from 'uqr';
@@ -74,6 +77,18 @@ const padHeld = new Map<number, number>(), padTap = new Map<number, number>();
 const padSent = new Map<number, string>(), padBuzz = new Map<number, number>();
 /** slot -> tick until which its phone shows 'Matriarch busy' after a ping she couldn't answer */
 const padBusy = new Map<number, number>();
+/** direct WebRTC links from phones attached to this screen, by the phone's relay id (src/net/p2p.ts); the relay is the fallback */
+const padLinks = new Map<number, PadLink>();
+let padInbox = new PadInbox();
+const slotOfPid = (pid: number) => net?.room?.slots.findIndex((sl) => sl.pid === pid && sl.display === net!.room!.me.display) ?? -1;
+const padHeard = new Map<number, number>(); // slot -> when its phone last sent anything
+function closePadLinks() { for (const l of padLinks.values()) l.close(); padLinks.clear(); padInbox = new PadInbox(); padHeard.clear(); }
+/** a phone's buttons, from the relay or its link: keep the newest, and OR in taps between ticks */
+function padIn(slot: number, b: number, n?: number) {
+  padHeard.set(slot, performance.now()); // a repeat still says the phone is there
+  if (!padInbox.accept(net?.room?.slots[slot]?.pid, n)) return;
+  padHeld.set(slot, b); padTap.set(slot, (padTap.get(slot) ?? 0) | b);
+}
 let attract = true;
 let paused = false;
 let countdown = 0;
@@ -566,7 +581,7 @@ function openLobby() {
 function connect(): NetClient {
   const url = relayUrl();
   if (net && !net.closed && net.url === url) return net;
-  net?.close();
+  net?.close(); closePadLinks();
   const c = new NetClient(url);
   net = c; seatName = '';
   netMsg('Connecting…');
@@ -582,13 +597,28 @@ function connect(): NetClient {
     $('#menu').hidden = true; $('#end').hidden = true; $('#pause').hidden = true;
     // a screen joining mid-match stays in the room view (the match catches up behind it) so its players can take over a bot
     $('#lobby').hidden = !late; $('#hud').hidden = late;
-    padHeld.clear(); padTap.clear(); padSent.clear(); padBuzz.clear();
+    padHeld.clear(); padTap.clear(); padSent.clear(); padBuzz.clear(); padHeard.clear();
     roomPlayers(c.room!);
     begin(s, late ? 0 : COUNTDOWN);
     if (late) { netMsg(''); renderRoom(); }
     ren.labels = c.room!.slots.map((sl) => sl.owner ?? null);
   };
-  c.onPad = (slot, b) => { padHeld.set(slot, b); padTap.set(slot, (padTap.get(slot) ?? 0) | b); };
+  c.onPad = (slot, b, n) => { if (net === c) padIn(slot, b, n); };
+  // a phone offers a direct link; answer it (a new offer from the same phone replaces its old link)
+  c.onSig = (from, raw) => {
+    if (net !== c || !p2pSupported()) return;
+    const d = raw as Sig;
+    let l = padLinks.get(from);
+    if (d && typeof d === 'object' && 'sdp' in d && d.sdp?.type === 'offer' && d.g !== l?.gen) {
+      l?.close();
+      const nl = new PadLink(false, c.room?.ice, d.g, (x) => c.sig(x, from));
+      nl.onMessage = (m) => { if (padLinks.get(from) === nl && m.t === 'p') { const s = slotOfPid(from); if (s >= 0) padIn(s, m.b, m.n); } };
+      nl.onClose = () => { if (padLinks.get(from) === nl) padLinks.delete(from); };
+      nl.onOpen = () => { const s = slotOfPid(from); if (s >= 0) padSent.delete(s); }; // resend the phone's view over the link
+      padLinks.set(from, l = nl);
+    }
+    l?.receive(d);
+  };
   c.onError = (msg) => { if (net !== c) return; netMsg(msg); if (isOnline()) toast(msg); };
   c.onClose = () => { if (net !== c) return; if (isOnline() && !session().ended) toast('Lost the connection to the relay.'); else netMsg(`Can't reach the relay at ${relayUrl()}. Start it with npm run relay.`); };
   c.onDrop = (slot, name) => { if (isOnline()) toast(`${name} left: a bot takes over`, match!.s.players[slot]?.team ?? -1); };
@@ -611,7 +641,7 @@ function roomPlayers(r: RoomMsg) {
   const here = r.slots.map((sl, i) => ({ sl, i })).filter(({ sl }) => sl.owner && sl.display === r.me.display);
   const keys = here.filter(({ sl }) => !sl.phone);
   const next = new Set(here.filter(({ sl }) => sl.phone).map(({ i }) => i));
-  for (const s of phoneSlots) if (!next.has(s)) { padHeld.delete(s); padTap.delete(s); padSent.delete(s); }
+  for (const s of phoneSlots) if (!next.has(s)) { padHeld.delete(s); padTap.delete(s); padSent.delete(s); padHeard.delete(s); }
   phoneSlots = next;
   locals = keys.map(({ i }, k) => ({ slot: i, devs: devicesFor(k, keys.length) }));
   ren.locals = locals.map((l) => l.slot);
@@ -675,6 +705,8 @@ const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 /** held buttons plus anything tapped since the last tick, so a quick tap is never lost */
 function padMask(slot: number): number {
+  const heard = padHeard.get(slot);
+  if (heard !== undefined && performance.now() - heard > PAD_SILENT_MS) padHeld.set(slot, 0); // gone quiet: let go
   const b = (padHeld.get(slot) ?? 0) | (padTap.get(slot) ?? 0);
   padTap.set(slot, 0);
   return b;
@@ -699,7 +731,9 @@ function padFeedback(ev: Ev[]) {
     const key = JSON.stringify(d), b = padBuzz.get(i);
     if (key === padSent.get(i) && !b) continue;
     padSent.set(i, key); padBuzz.delete(i);
-    net!.fb(i, d, b);
+    const pid = net!.room?.slots[i]?.pid;
+    const l = pid === undefined ? undefined : padLinks.get(pid);
+    if (!(l?.healthy && l.send({ t: 'fb', d, buzz: b }))) net!.fb(i, d, b);
   }
 }
 
