@@ -52,17 +52,19 @@ const beetle = { id: 'beetle', type: 'beetle', x: 960, y: 1040, track: [120, 180
 // The hearths sit in alcoves: a stone wall on the outer (map-edge) side and a roof above, open toward the centre,
 // so a Matriarch can't drop in from behind or above; she has to come in through the front like everyone else.
 
+// Night Garden: an airy lattice of short ledges, three rows apart and staggered, so there is always a next hop
+// and many lanes to fly between. Ledges hang off the screen edges at several heights, so the wrap is a real route.
 build({
   id: 'night_garden', name: 'Night Garden',
   rows: {
     3: [[1, 6, '#']],
-    4: [[1, 1, '#']], 5: [[1, 1, '#']], 6: [[1, 1, '#']], 7: [[1, 1, '#']],
+    4: [[1, 1, '#']], 5: [[1, 1, '#'], [13, 16, '=']], 6: [[1, 1, '#']], 7: [[1, 1, '#']],
     8: [[1, 9, '#'], [18, 23, '=']],
-    11: [[11, 16, '=']],
-    14: [[18, 23, '#']],
-    17: [[2, 8, '='], [13, 16, '=']],
-    20: [[10, 16, '=']],
-    23: [[4, 9, '='], [19, 23, '=']],
+    11: [[0, 2, '='], [11, 16, '=']],
+    14: [[7, 10, '='], [18, 23, '#']],
+    17: [[2, 5, '='], [12, 15, '=']],
+    20: [[7, 11, '='], [17, 19, '=']],
+    23: [[2, 5, '='], [13, 16, '='], [20, 23, '=']],
   },
   center: [
     { id: 'kiln_gossamer_c', type: 'kiln', kiln: 'gossamer', x: 960, y: 560 },
@@ -74,28 +76,30 @@ build({
     { id: 'hearth_dusk', type: 'hearth', team: 'dusk', x: 220, y: 320 },
     ...shared(680),
     { id: 'kiln_lance_l', type: 'kiln', kiln: 'lance', x: 560, y: 440 },
-    { id: 'kiln_flare_l', type: 'kiln', kiln: 'flare', x: 540, y: 800 },
-    { id: 'moonstone_l', type: 'moonstone', x: 220, y: 680 },
+    { id: 'kiln_flare_l', type: 'kiln', kiln: 'flare', x: 360, y: 800 },
+    { id: 'moonstone_l', type: 'moonstone', x: 560, y: 680 },
     { id: 'pod_floor_l', type: 'seedpod', x: 380, y: 1040 },
-    { id: 'pod_mid_l', type: 'seedpod', x: 780, y: 560 },
-    { id: 'pod_side_l', type: 'seedpod', x: 260, y: 920 },
+    { id: 'pod_mid_l', type: 'seedpod', x: 600, y: 200 },
+    { id: 'pod_side_l', type: 'seedpod', x: 160, y: 920 },
   ],
   spawns: { matriarch: [220, 120], glimmers: [[130, 320], [370, 320], [170, 320], [330, 320]] },
 });
 
 // Hollow Oak: hearths low in the sides, a hollow stone trunk in the middle that the beetle walks through,
-// the gossamer kiln on the trunk's crown and a moonstone high above it.
+// the gossamer kiln on the trunk's crown and a moonstone high above it. Around the trunk, short ledges three rows
+// apart climb to the crown; ledges off the screen edges make the wrap a lane.
 build({
   id: 'hollow_oak', name: 'Hollow Oak',
   rows: {
-    6: [[19, 23, '=']],
-    9: [[4, 9, '='], [14, 17, '=']],
-    12: [[11, 17, '=']],
-    15: [[1, 6, '#'], [9, 12, '='], [18, 23, '#']],
+    3: [[7, 9, '=']],
+    6: [[3, 6, '='], [19, 23, '=']],
+    9: [[6, 8, '='], [15, 17, '=']],
+    12: [[0, 2, '='], [8, 10, '='], [13, 16, '=']],
+    15: [[1, 6, '#'], [9, 11, '='], [18, 23, '#']],
     16: [[1, 1, '#'], [18, 18, '#']], 17: [[1, 1, '#'], [18, 18, '#']],
-    18: [[1, 1, '#'], [9, 13, '='], [18, 18, '#']], 19: [[1, 1, '#'], [18, 18, '#']],
+    18: [[1, 1, '#'], [9, 12, '='], [18, 18, '#']], 19: [[1, 1, '#'], [18, 18, '#']],
     20: [[1, 8, '#']],
-    23: [[9, 14, '=']],
+    23: [[10, 13, '=']],
   },
   center: [
     { id: 'kiln_gossamer_c', type: 'kiln', kiln: 'gossamer', x: 960, y: 600 },
@@ -108,43 +112,45 @@ build({
     ...shared(780),
     { id: 'kiln_lance_l', type: 'kiln', kiln: 'lance', x: 440, y: 720 },
     { id: 'kiln_flare_l', type: 'kiln', kiln: 'flare', x: 600, y: 1040 },
-    { id: 'moonstone_l', type: 'moonstone', x: 240, y: 360 },
+    { id: 'moonstone_l', type: 'moonstone', x: 200, y: 240 },
     { id: 'pod_floor_l', type: 'seedpod', x: 360, y: 1040 },
-    { id: 'pod_mid_l', type: 'seedpod', x: 560, y: 480 },
+    { id: 'pod_mid_l', type: 'seedpod', x: 600, y: 480 },
     { id: 'pod_side_l', type: 'seedpod', x: 480, y: 920 },
   ],
   spawns: { matriarch: [180, 600], glimmers: [[120, 800], [300, 800], [160, 800], [260, 800]] },
 });
 
-// Firefly Steps: a ladder of branches up the sides, hearths in mid-height alcoves, a stone shelf in the middle
-// carrying the gossamer kiln, moonstones on the top rungs.
+// Firefly Steps: a staircase of short 4-tile steps, three rows apart and zig-zagging up both halves into a
+// diamond around the middle stone shelf (gossamer kiln). Hearths sit in mid-height alcoves; moonstones crown the
+// top steps. Every step has a step above it on either side, so walkers always have two ways up.
 build({
   id: 'firefly_steps', name: 'Firefly Steps',
   rows: {
-    7: [[2, 8, '='], [19, 23, '=']],
-    10: [[9, 14, '='], [21, 23, '=']],
-    13: [[3, 9, '='], [18, 23, '#']],
-    16: [[10, 16, '=']],
-    17: [[1, 6, '#']],
-    18: [[1, 1, '#']], 19: [[1, 1, '#'], [9, 13, '=']], 20: [[1, 1, '#']], 21: [[1, 1, '#']],
-    22: [[1, 8, '#'], [16, 21, '=']],
+    5: [[11, 13, '=']],
+    8: [[4, 7, '='], [14, 17, '='], [21, 23, '=']],
+    11: [[8, 11, '='], [18, 20, '=']],
+    14: [[2, 5, '='], [12, 15, '='], [21, 23, '#']],
+    17: [[1, 6, '#'], [8, 11, '='], [17, 19, '=']],
+    18: [[1, 1, '#']], 19: [[1, 1, '#']], 20: [[1, 1, '#'], [12, 15, '=']], 21: [[1, 1, '#']],
+    22: [[1, 8, '#']],
+    23: [[17, 19, '=']],
     24: [[9, 12, '=']],
   },
   center: [
-    { id: 'kiln_gossamer_c', type: 'kiln', kiln: 'gossamer', x: 960, y: 520 },
-    { id: 'moonstone_c', type: 'moonstone', x: 960, y: 280 },
+    { id: 'kiln_gossamer_c', type: 'kiln', kiln: 'gossamer', x: 960, y: 560 },
+    { id: 'moonstone_c', type: 'moonstone', x: 960, y: 320 },
     { id: 'pod_low_c', type: 'seedpod', x: 960, y: 1040 },
     beetle,
   ],
   objects: [
     { id: 'hearth_dusk', type: 'hearth', team: 'dusk', x: 200, y: 880 },
     ...shared(700),
-    { id: 'kiln_lance_l', type: 'kiln', kiln: 'lance', x: 520, y: 640 },
-    { id: 'kiln_flare_l', type: 'kiln', kiln: 'flare', x: 200, y: 520 },
-    { id: 'moonstone_l', type: 'moonstone', x: 180, y: 280 },
+    { id: 'kiln_lance_l', type: 'kiln', kiln: 'lance', x: 400, y: 440 },
+    { id: 'kiln_flare_l', type: 'kiln', kiln: 'flare', x: 160, y: 560 },
+    { id: 'moonstone_l', type: 'moonstone', x: 480, y: 200 },
     { id: 'pod_floor_l', type: 'seedpod', x: 360, y: 1040 },
-    { id: 'pod_mid_l', type: 'seedpod', x: 440, y: 760 },
-    { id: 'pod_high_l', type: 'seedpod', x: 480, y: 400 },
+    { id: 'pod_mid_l', type: 'seedpod', x: 560, y: 800 },
+    { id: 'pod_high_l', type: 'seedpod', x: 600, y: 320 },
   ],
   spawns: { matriarch: [180, 680], glimmers: [[120, 880], [300, 880], [160, 880], [260, 880]] },
 });
@@ -156,15 +162,16 @@ build({
 build({
   id: 'rootfall', name: 'Rootfall', wrapY: true, theme: 'roots',
   rows: {
-    5: [[19, 23, '=']],
-    7: [[3, 8, '=']],
-    8: [[12, 16, '=']],
+    5: [[20, 23, '=']],
+    7: [[3, 6, '=']],
+    8: [[12, 15, '=']],
     10: [[1, 6, '#']],
-    11: [[1, 1, '#']], 12: [[1, 1, '#'], [8, 11, '=']], 13: [[1, 1, '#'], [18, 23, '#']], 14: [[1, 1, '#']],
+    11: [[1, 1, '#'], [17, 19, '=']], 12: [[1, 1, '#'], [8, 10, '=']], 13: [[1, 1, '#'], [19, 23, '#']], 14: [[1, 1, '#']],
     15: [[1, 8, '#']],
-    17: [[14, 19, '=']],
-    20: [[4, 10, '='], [22, 23, '=']],
-    23: [[13, 18, '=']],
+    17: [[15, 17, '=']],
+    18: [[0, 0, '='], [10, 12, '=']],
+    20: [[5, 8, '='], [13, 15, '='], [21, 23, '=']],
+    23: [[2, 4, '='], [14, 17, '=']],
     26: [[16, 16, '^'], [22, 23, '.']],
   },
   center: [
@@ -178,7 +185,7 @@ build({
     ...shared(740),
     { id: 'kiln_lance_l', type: 'kiln', kiln: 'lance', x: 560, y: 320 },
     { id: 'kiln_flare_l', type: 'kiln', kiln: 'flare', x: 440, y: 1040 },
-    { id: 'moonstone_l', type: 'moonstone', x: 240, y: 280 },
+    { id: 'moonstone_l', type: 'moonstone', x: 200, y: 280 },
     { id: 'pod_floor_l', type: 'seedpod', x: 280, y: 1040 },
     { id: 'pod_mid_l', type: 'seedpod', x: 280, y: 800 },
     { id: 'pod_side_l', type: 'seedpod', x: 640, y: 680 },
@@ -192,15 +199,15 @@ build({
 build({
   id: 'toadstool_ring', name: 'Toadstool Ring', wrapY: true, theme: 'toadstool',
   rows: {
-    4: [[7, 12, '=']],
+    4: [[8, 11, '=']],
     5: [[1, 6, '#']],
-    6: [[1, 1, '#']], 7: [[1, 1, '#'], [15, 20, '=']], 8: [[1, 1, '#']], 9: [[1, 1, '#']],
+    6: [[1, 1, '#']], 7: [[1, 1, '#'], [15, 18, '=']], 8: [[1, 1, '#']], 9: [[1, 1, '#']],
     10: [[1, 8, '#'], [20, 23, '=']],
-    13: [[10, 14, '='], [15, 15, '^']],
-    16: [[2, 7, '=']],
+    13: [[0, 1, '='], [11, 14, '='], [15, 15, '^']],
+    16: [[3, 6, '='], [17, 19, '=']],
     18: [[21, 23, '=']],
-    20: [[9, 14, '=']],
-    23: [[3, 7, '='], [22, 23, '=']],
+    20: [[10, 13, '=']],
+    23: [[3, 6, '='], [16, 18, '='], [22, 23, '=']],
     26: [[9, 10, '.'], [23, 23, '^']],
   },
   center: [
