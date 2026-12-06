@@ -259,7 +259,7 @@ function begin(m: Game, cd: number) {
   tipsShown.clear();
   const myRole = locals[0] ? m.header.slots[locals[0].slot].role : settings.role;
   if (!attract && locals.length) tip('role', myRole === 'matriarch'
-    ? `You are the Matriarch: flap to fly (hold to keep flying), action to dive (hold a direction to aim it). Touch kilns to claim them for your Glimmers. Lose ${wicksFor(m.w, m.s.players, m.s.players[locals[0].slot].team)} wicks and your team loses.`
+    ? `You are the Matriarch: hold up or flap to fly, let go to float, Down to drop; action dives (push the attack stick, or hold a direction, to aim it). Touch kilns to claim them for your Glimmers. Lose ${wicksFor(m.w, m.s.players, m.s.players[locals[0].slot].team)} wicks and your team loses.`
     : 'You are a Glimmer: grab seeds from pods, deposit at your hearth, ride the beetle to your gate, or stand on moonstones to light them.');
   banner('');
 }
