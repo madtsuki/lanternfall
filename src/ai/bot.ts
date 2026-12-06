@@ -98,7 +98,7 @@ export class Bot {
     const q = s.players.find((x) => x.team === me.team && x.form === 'matriarch');
     if (!q || !q.alive || Math.abs(wdx(me.x, q.x)) + Math.abs(me.y - q.y) < fp(350)) return 0;
     const near = (x: Player | { x: number; y: number }, r: number) => Math.abs(wdx(me.x, x.x)) < fp(r) && Math.abs(me.y - x.y) < fp(r);
-    const onStone = isWalker(me.form) && s.stones.some((st) => near(st, 40));
+    const onStone = s.stones.some((st) => near(st, 40));
     const threat = s.players.some((x) => x.team !== me.team && x.alive && (x.form === 'lance' || x.form === 'flare' || x.form === 'matriarch') && near(x, 260) && (this.cheatVision || visibleTo(s, w, me.team, x)));
     const kilnNeed = me.carrying && !s.kilns.some((k) => k.owner === me.team) && s.kilns.some((k) => near(k, 120));
     if (!((threat && (me.carrying || onStone)) || kilnNeed)) { this.pingCd = 15; return 0; }
@@ -138,14 +138,14 @@ export class Bot {
     const danger = s.cTeam === enemyTeam ? 3 : lightingThird ? 2.5 : 0;
     const holding = s.cTeam === me.team;
     const hot = (st: State['stones'][number]) => st.owner === enemyTeam || (lightingThird && st.progTeam === enemyTeam);
-    const stoneRush = () => s.stones.forEach((st, i) => {
+    const stoneRush = (mul = 1) => s.stones.forEach((st, i) => {
       if (st.owner === me.team) return;
       const urgent = danger > 0 && hot(st);
-      const holders = s.players.filter((q) => q.team === me.team && q.alive && isWalker(q.form) && q.slot !== me.slot && Math.abs(wdx(q.x, st.x)) < fp(40) && Math.abs(q.y - st.y) < fp(20)).length;
+      const holders = s.players.filter((q) => q.team === me.team && q.alive && q.form !== 'matriarch' && q.slot !== me.slot && Math.abs(wdx(q.x, st.x)) < fp(40) && Math.abs(q.y - st.y) < fp(20)).length;
       if (holders > (urgent ? 1 : 0)) return;
       const d = dist(st.x, st.y);
       const score = urgent ? (0.8 + danger * 0.9) * (0.6 + W.constellation * 0.4) / (1 + d / 2200) : (0.2 + W.constellation) * (1 + (enemyStones >= 2 ? 1.2 : 0)) * 1.1 * near(d);
-      opts.push({ k: 'stone', x: st.x, y: st.y, target: i, score });
+      opts.push({ k: 'stone', x: st.x, y: st.y, target: i, score: score * mul });
     });
 
     if (isWalker(me.form)) {
@@ -190,6 +190,8 @@ export class Bot {
           for (const pod of s.pods) if (pod.seeds > 0) opts.push({ k: 'seed', x: pod.x, y: pod.y, target: -1, score: want * near(dist(pod.x, pod.y)) });
           for (const sd of s.loose) opts.push({ k: 'seed', x: sd.x, y: sd.y, target: -1, score: want * 1.2 * near(dist(sd.x, sd.y)) });
         }
+        // Embers light moonstones too: less keen than Glimmers in a calm game, just as keen when the race is on
+        if (!me.carrying || danger >= 2.5) stoneRush(danger >= 2.5 ? 1 : 0.6);
         if (me.riding) opts.push({ k: 'ride', x: me.x, y: me.y, target: -1, score: (0.6 + W.procession) * 1.5 });
         else if (!rider || rider.team === enemyTeam) opts.push({ k: 'beetle', x: s.beetle.x, y: FLOOR, target: -1, score: (0.1 + W.procession) * 0.6 * (0.5 + this.p.risk * 0.5) * (rider ? 1.6 : 1) * near(dist(s.beetle.x, FLOOR)) });
       }
@@ -198,8 +200,8 @@ export class Bot {
         let v = 0.25 * this.p.aggression;
         if (q.riding) v = 1.8 * (0.3 + W.procession);
         else if (q.carrying) v = 1.1 * (0.3 + W.harvest);
-        else if (isWalker(q.form) && s.stones.some((st) => Math.abs(wdx(q.x, st.x)) < fp(40) && Math.abs(q.y - st.y) < fp(30))) v = 1.5 * (0.3 + W.constellation) + danger * 0.8;
-        else if (holding && isWalker(q.form) && s.stones.some((st) => Math.abs(wdx(q.x, st.x)) < fp(200) && Math.abs(q.y - st.y) < fp(120))) v = 2.6; // defend our constellation
+        else if (q.form !== 'matriarch' && s.stones.some((st) => Math.abs(wdx(q.x, st.x)) < fp(40) && Math.abs(q.y - st.y) < fp(30))) v = 1.5 * (0.3 + W.constellation) + danger * 0.8;
+        else if (holding && q.form !== 'matriarch' && s.stones.some((st) => Math.abs(wdx(q.x, st.x)) < fp(200) && Math.abs(q.y - st.y) < fp(120))) v = 2.6; // defend our constellation
         else if (danger >= 2.5 && s.stones.some((st) => hot(st) && Math.abs(wdx(q.x, st.x)) < fp(160) && Math.abs(q.y - st.y) < fp(120))) v = 1 + danger * 0.5; // guards near their stones
         else if (q.tug) v = 1.4;
         else if (q.form === 'matriarch') v = (0.2 + W.snuff) * (0.3 + this.p.aggression) * (me.form === 'matriarch' ? 0.8 : 0.45) * (0.4 + this.p.risk) * (this.bored > 0 && this.boredOf === q.slot ? 0.05 : 1);
@@ -342,6 +344,7 @@ export class Bot {
     const g = this.goal;
     const close = (x: number, y: number) => Math.abs(wdx(me.x, x)) < fp(24) && Math.abs(me.y - y) < fp(40);
     if (g.k === 'seed' || g.k === 'deposit') return this.fly(w, me, g.x, g.y - fp(10));
+    if (g.k === 'stone') return this.fly(w, me, g.x, g.y - fp(4)); // hover low over it while it lights
     if (g.k === 'kiln') return this.fly(w, me, g.x, g.y - fp(20)) | (close(g.x, g.y) ? B.U : 0);
     if (g.k === 'beetle') { const x = s.beetle.x; return close(x, FLOOR) ? B.D : this.fly(w, me, x, FLOOR - fp(10)); }
     if (g.k !== 'hunt' || g.target < 0) return this.fly(w, me, w.hearths[me.team].x, fp(500));

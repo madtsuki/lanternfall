@@ -102,6 +102,19 @@ test('jumping off the beetle gets you off, even straight up, and walking back on
   }
 });
 
+test('every firefly but the Matriarch lights moonstones: Glimmer, Gossamer, Lance and Flare', () => {
+  const w = makeWorld();
+  for (const form of ['glimmer', 'gossamer', 'lance', 'flare', 'matriarch'] as const) {
+    const s = createState(w, [{ team: 0, role: form === 'matriarch' ? 'matriarch' : 'glimmer' }, { team: 1, role: 'glimmer' }] as any);
+    const p = s.players[0], st = s.stones[0];
+    p.form = form; p.shield = 0;
+    s.players[1].alive = false; s.players[1].respawn = 9999;
+    const ev = [];
+    for (let t = 0; t < w.tun.stoneLight + 5; t++) { p.x = st.x; p.y = st.y; p.vx = 0; p.vy = 0; ev.push(...step(s, [0, 0], w)); }
+    assert.equal(ev.some((e) => e.e === 'stone_lit' && e.team === 'dusk'), form !== 'matriarch', `${form} lighting a moonstone`);
+  }
+});
+
 test('standing still at a kiln: our own starts the upgrade, one we do not own calls the Matriarch once', () => {
   const w = makeWorld();
   const s = createState(w, [{ team: 0, role: 'matriarch' }, { team: 0, role: 'glimmer' }, { team: 1, role: 'glimmer' }] as any);

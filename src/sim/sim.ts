@@ -3,7 +3,7 @@
 // state is plain JSON. step() advances the state in place; clone with cloneState() to branch or roll back.
 import { World, FP, TILE, FLOOR, fp, fdiv, tileAt, wdx, wrapX, boxHit, strHash } from './world';
 
-export const SIM_VERSION = '0.16.0';
+export const SIM_VERSION = '0.17.0';
 export { B } from './bits';
 import { B } from './bits';
 export const TEAM = ['dusk', 'dawn'] as const;
@@ -364,7 +364,7 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
     const st = s.stones[i];
     let teams = 0;
     for (const p of s.players) {
-      if (!p.alive || !isWalker(p.form) || p.riding || p.kiln >= 0) continue;
+      if (!p.alive || p.form === 'matriarch' || p.riding || p.kiln >= 0) continue; // any firefly but the Matriarch lights stones
       const [hw, h] = DIMS[p.form];
       if (boxHit(p.x, p.y, hw, h, st.x, st.y, Z.stone[0], Z.stone[1])) teams |= 1 << p.team;
     }

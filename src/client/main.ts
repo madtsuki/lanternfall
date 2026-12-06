@@ -384,7 +384,7 @@ function narrate(ev: Ev[]) {
       case 'transform': if (you(e.slot as number)) {
         if (e.form === 'gossamer') tip('gossamer', 'Gossamer: you run faster and still carry seeds. Take a seed to a Lance or Flare kiln to add a weapon and keep the speed.');
         else if (e.swift && tipsShown.has('ember')) tip('swift-ember', 'Swift Ember: weapon and speed stacked.');
-        else tip('ember', `${e.form === 'lance' ? 'Lance' : 'Flare'} Ember: you fly and fight. You can still grab seeds: bring them home, or spend one at a kiln for speed or the other weapon (you fly slower while carrying, but can still fight). Hold Down on the beetle to ride it; you can't light moonstones.${e.swift ? ' You kept your speed.' : ''} Taken out, you start over as a Glimmer.`);
+        else tip('ember', `${e.form === 'lance' ? 'Lance' : 'Flare'} Ember: you fly and fight. You can still grab seeds: bring them home, or spend one at a kiln for speed or the other weapon (you fly slower while carrying, but can still fight). Hold Down on the beetle to ride it, and hover over a moonstone to light it.${e.swift ? ' You kept your speed.' : ''} Taken out, you start over as a Glimmer.`);
       } break;
       case 'kill': if (you(e.victim as number)) toast(`You were taken out by ${e.cause}`); break;
       case 'moonset': banner('Moonset', 2200, 'Deposits count double, the beetle hurries'); break;

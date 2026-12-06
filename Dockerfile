@@ -23,9 +23,10 @@ ENV NODE_ENV=production PORT=8787 LOG_DIR=/data STATIC_DIR=/app/dist
 WORKDIR /app
 COPY --from=build /src/build/relay.js ./relay.js
 COPY --from=build /src/dist ./dist
-RUN mkdir -p /data && chown node:node /data
-USER node
+COPY apps/server/docker-entrypoint.sh /usr/local/bin/lanternfall
+# starts as root only to give a mounted /data volume to `node` (volumes often mount root-owned), then runs as `node`
+RUN chmod 755 /usr/local/bin/lanternfall && mkdir -p /data && chown node:node /data
 VOLUME /data
 EXPOSE 8787
 HEALTHCHECK --interval=30s --timeout=3s CMD node -e "fetch('http://localhost:'+process.env.PORT+'/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
-CMD ["node", "relay.js"]
+ENTRYPOINT ["/usr/local/bin/lanternfall"]

@@ -28,13 +28,22 @@ const LAN = process.env.LAN_HOST || (existsSync('/.dockerenv') ? '' : (() => {
   const all = Object.values(networkInterfaces()).flat().filter((a) => a && a.family === 'IPv4' && !a.internal).map((a) => a!.address);
   return all.find((a) => /^(192\.168|10)\./.test(a)) ?? all.find((a) => /^172\.(1[6-9]|2\d|3[01])\./.test(a)) ?? all[0] ?? '';
 })());
-for (const d of ['', 'matches', 'reports', 'uploads']) mkdirSync(join(LOG_DIR, d), { recursive: true });
+/** false when the log folder can't be written (e.g. a volume mounted read-only or owned by another user): the game still runs */
+let LOGS_OK = true;
+try { for (const d of ['', 'matches', 'reports', 'uploads']) mkdirSync(join(LOG_DIR, d), { recursive: true }); }
+catch (e) { LOGS_OK = false; console.warn(`[relay] cannot write logs to ${LOG_DIR} (${(e as Error).message}); running without saving match logs`); }
+/** write one log file; a failure is reported, never fatal */
+function saveLog(file: string, text: string): boolean {
+  if (!LOGS_OK) return false;
+  try { writeFileSync(file, text); return true; } catch (e) { console.warn(`[relay] could not save ${file}: ${(e as Error).message}`); return false; }
+}
 /** logs older than LOG_KEEP_DAYS go, then the oldest until all of them fit in LOG_MAX_MB; checked at start and after writes, at most once a minute */
 const RETAIN = { maxBytes: Number(process.env.LOG_MAX_MB ?? 1024) * (1 << 20), maxAgeMs: Number(process.env.LOG_KEEP_DAYS ?? 30) * 86_400_000 };
 let pruned = 0;
 function retain(force = false) {
   if (!force && Date.now() - pruned < 60_000) return;
   pruned = Date.now();
+  if (!LOGS_OK) return;
   const r = prune(['matches', 'reports', 'uploads'].map((d) => join(LOG_DIR, d)), RETAIN);
   if (r.files) console.log(`[relay] pruned ${r.files} old logs (${(r.bytes / (1 << 20)).toFixed(1)} MB)`);
 }
@@ -207,7 +216,7 @@ function saveMatch(r: Room, why: string) {
   const L = r.live; if (!L || L.saved) return;
   L.saved = true;
   const file = join(LOG_DIR, 'matches', `${stamp()}-${r.code}-${why}.ndjson`);
-  writeFileSync(file, L.m.ndjson());
+  if (!saveLog(file, L.m.ndjson())) return;
   retain();
   console.log(`[relay] saved ${file} (tick ${L.m.s.tick})`);
 }
@@ -278,8 +287,7 @@ function onMessage(c: Client, raw: string) {
       const note = String(m.note ?? '').slice(0, 500);
       L.m.log.push({ t: 'marker', tick: m.tick | 0, slot: m.slot | 0, kind: 'report', note });
       const id = `${stamp()}-${r!.code}-t${m.tick | 0}`;
-      writeFileSync(join(LOG_DIR, 'reports', `${id}.ndjson`), L.m.ndjson());
-      retain();
+      if (saveLog(join(LOG_DIR, 'reports', `${id}.ndjson`), L.m.ndjson())) retain();
       console.log(`[relay] report ${id}: ${note}`);
       return send(c, { t: 'saved', what: 'report', id });
     }
@@ -308,7 +316,7 @@ function http(req: IncomingMessage, res: ServerResponse) {
       const first = text.slice(0, text.indexOf('\n'));
       try { if ((JSON.parse(first) as { t?: string }).t !== 'header') throw new Error(); } catch { res.writeHead(400).end('not a match log'); return; }
       const id = `${stamp()}-${randomBytes(3).toString('hex')}`;
-      writeFileSync(join(LOG_DIR, 'uploads', `${id}.ndjson`), text);
+      if (!saveLog(join(LOG_DIR, 'uploads', `${id}.ndjson`), text)) { res.writeHead(503).end('logs are not being kept'); return; }
       retain();
       res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ id }));
     });

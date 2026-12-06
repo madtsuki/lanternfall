@@ -40,7 +40,7 @@ Embers revert to Glimmers on death. Glimmers respawn on their hearth ledge after
 - **Seed pods** regrow a seed every 6 s, max 3 per pod.
 - **Seeds and Embers.** Embers pick up seeds and deposit them like Glimmers. A carrying Ember flies slower (2.6, or 3.4 when swift, against 3.4 / 4.4) but can still thrust or fire.
 - **Lamp Beetle.** A Glimmer or Gossamer mounts by touching it, seed in hand or not; an Ember mounts by holding Down on it (so flying past doesn't board). Jump or Action gets off; it walks toward the rider's gate. An enemy touching the beetle (an Ember holding Down) starts a **tug** (1.5 s, both frozen and vulnerable); the challenger wins unless interrupted. Matriarchs cannot ride. A seed carried onto the beetle stays in hand and drops if the rider dies.
-- **Moonstones.** A Glimmer standing on one for 2 s lights it in its colour. An enemy needs 2 s to flip it. When all 3 match, a 5 s ring fills on the HUD.
+- **Moonstones.** Any firefly but a Matriarch (Glimmer, Gossamer or Ember, an Ember by hovering over it) that stays on one for 4 s lights it in its colour; an enemy needs the same 4 s to flip it, and fireflies of both teams on it stall it. When all 3 match, a 10 s ring fills on the HUD.
 - **Darkness.** The moon crosses the sky on a 90 s cycle. In the dark half, Glimmers without a seed are drawn only within 140 px of an enemy, a lantern post or any glowing object. Matriarchs, Embers, seeds and lit moonstones always glow. Darkness is visual only: the sim knows everything; bots obey the same visibility.
 - **Screen wrap** left/right (not the floor track).
 
