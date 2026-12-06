@@ -50,6 +50,8 @@ export class Bot {
   private pingCd = 0;
   /** a kiln a teammate pinged us to, waiting by it: claim it even after the ping is answered (ticks left) */
   private favor = -1; private favorT = 0;
+  /** standoff with the rival Matriarch: ticks spent held off by her reach; past a limit we commit to the goal anyway */
+  private held = 0; private commit = 0;
   private get lag() { return Math.max(3, Math.round(this.skill.reactionMs / 16.7)); }
   constructor(readonly slot: number, personalityId: string, tier: Tier, seed: number, readonly cheatVision = false) {
     this.p = personality(personalityId);
@@ -60,7 +62,7 @@ export class Bot {
   /** Everything act() mutates, so rollback netcode can rewind a bot with the state (AGENTS.md §3). */
   save(): BotMem {
     return { goal: { ...this.goal }, intent: this.intent, rs: this.rs, think: this.think, edge: this.edge, from: this.from, k: this.k, aligned: this.aligned, edgeNav: this.edgeNav,
-      stuck: this.stuck, lastX: this.lastX, noise: [this.noise[0], this.noise[1]], hist: this.hist.slice(), dodge: this.dodge, dodgeMask: this.dodgeMask, calm: this.calm, duel: this.duel, bored: this.bored, boredOf: this.boredOf, wary: this.wary, pingCd: this.pingCd, favor: this.favor, favorT: this.favorT };
+      stuck: this.stuck, lastX: this.lastX, noise: [this.noise[0], this.noise[1]], hist: this.hist.slice(), dodge: this.dodge, dodgeMask: this.dodgeMask, calm: this.calm, duel: this.duel, bored: this.bored, boredOf: this.boredOf, wary: this.wary, pingCd: this.pingCd, favor: this.favor, favorT: this.favorT, held: this.held, commit: this.commit };
   }
   load(m: BotMem) {
     Object.assign(this, m);
@@ -153,9 +155,18 @@ export class Bot {
       else if (me.carrying) {
         const h = w.hearths[me.team];
         opts.push({ k: 'deposit', x: h.x, y: h.y, target: -1, score: (0.5 + this.p.greed) * (0.6 + W.harvest) * (1 + s.hearth[me.team] / 12) * near(dist(h.x, h.y)) });
+        // a team with no Ember has nothing to answer the enemy Matriarch with, so arming up is worth more than a socket
+        const armed = (t: number) => s.players.filter((q) => q.team === t && q.alive && (q.form === 'lance' || q.form === 'flare')).length;
+        const ours = armed(me.team), theirs = enemies.filter((q) => q.form === 'lance' || q.form === 'flare').length;
+        // ...unless we are the team's only firefly: then every seed spent arming is a seed no one deposits
+        const crew = s.players.filter((q) => q.team === me.team && q.role !== 'matriarch').length;
+        const arm = (ours === 0 ? 1.8 : ours < theirs ? 1.4 : ours >= 2 ? 0.6 : 1) * (crew < 2 ? 0.55 : 1);
         for (const { k, i } of ownKilns) {
           if (k.type === 'gossamer' && me.swift) continue;
-          const v = k.type === 'gossamer' ? 0.5 * (1 - this.p.greed) : (1 - this.p.greed) * (0.4 + this.p.aggression) * 1.2;
+          // speed is the runner's upgrade: it pays back in faster seed trips, so the greedy want it most, early
+          // (worth about a deposit at the start; the deposit pulls ahead as the hearth fills)
+          const v = k.type === 'gossamer' ? (0.5 + this.p.greed) * (0.6 + W.harvest) * 1.15 * (s.hearth[me.team] < w.tun.sockets * 0.6 ? 1 : 0.3)
+            : (1 - this.p.greed * 0.7) * (0.4 + this.p.aggression) * 1.2 * arm;
           opts.push({ k: 'kiln', x: k.x, y: k.y, target: i, score: v * near(dist(k.x, k.y)) });
         }
         // a carrier may ride too: worth it when the beetle is free or an enemy is riding it home
@@ -337,7 +348,8 @@ export class Bot {
     const close = (x: number, y: number) => Math.abs(wdx(me.x, x)) < fp(24) && Math.abs(me.y - y) < fp(40);
     if (g.k === 'seed' || g.k === 'deposit') return this.fly(w, me, g.x, g.y - fp(10));
     if (g.k === 'stone') return this.fly(w, me, g.x, g.y - fp(4)); // hover low over it while it lights
-    if (g.k === 'kiln') return this.fly(w, me, g.x, g.y - fp(20)) | (close(g.x, g.y) ? B.U : 0);
+    // press Up anywhere inside the kiln's zone (100 px tall): hovering bobs, and a narrower window was rarely hit
+    if (g.k === 'kiln') return this.fly(w, me, g.x, g.y - fp(20)) | (Math.abs(wdx(me.x, g.x)) < fp(26) && me.y > g.y - fp(95) && me.y < g.y + fp(20) ? B.U : 0);
     if (g.k === 'beetle') { const x = s.beetle.x; return close(x, FLOOR) ? B.D : this.fly(w, me, x, FLOOR - fp(10)); }
     if (g.k !== 'hunt' || g.target < 0) return this.fly(w, me, w.hearths[me.team].x, fp(500));
     const q = s.players[g.target];
@@ -433,7 +445,13 @@ export class Bot {
       const o = seen[rv.slot], D = this.zone(w);
       const rdx = wdx(o.x, me.x), rdy = me.y - o.y;
       const chasingHer = g.k === 'hunt' && g.target === rv.slot;
-      if (this.rivalReady(o) && Math.abs(rdx) < D && Math.abs(rdy) < D && !(chasingHer && this.p.risk >= 0.95)) {
+      // Two Matriarchs keeping out of each other's reach can lock up at its edge (each step in is a step back out),
+      // so after about 2 s of being held off she commits to her goal for a while and takes the risk.
+      if (this.commit > 0) this.commit--;
+      const inZone = this.rivalReady(o) && Math.abs(rdx) < D && Math.abs(rdy) < D && !(chasingHer && this.p.risk >= 0.95);
+      if (inZone && this.commit === 0 && ++this.held > 120) { this.held = 0; this.commit = 90; }
+      else if (!inZone && this.held > 0 && s.tick % 4 === 0) this.held--;
+      if (inZone && this.commit === 0) {
         const ax = rdx >= 0 ? 1 : -1;
         return this.fly(w, me, me.x + ax * fp(240), Math.min(FLOOR - fp(80), Math.max(fp(140), me.y + (rdy >= 0 ? fp(40) : -fp(80)))));
       }
@@ -485,7 +503,10 @@ export function pickBots(seed: number, team: number, glimmers: number): { matria
   const g = [...GLIMMER_BOTS];
   for (let i = g.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [g[i], g[j]] = [g[j], g[i]]; }
   // always keep a forager and a shepherd if there is room, so every race is contested
+  // small teams take the core in a seed-picked order, so a 2v2 or 3v3 isn't always forager + shepherd
+  // (which left constellation with no one going for it)
   const core = ['forager', 'shepherd', 'stargazer'];
+  for (let i = core.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [core[i], core[j]] = [core[j], core[i]]; }
   const rest = g.filter((x) => !core.includes(x));
   const picks = [...core, ...rest].slice(0, glimmers);
   return { matriarch: MATRIARCH_BOTS[Math.floor(r() * MATRIARCH_BOTS.length)], glimmers: picks };

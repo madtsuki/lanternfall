@@ -4,7 +4,7 @@ import type { Ev } from '../sim/sim';
 const MAP: Record<string, string> = {
   jump: 'jump', bounce: 'jump', flap: 'flap', seed_picked: 'seed_pickup', deposit: 'seed_deposit', transform: 'transform', kiln_enter: 'transform',
   strike: 'lance_strike', shot: 'flare_shot', clash: 'clash', block: 'clash', beetle_mount: 'beetle_mount', tug: 'beetle_tug',
-  kiln_claimed: 'kiln_claim', stone_lit: 'moonstone_lit', moonset: 'moonset', report: 'report_marker', wick_lost: 'matriarch_death',
+  kiln_claimed: 'kiln_claim', stone_lit: 'moonstone_lit', moonset: 'moonset', overtime: 'moonset', report: 'report_marker', wick_lost: 'matriarch_death',
 };
 
 export class Sfx {

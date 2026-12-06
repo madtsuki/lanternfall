@@ -121,8 +121,12 @@ build({
 });
 
 // Firefly Steps: a staircase of short 4-tile steps, three rows apart and zig-zagging up both halves into a
-// diamond around the middle stone shelf (gossamer kiln). Hearths sit in mid-height alcoves; moonstones crown the
-// top steps. Every step has a step above it on either side, so walkers always have two ways up.
+// diamond around the middle stone shelf (gossamer kiln). Hearths sit in mid-height alcoves; only the centre moonstone
+// is up high. Every step has a step above it on either side, so walkers always have two ways up.
+// The side moonstones used to crown the top steps too: three stones in a tight arc a long climb above both hearths,
+// so a team that won a fight held all three unchallenged (constellation 43%, ~2 lights a 2v2 match, harvest 4-9%).
+// Now each side moonstone sits on the step just outside its hearth, so the team that respawns there can always
+// contest it, and seed trips are short: one pod in the hearth mouth, one on the hearth roof.
 build({
   id: 'firefly_steps', name: 'Firefly Steps',
   rows: {
@@ -147,10 +151,10 @@ build({
     ...shared(700),
     { id: 'kiln_lance_l', type: 'kiln', kiln: 'lance', x: 400, y: 440 },
     { id: 'kiln_flare_l', type: 'kiln', kiln: 'flare', x: 160, y: 560 },
-    { id: 'moonstone_l', type: 'moonstone', x: 480, y: 200 },
+    { id: 'moonstone_l', type: 'moonstone', x: 400, y: 680 },
     { id: 'pod_floor_l', type: 'seedpod', x: 360, y: 1040 },
-    { id: 'pod_mid_l', type: 'seedpod', x: 560, y: 800 },
-    { id: 'pod_high_l', type: 'seedpod', x: 600, y: 320 },
+    { id: 'pod_hearth_l', type: 'seedpod', x: 320, y: 880 },
+    { id: 'pod_roof_l', type: 'seedpod', x: 120, y: 680 },
   ],
   spawns: { matriarch: [180, 680], glimmers: [[120, 880], [300, 880], [160, 880], [260, 880]] },
 });

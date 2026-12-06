@@ -7,7 +7,7 @@ import { Sfx } from './audio';
 import { Match, lineup, SlotSpec } from '../net/match';
 import { RollbackSession } from '../net/rollback';
 import { NetClient, uploadLog, RoomMsg } from '../net/online';
-import { B, TEAM, Ev, progress, hashState, Team } from '../sim/sim';
+import { B, TEAM, Ev, progress, hashState, Team, wicksFor } from '../sim/sim';
 import { observeAscii } from '../sim/observe';
 import { renderSVG } from 'uqr';
 import type { PadView } from '../net/protocol';
@@ -259,7 +259,7 @@ function begin(m: Game, cd: number) {
   tipsShown.clear();
   const myRole = locals[0] ? m.header.slots[locals[0].slot].role : settings.role;
   if (!attract && locals.length) tip('role', myRole === 'matriarch'
-    ? `You are the Matriarch: flap to fly (hold to keep flying), action to dive (hold a direction to aim it). Touch kilns to claim them for your Glimmers. Lose ${m.w.tun.wicks} wicks and your team loses.`
+    ? `You are the Matriarch: flap to fly (hold to keep flying), action to dive (hold a direction to aim it). Touch kilns to claim them for your Glimmers. Lose ${wicksFor(m.w, m.s.players, m.s.players[locals[0].slot].team)} wicks and your team loses.`
     : 'You are a Glimmer: grab seeds from pods, deposit at your hearth, ride the beetle to your gate, or stand on moonstones to light them.');
   banner('');
 }
@@ -340,11 +340,13 @@ function hud() {
   const key = `${secs}|${s.wicks}|${s.hearth}|${s.stones.map((x) => x.owner)}|${Math.round(s.beetle.x / 2560)}|${s.cTeam}|${Math.floor(s.cT / 60)}`;
   if (key === hudKey) return; hudKey = key;
   $('#clock').textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-  const sub = s.tick >= w.tun.moonsetStart ? 'Moonset: deposits count double' : isOnline() ? `Room ${net!.room?.code ?? ''} · phones can join any time` : settings.mode === 'watch' && !filming ? `Watching · speed ×${speed}` : '';
+  const clockOf = (ticks: number) => `${Math.floor(ticks / 3600)}:${String(Math.floor(ticks / 60) % 60).padStart(2, '0')}`;
+  const sub = s.tick >= w.tun.daybreak ? 'Overtime: the first team to pull ahead wins'
+    : s.tick >= w.tun.moonsetStart ? `Moonset: deposits count double · at ${clockOf(w.tun.daybreak)} the team furthest ahead wins` : isOnline() ? `Room ${net!.room?.code ?? ''} · phones can join any time` : settings.mode === 'watch' && !filming ? `Watching · speed ×${speed}` : '';
   $('#sub').textContent = s.cTeam >= 0 ? `${TEAM[s.cTeam] === 'dusk' ? 'Dusk' : 'Dawn'} constellation ${Math.ceil((w.tun.stoneHold - s.cT) / 60)}s` : sub;
   document.querySelectorAll<HTMLElement>('#hud .side').forEach((el) => {
     const t = Number(el.dataset.team);
-    el.querySelector('.wicks')!.innerHTML = Array.from({ length: w.tun.wicks }, (_, i) => `<img class="h-[1.95cqw] w-[1.3cqw]" src="ui/${i < s.wicks[t] ? 'wick_lit' : 'wick_out'}.svg" alt="">`).join('');
+    el.querySelector('.wicks')!.innerHTML = Array.from({ length: wicksFor(w, s.players, t) }, (_, i) => `<img class="h-[1.95cqw] w-[1.3cqw]" src="ui/${i < s.wicks[t] ? 'wick_lit' : 'wick_out'}.svg" alt="">`).join('');
     const p = pr[t];
     const race = (k: keyof typeof ICON, v: number, label: string) => `<span class="flex items-center gap-[.3cqw] whitespace-nowrap font-display text-[clamp(9px,1.15cqw,17px)] font-semibold${v >= 0.75 ? ' text-seed' : ''}" title="${k}"><img class="size-[1.6cqw] opacity-90" src="${ICON[k]}" alt="${k}"><span class="h-[.55cqw] w-[4.2cqw] overflow-hidden rounded-full bg-[#1b2d36] @max-3xl:hidden"><i class="block h-full" style="width:${Math.round(v * 100)}%;background:${COLORS[t]}"></i></span>${label}</span>`;
     el.querySelector('.races')!.innerHTML = [
@@ -393,7 +395,8 @@ const secs = (ticks: number) => String(Math.round(ticks / 30) / 2);
 /** the rules text in the menu quotes tuning numbers: fill them from data/tuning.json so they never drift */
 function fillRuleNumbers() {
   const t = compileTuning(tuningJson);
-  const v: Record<string, string> = { wicks: String(t.wicks), sockets: String(t.sockets), light: secs(t.stoneLight), hold: secs(t.stoneHold) };
+  const v: Record<string, string> = { wicks: String(t.wicks), bigWicks: String(t.bigWicks), bigTeam: `${t.bigTeam}v${t.bigTeam}`, sockets: String(t.sockets), light: secs(t.stoneLight), hold: secs(t.stoneHold),
+    moonset: `${Math.floor(t.moonsetStart / 3600)}:${String(Math.floor(t.moonsetStart / 60) % 60).padStart(2, '0')}`, daybreak: `${Math.floor(t.daybreak / 3600)}:${String(Math.floor(t.daybreak / 60) % 60).padStart(2, '0')}` };
   document.querySelectorAll<HTMLElement>('[data-tun]').forEach((el) => { el.textContent = v[el.dataset.tun!] ?? el.textContent; });
 }
 fillRuleNumbers();
@@ -429,6 +432,7 @@ function narrate(ev: Ev[]) {
       } break;
       case 'kill': if (you(e.victim as number)) toast(`You were taken out by ${e.cause}`); break;
       case 'moonset': banner('Moonset', 2200, 'Deposits count double, the beetle hurries'); break;
+      case 'overtime': banner('Overtime', 2200, 'Dead even at daybreak: the first team to pull ahead wins'); break;
       case 'ping': {
         const sl = e.slot as number, tm = team(sl);
         const queenIsYou = s.players.some((q) => q.team === tm && q.form === 'matriarch' && you(q.slot));
@@ -445,7 +449,8 @@ function showEnd() {
   const m = match!; const s = m.s;
   endShown = true;
   const win = s.winner as Team;
-  const how: Record<string, string> = { snuff: 'snuffed the rival Matriarch', harvest: 'filled their hearth', procession: 'rode the beetle home', constellation: 'held every moonstone' };
+  const how: Record<string, string> = { snuff: 'snuffed the rival Matriarch', harvest: 'filled their hearth', procession: 'rode the beetle home', constellation: 'held every moonstone',
+    daybreak: s.endTick >= m.w.tun.daybreak + m.w.tun.overtime ? 'won the coin toss after a dead-even overtime' : s.endTick > m.w.tun.daybreak ? 'pulled ahead in overtime' : 'was furthest ahead at daybreak' };
   $<HTMLImageElement>('#endCrest').src = `ui/crest_${TEAM[win]}.svg`;
   const mine = viewerTeam >= 0 ? (win === viewerTeam ? 'You win! ' : 'You lose. ') : '';
   $('#endTitle').textContent = `${mine}${NAME[win]} wins`;

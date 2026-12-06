@@ -3,14 +3,14 @@
 // state is plain JSON. step() advances the state in place; clone with cloneState() to branch or roll back.
 import { World, FP, TILE, FLOOR, fp, fdiv, tileAt, isSolid, stopsBolt, wdx, wdy, wrapX, wrapY, boxHit, boxHitY, strHash } from './world';
 
-export const SIM_VERSION = '0.19.0';
+export const SIM_VERSION = '0.21.0';
 export { B } from './bits';
 import { B } from './bits';
 export const TEAM = ['dusk', 'dawn'] as const;
 export type Team = 0 | 1;
 export type Form = 'matriarch' | 'glimmer' | 'gossamer' | 'lance' | 'flare';
 export type Role = 'matriarch' | 'glimmer';
-export type WinBy = 'snuff' | 'harvest' | 'procession' | 'constellation' | '';
+export type WinBy = 'snuff' | 'harvest' | 'procession' | 'constellation' | 'daybreak' | '';
 
 export interface Player {
   slot: number; team: Team; role: Role; form: Form; idx: number;
@@ -81,7 +81,7 @@ export function createState(w: World, slots: SlotCfg[], seed = 1): State {
   const o = (t: string) => m.objects.filter((x) => x.type === t);
   const beetle = o('beetle')[0];
   return {
-    v: 1, tick: 0, rng: (Math.imul(seed | 0, 0x9e3779b1) ^ 0x2545f491) >>> 0 || 1, players, wicks: [w.tun.wicks, w.tun.wicks], hearth: [0, 0],
+    v: 1, tick: 0, rng: (Math.imul(seed | 0, 0x9e3779b1) ^ 0x2545f491) >>> 0 || 1, players, wicks: [wicksFor(w, players, 0), wicksFor(w, players, 1)], hearth: [0, 0],
     pods: o('seedpod').map((p) => ({ x: fp(p.x), y: fp(p.y), seeds: w.tun.podStart, t: 0 })),
     loose: [],
     kilns: o('kiln').map((k) => ({ x: fp(k.x), y: fp(k.y), type: k.kiln!, owner: -1 })),
@@ -89,6 +89,11 @@ export function createState(w: World, slots: SlotCfg[], seed = 1): State {
     beetle: { x: fp(beetle.x), rider: -1, tugBy: -1, tugT: 0, steps: 0 },
     bolts: [], cTeam: -1, cT: 0, winner: -1, winBy: '', endTick: 0,
   };
+}
+
+/** a Matriarch's wicks: a big team (5 fireflies) draws more fire from its own Embers' rivals, so she gets one more */
+export function wicksFor(w: World, players: { team: Team }[], team: number): number {
+  return players.filter((p) => p.team === team).length >= w.tun.bigTeam ? w.tun.bigWicks : w.tun.wicks;
 }
 
 function placeAtSpawn(w: World, p: Player) {
@@ -230,10 +235,10 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
   const tick = ++s.tick;
   const moonset = tick >= t.moonsetStart;
   if (tick === t.moonsetStart) ev.push({ e: 'moonset', tick });
-  const win = (team: number, by: WinBy) => {
+  const win = (team: number, by: WinBy, extra?: Record<string, unknown>) => {
     if (s.winner >= 0) return;
     s.winner = team; s.winBy = by; s.endTick = tick;
-    ev.push({ e: 'win', tick, team: TEAM[team], by });
+    ev.push({ e: 'win', tick, team: TEAM[team], by, ...extra });
   };
 
   // Fair tie-breaks: a seeded coin flip each tick picks the processing order, so no slot or team always moves,
@@ -525,6 +530,15 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
     if (++s.cT >= t.stoneHold) win(o0, 'constellation');
   } else { s.cTeam = -1; s.cT = 0; }
 
+  // 6. daybreak: the night has to end. At daybreak the team further along its races wins (see raceLeader); dead even
+  // means overtime, where the first team to pull ahead wins; still even when overtime runs out, a seeded coin decides.
+  if (s.winner < 0 && tick >= t.daybreak) {
+    const lead = raceLeader(s, w);
+    if (lead >= 0) win(lead, 'daybreak', { overtime: tick > t.daybreak });
+    else if (tick >= t.daybreak + t.overtime) win((s.rng >>> 9) & 1, 'daybreak', { overtime: true, coin: true });
+    else if (tick === t.daybreak) ev.push({ e: 'overtime', tick, ticks: t.overtime });
+  }
+
   for (const e of ev) e.tick = tick;
   return ev;
 }
@@ -583,12 +597,36 @@ export function visibleTo(s: State, w: World, viewerTeam: number, p: Player): bo
   return false;
 }
 
+/** One race point = 1/1000 of a race. */
+export const RACE = 1000;
+/**
+ * Each team's progress on its four races in whole race points (integers, so the sim can judge with it), best race
+ * first. Same measures as progress().
+ */
+export function raceScores(s: State, w: World): [number[], number[]] {
+  const start = fp(960);
+  const owned = (tm: number) => s.stones.filter((x) => x.owner === tm).length;
+  const sc = (tm: number) => {
+    const wk = wicksFor(w, s.players, 1 - tm);
+    const proc = tm === 0 ? fdiv(Math.max(0, start - s.beetle.x) * RACE, start - w.gateX[0]) : fdiv(Math.max(0, s.beetle.x - start) * RACE, w.gateX[1] - start);
+    return [fdiv((wk - s.wicks[1 - tm]) * RACE, wk), fdiv(s.hearth[tm] * RACE, w.tun.sockets), Math.min(RACE, proc), fdiv(owned(tm) * RACE, Math.max(1, s.stones.length))]
+      .sort((a, b) => b - a);
+  };
+  return [sc(0), sc(1)];
+}
+/** The team further along: compare best races, then second best, and so on. -1 when dead even. */
+export function raceLeader(s: State, w: World): number {
+  const [a, b] = raceScores(s, w);
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] > b[i] ? 0 : 1;
+  return -1;
+}
+
 /** Race progress 0..1 per team, used by HUD, bots and stats. */
 export function progress(s: State, w: World) {
   const start = fp(960);
   const proc = (team: number) => team === 0 ? Math.max(0, start - s.beetle.x) / (start - w.gateX[0]) : Math.max(0, s.beetle.x - start) / (w.gateX[1] - start);
   return [0, 1].map((tm) => ({
-    snuff: (w.tun.wicks - s.wicks[1 - tm]) / w.tun.wicks,
+    snuff: (wicksFor(w, s.players, 1 - tm) - s.wicks[1 - tm]) / wicksFor(w, s.players, 1 - tm),
     harvest: s.hearth[tm] / w.tun.sockets,
     procession: proc(tm),
     constellation: s.stones.filter((x) => x.owner === tm).length / Math.max(1, s.stones.length),
