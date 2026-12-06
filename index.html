@@ -23,11 +23,12 @@
 <body class="h-full overflow-hidden overscroll-none bg-night font-sans text-base/normal text-ink [color-scheme:dark]">
 <div id="app" class="fixed inset-0 grid place-items-center pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
 
-  <!-- game frame: always 16:9, as large as the viewport allows; HUD sizes follow the frame width (cqw) -->
-  <div id="frame" class="@container relative aspect-video w-[min(100vw,calc(100dvh*16/9))] overflow-hidden rounded-[clamp(0px,1cqw,12px)] shadow-[0_0_0_1px_#12232c,0_30px_80px_-30px_#000]">
-    <div id="stageHost"></div>
+  <!-- game frame: a HUD strip (5% of the width) over a 16:9 playfield, as large as the viewport allows. The HUD has
+       its own strip so it never covers the top of the map. HUD sizes follow the frame width (cqw). -->
+  <div id="frame" class="@container relative aspect-[1920/1176] w-[min(100vw,calc(100dvh*1920/1176))] overflow-hidden bg-[#040a10] rounded-[clamp(0px,1cqw,12px)] shadow-[0_0_0_1px_#12232c,0_30px_80px_-30px_#000]">
+    <div id="stageHost" class="absolute inset-x-0 bottom-0 aspect-video"></div>
 
-    <div id="hud" hidden class="pointer-events-none absolute inset-x-0 top-0 z-30 grid grid-cols-[1fr_auto_1fr] items-start gap-[1cqw] px-[1.2cqw] py-[.6cqw] text-[clamp(9px,1.05cqw,16px)]">
+    <div id="hud" hidden class="pointer-events-none absolute inset-x-0 top-0 z-30 grid h-[5cqw] grid-cols-[1fr_auto_1fr] items-center gap-[1cqw] px-[1.2cqw] text-[clamp(9px,1.05cqw,16px)]">
       <div class="side flex w-max items-center gap-[.7cqw] rounded-[1cqw] bg-[#040a10]/70 px-[.8cqw] py-[.4cqw]" data-team="0"><img class="size-[3cqw]" src="ui/crest_dusk.svg" alt="Dusk"><div class="wicks flex gap-[.15cqw]"></div><div class="races flex gap-[.8cqw]"></div></div>
       <div class="flex flex-col items-center">
         <div class="rounded-[1cqw] bg-[#040a10]/70 px-[1.2cqw] py-[.3cqw] text-center">
@@ -38,10 +39,10 @@
       <div class="side flex w-max items-center gap-[.7cqw] justify-self-end rounded-[1cqw] bg-[#040a10]/70 px-[.8cqw] py-[.4cqw]" data-team="1"><div class="races flex gap-[.8cqw]"></div><div class="wicks flex gap-[.15cqw]"></div><img class="size-[3cqw]" src="ui/crest_dawn.svg" alt="Dawn"></div>
     </div>
 
-    <!-- activity feed: small, under the clock, over open sky -->
-    <div id="toasts" aria-live="polite" class="pointer-events-none absolute top-[4.9cqw] left-1/2 z-30 flex w-[30cqw] -translate-x-1/2 flex-col items-center gap-[.25cqw]"></div>
+    <!-- activity feed: small, just under the HUD strip -->
+    <div id="toasts" aria-live="polite" class="pointer-events-none absolute top-[5.4cqw] left-1/2 z-30 flex w-[30cqw] -translate-x-1/2 flex-col items-center gap-[.25cqw]"></div>
     <div id="banner" aria-live="polite" class="pointer-events-none absolute inset-x-0 top-[34%] z-30 text-center font-display text-[clamp(28px,5cqw,90px)] leading-[1.05] font-bold opacity-0 transition-opacity duration-300 [text-shadow:0_.3cqw_1.5cqw_#000] motion-reduce:transition-none"></div>
-    <pre id="debug" hidden class="pointer-events-none absolute top-[6cqw] right-[.6cqw] z-40 m-0 max-h-[80%] overflow-auto rounded-lg bg-black/70 p-2 font-mono text-[11px]/tight text-[#bfe]"></pre>
+    <pre id="debug" hidden class="pointer-events-none absolute top-[6.5cqw] right-[.6cqw] z-40 m-0 max-h-[80%] overflow-auto rounded-lg bg-black/70 p-2 font-mono text-[11px]/tight text-[#bfe]"></pre>
 
     <section id="loading" class="absolute inset-0 z-50 grid place-content-center justify-items-center gap-4 bg-[#07101e] p-6">
       <div class="logo text-[min(11vw,84px)]" role="img" aria-label="Lanternfall"><img src="ui/mark.svg" alt=""><span aria-hidden="true">Lanternfall</span></div>
@@ -59,10 +60,10 @@
         <div class="logo text-5xl sm:text-6xl short:text-3xl" role="img" aria-label="Lanternfall"><img src="ui/mark.svg" alt=""><span aria-hidden="true">Lanternfall</span></div>
         <p class="m-0 text-center text-[15px] sm:text-base short:text-sm">Two firefly colonies. The first team to finish any one of these four wins:</p>
         <ul class="m-0 grid list-none grid-cols-1 gap-2 p-0 text-sm sm:grid-cols-2 short:grid-cols-1 short:gap-1 short:text-xs">
-          <li class="flex items-start gap-2 rounded-xl bg-deep p-2.5 short:p-1.5"><img class="size-7 shrink-0 short:size-5" src="ui/icon_win_snuff.svg" alt=""><span><b class="block font-display text-ink">Snuff</b>Take out the rival Matriarch three times.</span></li>
-          <li class="flex items-start gap-2 rounded-xl bg-deep p-2.5 short:p-1.5"><img class="size-7 shrink-0 short:size-5" src="ui/icon_win_harvest.svg" alt=""><span><b class="block font-display text-ink">Harvest</b>Carry 16 glowseeds into your hearth.</span></li>
+          <li class="flex items-start gap-2 rounded-xl bg-deep p-2.5 short:p-1.5"><img class="size-7 shrink-0 short:size-5" src="ui/icon_win_snuff.svg" alt=""><span><b class="block font-display text-ink">Snuff</b>Take out the rival Matriarch <span data-tun="wicks">4</span> times.</span></li>
+          <li class="flex items-start gap-2 rounded-xl bg-deep p-2.5 short:p-1.5"><img class="size-7 shrink-0 short:size-5" src="ui/icon_win_harvest.svg" alt=""><span><b class="block font-display text-ink">Harvest</b>Carry <span data-tun="sockets">32</span> glowseeds into your hearth.</span></li>
           <li class="flex items-start gap-2 rounded-xl bg-deep p-2.5 short:p-1.5"><img class="size-7 shrink-0 short:size-5" src="ui/icon_win_procession.svg" alt=""><span><b class="block font-display text-ink">Procession</b>Ride the beetle all the way to your gate.</span></li>
-          <li class="flex items-start gap-2 rounded-xl bg-deep p-2.5 short:p-1.5"><img class="size-7 shrink-0 short:size-5" src="ui/icon_win_constellation.svg" alt=""><span><b class="block font-display text-ink">Constellation</b>Stand on each moonstone for 4 s to light it; hold all three for 10 s.</span></li>
+          <li class="flex items-start gap-2 rounded-xl bg-deep p-2.5 short:p-1.5"><img class="size-7 shrink-0 short:size-5" src="ui/icon_win_constellation.svg" alt=""><span><b class="block font-display text-ink">Constellation</b>Stand on each moonstone for <span data-tun="light">3.5</span> s to light it; hold all three for <span data-tun="hold">12</span> s.</span></li>
         </ul>
         </div>
         <div class="flex flex-col gap-4 short:flex-1 short:gap-3">
@@ -72,7 +73,7 @@
           <label class="text-sm text-mute">Your role</label><div class="seg" data-k="role"><button type="button" data-v="glimmer">Glimmer</button><button type="button" data-v="matriarch">Matriarch</button></div>
           <label class="text-sm text-mute">Team size</label><div class="seg" data-k="size"><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button><button type="button" data-v="4">4</button><button type="button" data-v="5">5</button></div>
           <label class="text-sm text-mute">Bot skill</label><div class="seg" data-k="tier"><button type="button" data-v="bronze">Bronze</button><button type="button" data-v="silver">Silver</button><button type="button" data-v="gold">Gold</button></div>
-          <label class="text-sm text-mute">Map</label><div class="seg" data-k="map"><button type="button" data-v="night_garden">Night Garden</button><button type="button" data-v="hollow_oak">Hollow Oak</button><button type="button" data-v="firefly_steps">Firefly Steps</button><button type="button" data-v="random">Random</button></div>
+          <label class="text-sm text-mute">Map</label><div class="seg" data-k="map"><button type="button" data-v="night_garden">Night Garden</button><button type="button" data-v="hollow_oak">Hollow Oak</button><button type="button" data-v="firefly_steps">Firefly Steps</button><button type="button" data-v="rootfall">Rootfall</button><button type="button" data-v="toadstool_ring">Toadstool Ring</button><button type="button" data-v="random">Random</button></div>
         </div>
         <p class="m-0 hidden text-center text-sm text-mute portrait:max-sm:block">Tip: turn your phone sideways for a bigger view.</p>
         <button id="play" class="btn btn-primary sticky bottom-3 z-10 shadow-[0_8px_24px_#000a] sm:static sm:shadow-none" type="button">Play</button>
@@ -88,7 +89,7 @@
             </table>
           </div>
           <ul class="my-1 list-disc space-y-1 pl-5">
-            <li><b class="text-ink">Glimmer:</b> walk into pods to pick up a seed, walk into your hearth to deposit. Stand still (or hold <b>up</b>) at a kiln your Matriarch has claimed, while carrying a seed, to become a Lance or Flare Ember (warriors that fly and fight) or a Gossamer (faster, still carries). Upgrades stack: speed keeps your weapon and a weapon keeps your speed. Embers pick up seeds too: deposit them, or spend one at a kiln for speed or the other weapon. Carrying, an Ember flies slower but still fights. When taken out you start over as a Glimmer. Touch the beetle to ride it to your gate (Embers hold down on it); jump to get off; wait at a kiln your team doesn't own and your Matriarch is called over to claim it; touch an enemy rider to tug them off. Stand on a moonstone for 4 s to light it for your team; hold all three for 10 s to win. Down + jump drops through branches.</li>
+            <li><b class="text-ink">Glimmer:</b> walk into pods to pick up a seed, walk into your hearth to deposit. Stand still (or hold <b>up</b>) at a kiln your Matriarch has claimed, while carrying a seed, to become a Lance or Flare Ember (warriors that fly and fight) or a Gossamer (faster, still carries). Upgrades stack: speed keeps your weapon and a weapon keeps your speed. Embers pick up seeds too: deposit them, or spend one at a kiln for speed or the other weapon. Carrying, an Ember flies slower but still fights. When taken out you start over as a Glimmer. Touch the beetle to ride it to your gate (Embers hold down on it); jump to get off; wait at a kiln your team doesn't own and your Matriarch is called over to claim it; touch an enemy rider to tug them off. Stand on a moonstone for <span data-tun="light">3.5</span> s to light it for your team; hold all three for <span data-tun="hold">12</span> s to win. Down + jump drops through branches.</li>
             <li><b class="text-ink">Matriarch:</b> flap to fly (hold to keep flying, tap to climb faster). Action dives the way you face; hold any direction while pressing action to dive that way: up, down or diagonally. A dive kills anything, the rival Matriarch included. The only defence is to dive straight back at her: two dives that meet head-on bounce apart, unless one comes from clearly above. Her dive out-reaches a lance and bats away Flare bolts that meet it head-on; an Ember beats her only with a thrust timed just as she arrives, or a shot from the side. Touch kilns to claim them.</li>
             <li><b class="text-ink">Esc</b> pause · <b class="text-ink">F1</b> debug overlay · <b class="text-ink">F8</b> report a problem (saved with the replay) · <b class="text-ink">1/2/3</b> speed when watching</li>
           </ul>
@@ -174,7 +175,7 @@
             </div>
             <div class="flex flex-wrap items-center gap-3">
               <span class="text-sm text-mute">Map</span>
-              <div class="seg" data-net="roomMap"><button type="button" data-v="night_garden">Night Garden</button><button type="button" data-v="hollow_oak">Hollow Oak</button><button type="button" data-v="firefly_steps">Firefly Steps</button></div>
+              <div class="seg" data-net="roomMap"><button type="button" data-v="night_garden">Night Garden</button><button type="button" data-v="hollow_oak">Hollow Oak</button><button type="button" data-v="firefly_steps">Firefly Steps</button><button type="button" data-v="rootfall">Rootfall</button><button type="button" data-v="toadstool_ring">Toadstool Ring</button></div>
             </div>
             <div id="slots" class="grid grid-cols-2 gap-2"></div>
             <p id="seatHint" class="m-0 min-h-10 text-sm text-mute"></p>

@@ -1,14 +1,19 @@
 // Flight paths for Matriarchs and Embers. Flyers can go almost anywhere, but stone blocks them from every side and
 // branches block them from below (they bump their heads), so "fly straight at it" gets stuck under ledges.
 // The map is a grid of tile cells; a cell is where a flyer's body centre is. For each goal cell we keep a distance
-// field (reverse BFS), so any flyer can look up which neighbouring cell gets it there fastest.
-import { World, TILE, tileAt } from '../sim/world';
+// field (reverse Dijkstra), so any flyer can look up which neighbouring cell gets it there fastest.
+//
+// Steering: the path is a chain of cell centres. A flyer's body is up to 34 px wide, so aiming two or three cells
+// ahead cuts corners and catches on the lip of a wall (the old bug under Hollow Oak's trunk, where flyers bounced
+// between the wall and the hollow forever). flyWaypoint therefore only looks as far along the path as the flyer's
+// whole body can travel in a straight line without touching anything.
+import { World, TILE, tileAt, isSolid } from '../sim/world';
 
-const W = 48, H = 27;
 type Field = Int16Array;
 const fields = new WeakMap<World, Map<number, Field>>();
-const solid = (w: World, c: number, r: number) => r < 0 || r >= H || tileAt(w.map, ((c % W) + W) % W, r) === '#';
-const branch = (w: World, c: number, r: number) => r >= 0 && r < H && tileAt(w.map, ((c % W) + W) % W, r) === '=';
+const dimsOf = (w: World) => ({ W: w.map.width, H: w.map.height, wy: !!w.map.wrapY });
+const solid = (w: World, c: number, r: number) => { const { H, wy } = dimsOf(w); return (!wy && (r < 0 || r >= H)) || isSolid(tileAt(w.map, c, r)); };
+const branch = (w: World, c: number, r: number) => { const { H, wy } = dimsOf(w); return (wy || (r >= 0 && r < H)) && tileAt(w.map, c, r) === '='; };
 
 /** can a flyer move from cell a to the neighbouring cell b? (up into a branch is blocked; down through it is fine) */
 function canMove(w: World, c: number, r: number, dc: number, dr: number): boolean {
@@ -21,12 +26,14 @@ function canMove(w: World, c: number, r: number, dc: number, dr: number): boolea
 }
 
 const STEPS: [number, number, number][] = [[1, 0, 10], [-1, 0, 10], [0, 1, 10], [0, -1, 10], [1, 1, 14], [-1, 1, 14], [1, -1, 14], [-1, -1, 14]];
+const mod = (a: number, n: number) => ((a % n) + n) % n;
 
 function field(w: World, goal: number): Field {
   let m = fields.get(w); if (!m) { m = new Map(); fields.set(w, m); }
   let f = m.get(goal); if (f) return f;
+  const { W, H, wy } = dimsOf(w);
   f = new Int16Array(W * H).fill(32767);
-  // Dijkstra on a small grid (bucketed by cost), run backwards from the goal
+  // Dijkstra on a small grid, run backwards from the goal
   f[goal] = 0;
   const open: number[] = [goal];
   while (open.length) {
@@ -35,8 +42,10 @@ function field(w: World, goal: number): Field {
     const uc = u % W, ur = (u / W) | 0;
     for (const [dc, dr, cost] of STEPS) {
       // reverse edge: v -> u must be a legal move
-      const vc = (((uc - dc) % W) + W) % W, vr = ur - dr;
-      if (vr < 0 || vr >= H || solid(w, vc, vr)) continue;
+      const vc = mod(uc - dc, W);
+      let vr = ur - dr;
+      if (wy) vr = mod(vr, H); else if (vr < 0 || vr >= H) continue;
+      if (solid(w, vc, vr)) continue;
       if (!canMove(w, vc, vr, dc, dr)) continue;
       const v = vr * W + vc, nd = f[u] + cost;
       if (nd < f[v]) { if (f[v] === 32767) open.push(v); f[v] = nd; }
@@ -46,38 +55,70 @@ function field(w: World, goal: number): Field {
   return f;
 }
 
-export const cellOf = (x: number, y: number) => { const c = ((Math.floor(x / TILE) % W) + W) % W, r = Math.max(0, Math.min(H - 1, Math.floor(y / TILE))); return r * W + c; };
+export function cellOf(w: World, x: number, y: number) {
+  const { W, H, wy } = dimsOf(w);
+  const c = mod(Math.floor(x / TILE), W);
+  const r = wy ? mod(Math.floor(y / TILE), H) : Math.max(0, Math.min(H - 1, Math.floor(y / TILE)));
+  return r * W + c;
+}
+
+/** does a body (half width hw, half height hh, centred at x,y) overlap anything that would stop it moving by (dx, dy)? */
+function boxClear(w: World, x: number, y: number, hw: number, hh: number, up: boolean): boolean {
+  const c0 = Math.floor((x - hw) / TILE), c1 = Math.floor((x + hw - 1) / TILE);
+  const r0 = Math.floor((y - hh) / TILE), r1 = Math.floor((y + hh - 1) / TILE);
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+    if (solid(w, c, r)) return false;
+    // a branch only stops a flyer rising into it from below: its head row is the top row of the box
+    if (up && r === r0 && branch(w, c, r) && !branch(w, c, r + 1)) return false;
+  }
+  return true;
+}
+
+/** sweep the body from (x, y) to (tx, ty) in small steps */
+function lineClear(w: World, x: number, y: number, tx: number, ty: number, hw: number, hh: number): boolean {
+  const dx = tx - x, dy = ty - y;
+  const n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / (TILE / 5)));
+  for (let i = 1; i <= n; i++) if (!boxClear(w, x + Math.trunc(dx * i / n), y + Math.trunc(dy * i / n), hw, hh, dy < 0)) return false;
+  return true;
+}
 
 /**
- * Where to steer next: the centre of the cell a couple of steps along the shortest flight from (x, y) to (tx, ty).
- * Returns null when the target is in the same or a neighbouring cell (fly straight), or unreachable.
- * `y` is the flyer's body centre. Coordinates are fixed point.
+ * Where to steer next: a cell centre along the shortest flight from (x, y) to (tx, ty), as far ahead as the body
+ * (half width hw, half height hh) can fly straight. Returns null when the target is in the same or a neighbouring
+ * cell and the way is clear (fly straight), or when it is unreachable.
+ * `y` is the flyer's body centre. Coordinates are fixed point; the result is relative to (x, y), unwrapped, so
+ * `result.x - x` is the way to go even across a screen edge.
  */
-export function flyWaypoint(w: World, x: number, y: number, tx: number, ty: number): { x: number; y: number } | null {
-  const goal = cellOf(tx, ty), from = cellOf(x, y);
+export function flyWaypoint(w: World, x: number, y: number, tx: number, ty: number, hw = 17 * 256, hh = 15 * 256): { x: number; y: number } | null {
+  const { W, H, wy } = dimsOf(w);
+  const PW = W * TILE, PH = H * TILE;
+  const rel = (cx: number, cy: number) => {
+    let dx = cx - mod(x, PW); if (dx > PW / 2) dx -= PW; else if (dx < -PW / 2) dx += PW;
+    let dy = cy - (wy ? mod(y, PH) : y); if (wy) { if (dy > PH / 2) dy -= PH; else if (dy < -PH / 2) dy += PH; }
+    return { x: x + dx, y: y + dy };
+  };
+  const goal = cellOf(w, tx, ty), from = cellOf(w, x, y);
   if (goal === from) return null;
   const f = field(w, goal);
   if (f[from] >= 32767) return null;
-  if (f[from] <= 14) return null;
-  // walk two steps down the field (smoother than one), never past the goal
-  let cur = from;
-  for (let k = 0; k < 2 && f[cur] > 0; k++) {
+  const t = rel(tx, ty);
+  if (f[from] <= 14 && lineClear(w, x, y, t.x, t.y, hw, hh)) return null;
+  // walk down the field; keep the furthest cell we can still reach in a straight line
+  let cur = from, pick = -1;
+  for (let k = 0; k < 6 && f[cur] > 0; k++) {
     const cc = cur % W, cr = (cur / W) | 0;
     let best = cur, bd = f[cur];
     for (const [dc, dr] of STEPS) {
       if (!canMove(w, cc, cr, dc, dr)) continue;
-      const n = (cr + dr) * W + ((((cc + dc) % W) + W) % W);
+      const n = mod(cr + dr, H) * W + mod(cc + dc, W);
       if (f[n] < bd) { bd = f[n]; best = n; }
     }
     if (best === cur) break;
     cur = best;
-    // a step that goes up next to a ledge must clear it first: stop there so we don't drift back under
-    if (k === 0 && ((best / W) | 0) < cr) break;
+    const p = rel((cur % W) * TILE + TILE / 2, ((cur / W) | 0) * TILE + TILE / 2);
+    if (pick >= 0 && !lineClear(w, x, y, p.x, p.y, hw, hh)) break;
+    pick = cur;
   }
-  const c = cur % W, r = (cur / W) | 0;
-  // aim the cell centre in x, relative to our own x so wrapping works; y at the cell centre
-  const cx = c * TILE + TILE / 2;
-  let dx = cx - (((x % (W * TILE)) + W * TILE) % (W * TILE));
-  if (dx > (W * TILE) / 2) dx -= W * TILE; else if (dx < -(W * TILE) / 2) dx += W * TILE;
-  return { x: x + dx, y: r * TILE + TILE / 2 };
+  if (pick < 0) return null;
+  return rel((pick % W) * TILE + TILE / 2, ((pick / W) | 0) * TILE + TILE / 2);
 }

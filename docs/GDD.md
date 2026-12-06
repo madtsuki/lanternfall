@@ -15,7 +15,7 @@ Genre reference: asymmetric team arcade RTS-platformers with several win conditi
 
 | Role | Moves | Can | Dies to |
 |---|---|---|---|
-| **Matriarch** (moth queen) | Free flight (tap flap to climb, hold to keep flying), **dive strike** | Claim kilns by touch; kill anything with a dive; 3 **wicks** (lives) | Enemy Matriarch dive (lands from any angle; only diving straight back at her blocks it: head-on dives bounce apart unless one is clearly above; if only one of two dives is aimed at the other, that one wins. Two Matriarchs never kill each other at once), Lance Ember thrust, Flare bolt |
+| **Matriarch** (moth queen) | Free flight (tap flap to climb, hold to keep flying), **dive strike** | Claim kilns by touch; kill anything with a dive; 4 **wicks** (lives) | Enemy Matriarch dive (lands from any angle; only diving straight back at her blocks it: head-on dives bounce apart unless one is clearly above; if only one of two dives is aimed at the other, that one wins. Two Matriarchs never kill each other at once), Lance Ember thrust, Flare bolt |
 | **Glimmer** (worker) | Run, jump | Carry 1 glowseed; deposit in hearth; enter a claimed kiln to transform; ride the Lamp Beetle; light moonstones | Any Ember, Matriarch dive |
 | **Lance Ember** | Run, fly | Thrust (short melee). Against a diving Matriarch only the first 3 frames of a thrust count, and her dive reaches 12 px further, so beating her takes a well-timed thrust; a tie goes to her. Two lances meeting head-on bounce both | Matriarch dive, Lance from behind/above, Flare bolt |
 | **Flare Ember** | Run, fly | Fires one lantern bolt, 1.5 s recharge, fizzles after 360 px (under a fifth of the map), so it controls a lane instead of the whole screen. A diving Matriarch bats away bolts that meet her head-on | Same as Lance; bolt can be blocked by a Lance |
@@ -27,26 +27,26 @@ Embers revert to Glimmers on death. Glimmers respawn on their hearth ledge after
 
 | Win | Rule | Feels like |
 |---|---|---|
-| **Snuff** (military) | Put out all 3 of the enemy Matriarch's wicks | Hunting, dogfights |
-| **Harvest** (economic) | Fill all 16 sockets of your hearth with glowseeds | Running relays under fire |
+| **Snuff** (military) | Put out all 4 of the enemy Matriarch's wicks | Hunting, dogfights |
+| **Harvest** (economic) | Fill all 32 sockets of your hearth with glowseeds (the hearth art shows 16, each worth two seeds) | Running relays under fire |
 | **Procession** (objective) | Ride the Lamp Beetle along the floor into your gate | Tug-of-war, escorts |
-| **Constellation** (control) — *new* | Light all 3 moonstones in your colour and hold them together for 10 s | King-of-the-hill, map splits |
+| **Constellation** (control) — *new* | Light all 3 moonstones in your colour and hold them together for 12 s | King-of-the-hill, map splits |
 
 **Moonset** (sudden death): after 5:00 every deposit counts double and the beetle walks 50% faster.
 
 ## 4. Systems
 
 - **Kilns.** 5 per map (2 Lance, 2 Flare, 1 Gossamer). Neutral at start. A Matriarch touching one recolours it to her team. Any firefly holding a seed (Glimmer, Gossamer or Ember) holds Up at a kiln of its own colour (or just stands still beside it for 1 s), spends 0.75 s inside (still visible, flickering, and it can be hit: taken out mid-upgrade, the seed is lost), and leaves upgraded; the seed is used up. Upgrades stack in either order: the Gossamer kiln adds **speed** (a walker becomes a Gossamer and still carries seeds); a Lance or Flare kiln sets the **weapon** and keeps any speed, so an Ember can re-forge into the other weapon. A kiln that would change nothing (speed when already swift, the weapon it already has) does not take the seed. Being taken out resets a firefly to a plain Glimmer. Every upgrade changes the silhouette, readable at game size: speed adds cyan dragonfly wings and wind trails (Gossamer and swift Embers; a swift firefly's halo is cyan too), a Lance carries a long white-tipped spear, a Flare holds a burning fire-pot, and both Embers wear a plumed helmet and are drawn a little larger than Glimmers. A firefly standing still for 1.5 s beside a kiln its team doesn't own pings its Matriarch automatically (once per stay, shown as "called to claim this kiln"), since only she can flip it.
-- **Seed pods** regrow a seed every 6 s, max 3 per pod.
+- **Seed pods** start with 1 seed and regrow one every 30 s, max 2 per pod.
 - **Seeds and Embers.** Embers pick up seeds and deposit them like Glimmers. A carrying Ember flies slower (2.6, or 3.4 when swift, against 3.4 / 4.4) but can still thrust or fire.
 - **Lamp Beetle.** A Glimmer or Gossamer mounts by touching it, seed in hand or not; an Ember mounts by holding Down on it (so flying past doesn't board). Jump or Action gets off; it walks toward the rider's gate. An enemy touching the beetle (an Ember holding Down) starts a **tug** (1.5 s, both frozen and vulnerable); the challenger wins unless interrupted. Matriarchs cannot ride. A seed carried onto the beetle stays in hand and drops if the rider dies.
-- **Moonstones.** Any firefly but a Matriarch (Glimmer, Gossamer or Ember, an Ember by hovering over it) that stays on one for 4 s lights it in its colour; an enemy needs the same 4 s to flip it, and fireflies of both teams on it stall it. When all 3 match, a 10 s ring fills on the HUD.
+- **Moonstones.** Any firefly but a Matriarch (Glimmer, Gossamer or Ember, an Ember by hovering over it) that stays on one for 3.5 s lights it in its colour; an enemy needs the same 3.5 s to flip it, and fireflies of both teams on it stall it. When all 3 match, a 12 s ring fills on the HUD.
 - **Darkness.** The moon crosses the sky on a 90 s cycle. In the dark half, Glimmers without a seed are drawn only within 140 px of an enemy, a lantern post or any glowing object. Matriarchs, Embers, seeds and lit moonstones always glow. Darkness is visual only: the sim knows everything; bots obey the same visibility.
-- **Screen wrap** left/right (not the floor track).
+- **Screen wrap** left/right (not the floor track). On maps marked `wrapY`, gaps in the floor wrap top/bottom too: fall in and you drop back in from the top of the sky; fly up out of the top over a gap and you come up out of the pit. Over solid floor the top edge is a ceiling.
 
 ## 5. Maps
 
-Stone (`#`) is solid from every side. Branches (`=`) carry anyone standing on them; Glimmers and Gossamers jump up through them, but flyers (Matriarchs and Embers) bump into their undersides and have to go around, so branches give cover from below. Holding Down drops anyone through a branch, and a downward dive still punches through.
+Stone (`#`) is solid from every side. Branches (`=`) carry anyone standing on them; Glimmers and Gossamers jump up through them, but flyers (Matriarchs and Embers) bump into their undersides and have to go around, so branches give cover from below. Holding Down drops anyone through a branch, and a downward dive still punches through. Mushroom caps (`^`) are solid, and anything landing on one is thrown back up about 340 px (`tuning.mushroom.bounceVel`), over twice a jump; running across one in the floor launches you. Bots plan with them, since their walking routes come from the real physics.
 
 All maps are 48 × 27 tiles (40 px), 1920 × 1080 logical, wrap left to right, and are mirror-symmetric (only the left half is authored, in `tools/gen-maps.mjs`, which writes `assets/maps/*.json`). Each has 3 moonstones, 5 kilns (2 Lance, 2 Flare, 1 Gossamer in the centre), 7 seed pods and a beetle track along the whole floor with gates at each edge.
 
@@ -57,8 +57,12 @@ All maps are 48 × 27 tiles (40 px), 1920 × 1080 logical, wrap left to right, a
 | **Night Garden** | Hearths in the top corners, Lance kilns high, Flare kilns low, Gossamer kiln on the central stone shelf. Long trips: harvest is slow, the beetle and moonstones matter more. |
 | **Hollow Oak** | Hearths low in the sides; a hollow stone trunk in the middle that the beetle walks through, Gossamer kiln on its crown, a moonstone high above. Short seed trips, so harvest is fast. |
 | **Firefly Steps** | Hearths at mid height; a ladder of branches up each side to moonstones on the top rungs; Gossamer kiln on a central stone shelf. |
+| **Rootfall** (wraps top/bottom) | Inside a tree. The middle of the floor is open: drop in and you land on the high branch carrying the centre moonstone, the fastest way up, and a Matriarch can fall on someone from above or rise out of the pit behind them. The beetle walks over the pit, so a fall near it can board it. Mushrooms in the floor throw walkers onto the middle branches. Long, varied matches. |
+| **Toadstool Ring** (wraps top/bottom) | Hearths high in the sides. Pits by each gate drop into the top corners, onto the branches holding the side moonstones. A pair of mushrooms in the middle of the floor reaches the centre moonstone; one at the inner end of each mid branch throws you up to the Lance kilns. |
 
-`npm test` checks every map is mirror-symmetric and that a Glimmer (and a seed carrier) can reach every object and get back. `npx tsx tools/probe-map.ts <map>` shows how much bots use each pod, kiln and moonstone. The menu offers each map or Random; in a room anyone in the lobby picks the map. The match behind the menus plays the chosen map, so switching shows it.
+The HUD has its own strip above the playfield, so the whole map is visible. On a wrapping map every column needs something to land on, or a fall would never end (`tools/gen-maps.mjs` refuses such a map).
+
+`npm test` checks every map is mirror-symmetric and that a Glimmer (and a seed carrier) can reach every object and get back. `npx tsx tools/probe-map.ts <map>` shows how much bots use each pod, kiln and moonstone; `npx tsx tools/bot-eval.ts --maps <map> --spots` shows where bots get stuck. The menu offers each map or Random; in a room anyone in the lobby picks the map. The match behind the menus plays the chosen map, so switching shows it.
 
 
 ## 6. Controls
@@ -75,6 +79,10 @@ All numbers live in `data/tuning.json` (per tick at 60 Hz, px). The tournament r
 - median match 3:30–4:30;
 - the team behind on all four races at 2:00 still wins ≥ 20%;
 - every role has measurable impact (removing it changes win rate by ≥ 10 points).
+
+`npx tsx tools/tune-sweep.ts --set "pod.regrowTicks=1800,hearth.sockets=32" --set "..."` plays bot matches on every map under each set of overrides and lists the targets each one misses. It does not edit `data/tuning.json`: a person picks the config.
+
+Tuning 0.9.0 (from sweeps of 40–80 matches per config): the old economy (16 sockets, pods starting full and regrowing every 10 s) let harvest end 68% of 4v4 games in about a minute. Now: 32 sockets, pods start with 1 seed and regrow every 30 s, beetle 0.25 px/tick, moonstones 3.5 s to light and 12 s to hold, 4 wicks. At 4v4, on 160 matches across three seed sets, each win condition took 16–33%, median match length was 206–234 s and comeback rate at 120 s was 34–42%. Still off target: 3v3 and 5v5 lean toward snuff (73% and 53%), 2v2 toward harvest (49%). Matriarch duels decide more when there are fewer or more fireflies, so the fix is likely wicks by team size.
 
 ## 8. Bots
 

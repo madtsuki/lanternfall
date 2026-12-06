@@ -1129,6 +1129,28 @@
    "group": "tiles"
   },
   {
+   "id": "world.tile_mushroom",
+   "path": "world/tile_mushroom.svg",
+   "kind": "svg",
+   "w": 40,
+   "h": 40,
+   "group": "tiles",
+   "desc": "mushroom cap tile '^': bounces whatever lands on it"
+  },
+  {
+   "id": "world.wrap_mist",
+   "path": "world/wrap_mist.svg",
+   "kind": "svg",
+   "w": 80,
+   "h": 120,
+   "group": "world",
+   "pivot": [
+    40,
+    120
+   ],
+   "desc": "mist over a gap that wraps between the bottom and top of the screen"
+  },
+  {
    "id": "bg.sky",
    "path": "bg/sky.svg",
    "kind": "svg",

@@ -31,5 +31,5 @@ export function observeAscii(s: State, w: World): string {
     ...s.players.map((p) => `slot ${p.slot} ${TEAM[p.team]} ${p.form}${p.alive ? ` @${Math.round(p.x / FP)},${Math.round(p.y / FP)}` : ` dead(${p.respawn})`}${p.swift ? ' swift' : ''}${p.carrying ? ' carrying' : ''}${p.riding ? ' riding' : ''}${p.kiln >= 0 ? ' in-kiln' : ''}${p.ping > 0 ? ` pinging-matriarch(${p.ping})` : ''}`),
   ];
   return g.map((r) => r.join('')).join('\n') + '\n' + lines.join('\n') +
-    '\nlegend: dusk lowercase / dawn uppercase  m matriarch g glimmer s gossamer l lance f flare | h/H hearth k/K/x kiln c/C/O moonstone 0-3 pod seeds * loose seed B beetle';
+    '\nlegend: # stone = branch ^ mushroom (bounces you up)' + (w.map.wrapY ? ', gaps in the floor wrap to the top' : '') + ' | dusk lowercase / dawn uppercase  m matriarch g glimmer s gossamer l lance f flare | h/H hearth k/K/x kiln c/C/O moonstone 0-3 pod seeds * loose seed B beetle';
 }
