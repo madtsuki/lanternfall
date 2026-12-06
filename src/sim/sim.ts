@@ -383,7 +383,7 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
     } else {
       const hz = w.hearths[p.team];
       if (hit(p.x, p.y, hw, h, hz.x, hz.y, Z.hearth[0], Z.hearth[1])) {
-        // like dropping a berry in a hive: it takes a moment, and the carrier can be hit meanwhile
+        // depositing takes a moment, and the carrier can be hit meanwhile
         if (p.dep === 0) ev.push({ e: 'deposit_start', tick, slot: p.slot });
         if (++p.dep < t.depositTicks) continue;
         p.dep = 0; p.carrying = false;
