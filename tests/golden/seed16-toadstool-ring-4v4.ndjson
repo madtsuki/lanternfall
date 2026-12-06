@@ -1,4 +1,4 @@
-{"t":"header","v":1,"game":"lanternfall","sim":"0.18.0","tuning":"0.9.0","tuningHash":"132e204571b591af","map":"toadstool_ring","seed":16,"slots":[{"team":0,"role":"matriarch","kind":"bot","bot":"gambler","tier":"silver"},{"team":0,"role":"glimmer","kind":"bot","bot":"forager","tier":"silver"},{"team":0,"role":"glimmer","kind":"bot","bot":"shepherd","tier":"silver"},{"team":0,"role":"glimmer","kind":"bot","bot":"stargazer","tier":"silver"},{"team":1,"role":"matriarch","kind":"bot","bot":"harrier","tier":"silver"},{"team":1,"role":"glimmer","kind":"bot","bot":"forager","tier":"silver"},{"team":1,"role":"glimmer","kind":"bot","bot":"shepherd","tier":"silver"},{"team":1,"role":"glimmer","kind":"bot","bot":"stargazer","tier":"silver"}],"hashEvery":60,"platform":"node","app":"dev","commit":"dev"}
+{"t":"header","v":1,"game":"lanternfall","sim":"0.19.0","tuning":"0.9.0","tuningHash":"132e204571b591af","map":"toadstool_ring","seed":16,"slots":[{"team":0,"role":"matriarch","kind":"bot","bot":"gambler","tier":"silver"},{"team":0,"role":"glimmer","kind":"bot","bot":"forager","tier":"silver"},{"team":0,"role":"glimmer","kind":"bot","bot":"shepherd","tier":"silver"},{"team":0,"role":"glimmer","kind":"bot","bot":"stargazer","tier":"silver"},{"team":1,"role":"matriarch","kind":"bot","bot":"harrier","tier":"silver"},{"team":1,"role":"glimmer","kind":"bot","bot":"forager","tier":"silver"},{"team":1,"role":"glimmer","kind":"bot","bot":"shepherd","tier":"silver"},{"team":1,"role":"glimmer","kind":"bot","bot":"stargazer","tier":"silver"}],"hashEvery":60,"platform":"node","app":"dev","commit":"dev"}
 {"t":"input","tick":1,"slot":0,"b":17}
 {"t":"input","tick":1,"slot":1,"b":0}
 {"t":"input","tick":1,"slot":2,"b":0}
@@ -52,7 +52,7 @@
 {"t":"input","tick":54,"slot":7,"b":1}
 {"t":"input","tick":57,"slot":0,"b":9}
 {"t":"input","tick":57,"slot":4,"b":10}
-{"t":"hash","tick":60,"h":"de2d6c39aafd48bc"}
+{"t":"hash","tick":60,"h":"4968dbf39e83ef5f"}
 {"t":"input","tick":61,"slot":0,"b":8}
 {"t":"input","tick":61,"slot":4,"b":8}
 {"t":"input","tick":62,"slot":0,"b":10}
@@ -118,7 +118,7 @@
 {"t":"input","tick":116,"slot":5,"b":24}
 {"t":"input","tick":117,"slot":1,"b":0}
 {"t":"input","tick":117,"slot":5,"b":0}
-{"t":"hash","tick":120,"h":"6ee65d7aae95ef00"}
+{"t":"hash","tick":120,"h":"cedb6e5c37903535"}
 {"t":"input","tick":135,"slot":0,"b":10}
 {"t":"input","tick":135,"slot":3,"b":1}
 {"t":"input","tick":135,"slot":4,"b":9}
@@ -160,7 +160,7 @@
 {"t":"input","tick":176,"slot":4,"b":8}
 {"t":"input","tick":180,"slot":0,"b":0}
 {"t":"input","tick":180,"slot":4,"b":0}
-{"t":"hash","tick":180,"h":"8d331b2e3bc69ec6"}
+{"t":"hash","tick":180,"h":"b528ab8896a22446"}
 {"t":"input","tick":182,"slot":0,"b":16}
 {"t":"input","tick":182,"slot":4,"b":16}
 {"t":"input","tick":183,"slot":0,"b":0}
@@ -209,7 +209,7 @@
 {"t":"ev","e":"deposit_start","tick":236,"slot":1}
 {"t":"ev","e":"deposit_start","tick":236,"slot":5}
 {"t":"input","tick":237,"slot":6,"b":1}
-{"t":"hash","tick":240,"h":"0f15a33a95f74ba7"}
+{"t":"hash","tick":240,"h":"8aa1ace03cc761d9"}
 {"t":"input","tick":252,"slot":0,"b":10}
 {"t":"input","tick":252,"slot":4,"b":9}
 {"t":"input","tick":254,"slot":0,"b":8}
@@ -240,7 +240,7 @@
 {"t":"input","tick":299,"slot":4,"b":16}
 {"t":"input","tick":300,"slot":0,"b":0}
 {"t":"input","tick":300,"slot":4,"b":0}
-{"t":"hash","tick":300,"h":"774ed342779ced7e"}
+{"t":"hash","tick":300,"h":"17a19602f1007cf6"}
 {"t":"input","tick":302,"slot":0,"b":9}
 {"t":"input","tick":302,"slot":2,"b":18}
 {"t":"input","tick":302,"slot":4,"b":10}
@@ -293,7 +293,7 @@
 {"t":"input","tick":359,"slot":4,"b":10}
 {"t":"input","tick":360,"slot":0,"b":10}
 {"t":"input","tick":360,"slot":4,"b":9}
-{"t":"hash","tick":360,"h":"285088a398778fef"}
+{"t":"hash","tick":360,"h":"49428cd72e9c2a6e"}
 {"t":"input","tick":361,"slot":0,"b":9}
 {"t":"input","tick":361,"slot":4,"b":10}
 {"t":"input","tick":370,"slot":1,"b":24}
@@ -358,7 +358,7 @@
 {"t":"input","tick":419,"slot":0,"b":9}
 {"t":"input","tick":419,"slot":4,"b":1}
 {"t":"input","tick":420,"slot":0,"b":10}
-{"t":"hash","tick":420,"h":"c4e79e77d627b142"}
+{"t":"hash","tick":420,"h":"04fc1865795bd45e"}
 {"t":"input","tick":421,"slot":0,"b":9}
 {"t":"input","tick":426,"slot":1,"b":2}
 {"t":"input","tick":432,"slot":0,"b":10}
@@ -399,7 +399,7 @@
 {"t":"input","tick":479,"slot":4,"b":1}
 {"t":"input","tick":480,"slot":0,"b":17}
 {"t":"input","tick":480,"slot":4,"b":17}
-{"t":"hash","tick":480,"h":"a053dfd2add5172a"}
+{"t":"hash","tick":480,"h":"fc5fbf5cc86a7f11"}
 {"t":"input","tick":481,"slot":0,"b":1}
 {"t":"input","tick":481,"slot":4,"b":1}
 {"t":"input","tick":482,"slot":4,"b":17}
@@ -449,7 +449,7 @@
 {"t":"input","tick":534,"slot":0,"b":10}
 {"t":"input","tick":535,"slot":0,"b":8}
 {"t":"input","tick":540,"slot":0,"b":10}
-{"t":"hash","tick":540,"h":"25e069a527bee12d"}
+{"t":"hash","tick":540,"h":"1c3929cdfb587119"}
 {"t":"ev","e":"deposit_start","tick":543,"slot":5}
 {"t":"input","tick":547,"slot":4,"b":16}
 {"t":"input","tick":548,"slot":4,"b":0}
@@ -483,7 +483,7 @@
 {"t":"input","tick":598,"slot":0,"b":17}
 {"t":"input","tick":599,"slot":0,"b":1}
 {"t":"input","tick":600,"slot":0,"b":9}
-{"t":"hash","tick":600,"h":"d44b73d5a6c65761"}
+{"t":"hash","tick":600,"h":"b171c375b8bd0ebb"}
 {"t":"input","tick":605,"slot":3,"b":17}
 {"t":"input","tick":605,"slot":4,"b":10}
 {"t":"input","tick":606,"slot":3,"b":1}
@@ -508,7 +508,7 @@
 {"t":"input","tick":658,"slot":3,"b":0}
 {"t":"input","tick":659,"slot":1,"b":2}
 {"t":"input","tick":660,"slot":0,"b":9}
-{"t":"hash","tick":660,"h":"c42728f28bbfba9f"}
+{"t":"hash","tick":660,"h":"3234bd4e55786041"}
 {"t":"input","tick":665,"slot":4,"b":2}
 {"t":"input","tick":666,"slot":4,"b":18}
 {"t":"input","tick":667,"slot":4,"b":2}
@@ -527,7 +527,7 @@
 {"t":"input","tick":704,"slot":0,"b":9}
 {"t":"input","tick":714,"slot":4,"b":16}
 {"t":"input","tick":715,"slot":4,"b":0}
-{"t":"hash","tick":720,"h":"79507d8a4497eae3"}
+{"t":"hash","tick":720,"h":"ec414be4f0ac627f"}
 {"t":"input","tick":724,"slot":2,"b":18}
 {"t":"input","tick":725,"slot":2,"b":2}
 {"t":"ev","e":"spawn","tick":726,"slot":5}
@@ -564,7 +564,7 @@
 {"t":"input","tick":771,"slot":4,"b":1}
 {"t":"input","tick":778,"slot":4,"b":17}
 {"t":"input","tick":779,"slot":4,"b":1}
-{"t":"hash","tick":780,"h":"498305d908273403"}
+{"t":"hash","tick":780,"h":"0534609d6b0fe3fd"}
 {"t":"ev","e":"seed_picked","tick":783,"slot":5,"pod":-1}
 {"t":"input","tick":784,"slot":1,"b":17}
 {"t":"input","tick":784,"slot":5,"b":0}
@@ -635,7 +635,7 @@
 {"t":"input","tick":838,"slot":5,"b":18}
 {"t":"input","tick":839,"slot":5,"b":2}
 {"t":"input","tick":840,"slot":5,"b":18}
-{"t":"hash","tick":840,"h":"31a478df8b567662"}
+{"t":"hash","tick":840,"h":"345ad66736e5e58e"}
 {"t":"input","tick":841,"slot":5,"b":2}
 {"t":"input","tick":842,"slot":5,"b":18}
 {"t":"input","tick":843,"slot":3,"b":16}
@@ -694,7 +694,7 @@
 {"t":"ev","e":"dive","tick":899,"slot":4}
 {"t":"input","tick":900,"slot":0,"b":9}
 {"t":"input","tick":900,"slot":4,"b":0}
-{"t":"hash","tick":900,"h":"9e52ddbdeb068ce0"}
+{"t":"hash","tick":900,"h":"a44360ab50a01702"}
 {"t":"input","tick":901,"slot":6,"b":17}
 {"t":"input","tick":902,"slot":6,"b":1}
 {"t":"input","tick":907,"slot":0,"b":10}
@@ -727,7 +727,7 @@
 {"t":"input","tick":953,"slot":7,"b":24}
 {"t":"input","tick":954,"slot":7,"b":0}
 {"t":"input","tick":957,"slot":7,"b":2}
-{"t":"hash","tick":960,"h":"562ed3e5f25869f3"}
+{"t":"hash","tick":960,"h":"b1705ec5b854b89f"}
 {"t":"input","tick":961,"slot":0,"b":8}
 {"t":"input","tick":969,"slot":6,"b":17}
 {"t":"input","tick":970,"slot":6,"b":1}
@@ -738,7 +738,7 @@
 {"t":"input","tick":1013,"slot":0,"b":18}
 {"t":"input","tick":1014,"slot":0,"b":2}
 {"t":"input","tick":1015,"slot":0,"b":10}
-{"t":"hash","tick":1020,"h":"33b56a09fe47f72f"}
+{"t":"hash","tick":1020,"h":"17b3a6cbc292dc93"}
 {"t":"ev","e":"kiln_claimed","tick":1023,"slot":0,"kiln":4,"team":"dusk"}
 {"t":"input","tick":1043,"slot":0,"b":9}
 {"t":"input","tick":1048,"slot":5,"b":0}
@@ -758,7 +758,7 @@
 {"t":"input","tick":1075,"slot":5,"b":24}
 {"t":"input","tick":1076,"slot":5,"b":0}
 {"t":"input","tick":1079,"slot":5,"b":1}
-{"t":"hash","tick":1080,"h":"e7eb5647c6b9c1aa"}
+{"t":"hash","tick":1080,"h":"3d77b529a155a651"}
 {"t":"ev","e":"stone_lit","tick":1089,"stone":2,"team":"dusk"}
 {"t":"input","tick":1092,"slot":3,"b":1}
 {"t":"input","tick":1096,"slot":3,"b":18}
@@ -771,7 +771,7 @@
 {"t":"input","tick":1126,"slot":0,"b":17}
 {"t":"input","tick":1127,"slot":0,"b":9}
 {"t":"input","tick":1132,"slot":7,"b":0}
-{"t":"hash","tick":1140,"h":"8697794d996ecdfe"}
+{"t":"hash","tick":1140,"h":"c3382acba6b60216"}
 {"t":"input","tick":1148,"slot":0,"b":1}
 {"t":"input","tick":1149,"slot":0,"b":17}
 {"t":"input","tick":1150,"slot":0,"b":9}
@@ -797,7 +797,7 @@
 {"t":"input","tick":1188,"slot":4,"b":9}
 {"t":"input","tick":1189,"slot":0,"b":9}
 {"t":"input","tick":1199,"slot":3,"b":2}
-{"t":"hash","tick":1200,"h":"4c0dde99f05efb2f"}
+{"t":"hash","tick":1200,"h":"46b3a34d0e4af6f7"}
 {"t":"input","tick":1202,"slot":3,"b":18}
 {"t":"input","tick":1203,"slot":3,"b":2}
 {"t":"input","tick":1205,"slot":3,"b":0}
@@ -821,7 +821,7 @@
 {"t":"input","tick":1251,"slot":3,"b":18}
 {"t":"input","tick":1252,"slot":3,"b":2}
 {"t":"input","tick":1254,"slot":7,"b":0}
-{"t":"hash","tick":1260,"h":"147235950ef1b8c6"}
+{"t":"hash","tick":1260,"h":"9503395767282a41"}
 {"t":"input","tick":1261,"slot":4,"b":17}
 {"t":"input","tick":1262,"slot":4,"b":1}
 {"t":"input","tick":1266,"slot":0,"b":16}
@@ -848,7 +848,7 @@
 {"t":"input","tick":1318,"slot":4,"b":17}
 {"t":"input","tick":1319,"slot":4,"b":1}
 {"t":"input","tick":1320,"slot":4,"b":9}
-{"t":"hash","tick":1320,"h":"2948e72c126faaa9"}
+{"t":"hash","tick":1320,"h":"a44446906ed8b886"}
 {"t":"input","tick":1322,"slot":0,"b":17}
 {"t":"input","tick":1323,"slot":0,"b":1}
 {"t":"input","tick":1332,"slot":5,"b":18}
@@ -875,7 +875,7 @@
 {"t":"input","tick":1379,"slot":4,"b":18}
 {"t":"input","tick":1380,"slot":4,"b":2}
 {"t":"input","tick":1380,"slot":6,"b":1}
-{"t":"hash","tick":1380,"h":"e1497fd00f78ad5c"}
+{"t":"hash","tick":1380,"h":"72989bc2c42a6c7a"}
 {"t":"input","tick":1383,"slot":2,"b":18}
 {"t":"input","tick":1383,"slot":5,"b":18}
 {"t":"input","tick":1384,"slot":2,"b":2}
@@ -917,7 +917,7 @@
 {"t":"input","tick":1432,"slot":4,"b":0}
 {"t":"input","tick":1434,"slot":4,"b":2}
 {"t":"input","tick":1437,"slot":0,"b":1}
-{"t":"hash","tick":1440,"h":"7e9f734705026e6c"}
+{"t":"hash","tick":1440,"h":"732a38eda9967577"}
 {"t":"input","tick":1442,"slot":4,"b":0}
 {"t":"input","tick":1445,"slot":0,"b":0}
 {"t":"input","tick":1447,"slot":4,"b":16}
@@ -968,7 +968,7 @@
 {"t":"input","tick":1497,"slot":4,"b":1}
 {"t":"input","tick":1498,"slot":0,"b":17}
 {"t":"input","tick":1499,"slot":0,"b":1}
-{"t":"hash","tick":1500,"h":"77d61ea0f3488c72"}
+{"t":"hash","tick":1500,"h":"574054227f9a9e36"}
 {"t":"input","tick":1503,"slot":4,"b":9}
 {"t":"input","tick":1504,"slot":0,"b":17}
 {"t":"ev","e":"spawn","tick":1504,"slot":1}
@@ -1006,7 +1006,7 @@
 {"t":"input","tick":1552,"slot":6,"b":0}
 {"t":"input","tick":1555,"slot":0,"b":10}
 {"t":"input","tick":1555,"slot":4,"b":8}
-{"t":"hash","tick":1560,"h":"0629d78b4d9769ca"}
+{"t":"hash","tick":1560,"h":"4c923443d0401612"}
 {"t":"input","tick":1561,"slot":5,"b":17}
 {"t":"input","tick":1562,"slot":5,"b":1}
 {"t":"input","tick":1570,"slot":4,"b":10}
@@ -1041,7 +1041,7 @@
 {"t":"input","tick":1618,"slot":4,"b":2}
 {"t":"input","tick":1619,"slot":0,"b":0}
 {"t":"input","tick":1620,"slot":1,"b":2}
-{"t":"hash","tick":1620,"h":"82b1cb5617dd1091"}
+{"t":"hash","tick":1620,"h":"98f70e2a0db87227"}
 {"t":"input","tick":1621,"slot":0,"b":16}
 {"t":"input","tick":1622,"slot":0,"b":0}
 {"t":"input","tick":1623,"slot":7,"b":2}
@@ -1069,7 +1069,7 @@
 {"t":"input","tick":1664,"slot":4,"b":2}
 {"t":"input","tick":1665,"slot":4,"b":18}
 {"t":"input","tick":1666,"slot":4,"b":2}
-{"t":"hash","tick":1680,"h":"644cfebbbd08a881"}
+{"t":"hash","tick":1680,"h":"37e9bb07bfa34a4a"}
 {"t":"input","tick":1681,"slot":4,"b":18}
 {"t":"input","tick":1682,"slot":4,"b":2}
 {"t":"input","tick":1690,"slot":3,"b":24}
@@ -1097,7 +1097,7 @@
 {"t":"input","tick":1739,"slot":5,"b":24}
 {"t":"input","tick":1740,"slot":2,"b":0}
 {"t":"input","tick":1740,"slot":5,"b":0}
-{"t":"hash","tick":1740,"h":"56c8e02f1fc309e4"}
+{"t":"hash","tick":1740,"h":"91d20ff3b9dc88f7"}
 {"t":"input","tick":1743,"slot":5,"b":2}
 {"t":"input","tick":1746,"slot":1,"b":24}
 {"t":"input","tick":1746,"slot":5,"b":0}
@@ -1123,7 +1123,7 @@
 {"t":"input","tick":1796,"slot":1,"b":0}
 {"t":"input","tick":1799,"slot":1,"b":2}
 {"t":"input","tick":1800,"slot":5,"b":0}
-{"t":"hash","tick":1800,"h":"ae1ac89f01c4b17a"}
+{"t":"hash","tick":1800,"h":"27f721f755937596"}
 {"t":"input","tick":1805,"slot":1,"b":0}
 {"t":"input","tick":1820,"slot":4,"b":1}
 {"t":"ev","e":"seed_picked","tick":1820,"slot":1,"pod":0}
@@ -1139,7 +1139,7 @@
 {"t":"input","tick":1857,"slot":2,"b":2}
 {"t":"input","tick":1859,"slot":4,"b":17}
 {"t":"input","tick":1860,"slot":4,"b":9}
-{"t":"hash","tick":1860,"h":"bb4f71d8e6d81799"}
+{"t":"hash","tick":1860,"h":"1e04243ec6f89c53"}
 {"t":"input","tick":1869,"slot":2,"b":0}
 {"t":"input","tick":1870,"slot":5,"b":24}
 {"t":"ev","e":"spawn","tick":1870,"slot":0}
@@ -1170,7 +1170,7 @@
 {"t":"input","tick":1918,"slot":0,"b":18}
 {"t":"input","tick":1919,"slot":0,"b":2}
 {"t":"input","tick":1920,"slot":4,"b":9}
-{"t":"hash","tick":1920,"h":"db418c39d44e7563"}
+{"t":"hash","tick":1920,"h":"9c402f435f87e78f"}
 {"t":"input","tick":1928,"slot":0,"b":0}
 {"t":"input","tick":1930,"slot":5,"b":24}
 {"t":"input","tick":1931,"slot":0,"b":2}
@@ -1200,7 +1200,7 @@
 {"t":"input","tick":1978,"slot":4,"b":9}
 {"t":"input","tick":1979,"slot":0,"b":9}
 {"t":"input","tick":1979,"slot":4,"b":2}
-{"t":"hash","tick":1980,"h":"7d18c22a9ce50245"}
+{"t":"hash","tick":1980,"h":"1604400c98674c35"}
 {"t":"input","tick":1981,"slot":5,"b":2}
 {"t":"input","tick":1989,"slot":7,"b":2}
 {"t":"input","tick":1992,"slot":4,"b":18}
@@ -1230,7 +1230,7 @@
 {"t":"input","tick":2031,"slot":7,"b":18}
 {"t":"input","tick":2032,"slot":7,"b":2}
 {"t":"input","tick":2034,"slot":0,"b":10}
-{"t":"hash","tick":2040,"h":"be10c7992296ab57"}
+{"t":"hash","tick":2040,"h":"5ba2a6d38aa8f1cc"}
 {"t":"input","tick":2042,"slot":4,"b":18}
 {"t":"input","tick":2043,"slot":4,"b":2}
 {"t":"input","tick":2044,"slot":4,"b":9}
@@ -1265,7 +1265,7 @@
 {"t":"input","tick":2088,"slot":2,"b":2}
 {"t":"input","tick":2093,"slot":3,"b":0}
 {"t":"input","tick":2100,"slot":4,"b":18}
-{"t":"hash","tick":2100,"h":"2b5ca782488b9eef"}
+{"t":"hash","tick":2100,"h":"73babaf24f331562"}
 {"t":"input","tick":2101,"slot":4,"b":10}
 {"t":"input","tick":2109,"slot":0,"b":18}
 {"t":"ev","e":"deposit","tick":2109,"slot":5,"team":"dawn","total":5}
@@ -1283,7 +1283,7 @@
 {"t":"input","tick":2142,"slot":1,"b":0}
 {"t":"input","tick":2148,"slot":0,"b":18}
 {"t":"input","tick":2149,"slot":0,"b":10}
-{"t":"hash","tick":2160,"h":"b5700c444449fe30"}
+{"t":"hash","tick":2160,"h":"4bb6b056d61175ac"}
 {"t":"input","tick":2164,"slot":2,"b":18}
 {"t":"input","tick":2165,"slot":2,"b":2}
 {"t":"input","tick":2171,"slot":0,"b":8}
@@ -1315,7 +1315,7 @@
 {"t":"input","tick":2219,"slot":1,"b":0}
 {"t":"input","tick":2219,"slot":5,"b":24}
 {"t":"input","tick":2220,"slot":5,"b":0}
-{"t":"hash","tick":2220,"h":"b15b0f6146d3beb1"}
+{"t":"hash","tick":2220,"h":"bb04aca96258626a"}
 {"t":"input","tick":2222,"slot":0,"b":0}
 {"t":"input","tick":2223,"slot":5,"b":2}
 {"t":"input","tick":2229,"slot":0,"b":16}
@@ -1346,7 +1346,7 @@
 {"t":"input","tick":2278,"slot":0,"b":2}
 {"t":"input","tick":2279,"slot":5,"b":24}
 {"t":"input","tick":2280,"slot":5,"b":0}
-{"t":"hash","tick":2280,"h":"3812c1b83695bd07"}
+{"t":"hash","tick":2280,"h":"50c27f50e537a39c"}
 {"t":"input","tick":2281,"slot":4,"b":17}
 {"t":"input","tick":2282,"slot":4,"b":1}
 {"t":"input","tick":2283,"slot":5,"b":2}
@@ -1383,7 +1383,7 @@
 {"t":"ev","e":"spawn","tick":2338,"slot":6}
 {"t":"ev","e":"deposit_start","tick":2339,"slot":1}
 {"t":"input","tick":2340,"slot":6,"b":1}
-{"t":"hash","tick":2340,"h":"ea8ff8fea5fbfe9b"}
+{"t":"hash","tick":2340,"h":"a2c40c5ad7343197"}
 {"t":"input","tick":2341,"slot":4,"b":9}
 {"t":"input","tick":2345,"slot":0,"b":18}
 {"t":"input","tick":2346,"slot":0,"b":2}
@@ -1430,7 +1430,7 @@
 {"t":"input","tick":2398,"slot":4,"b":9}
 {"t":"ev","e":"deposit","tick":2398,"slot":1,"team":"dusk","total":6}
 {"t":"input","tick":2399,"slot":1,"b":0}
-{"t":"hash","tick":2400,"h":"3a2805d5ab46bc05"}
+{"t":"hash","tick":2400,"h":"4b0287bf80185352"}
 {"t":"input","tick":2409,"slot":4,"b":18}
 {"t":"input","tick":2410,"slot":4,"b":9}
 {"t":"input","tick":2411,"slot":4,"b":2}
@@ -1475,7 +1475,7 @@
 {"t":"input","tick":2456,"slot":0,"b":1}
 {"t":"input","tick":2457,"slot":0,"b":17}
 {"t":"input","tick":2458,"slot":0,"b":1}
-{"t":"hash","tick":2460,"h":"63c9f2a5f21f803d"}
+{"t":"hash","tick":2460,"h":"9534c5e7556325e1"}
 {"t":"input","tick":2462,"slot":4,"b":17}
 {"t":"input","tick":2463,"slot":0,"b":17}
 {"t":"input","tick":2463,"slot":4,"b":1}
@@ -1522,7 +1522,7 @@
 {"t":"input","tick":2519,"slot":0,"b":2}
 {"t":"input","tick":2519,"slot":1,"b":24}
 {"t":"input","tick":2520,"slot":1,"b":0}
-{"t":"hash","tick":2520,"h":"b4d07547b3d17eb7"}
+{"t":"hash","tick":2520,"h":"d0e0820946b7cd06"}
 {"t":"input","tick":2522,"slot":4,"b":10}
 {"t":"input","tick":2527,"slot":4,"b":2}
 {"t":"input","tick":2531,"slot":4,"b":18}
@@ -1554,7 +1554,7 @@
 {"t":"input","tick":2574,"slot":0,"b":18}
 {"t":"input","tick":2575,"slot":0,"b":9}
 {"t":"input","tick":2576,"slot":0,"b":2}
-{"t":"hash","tick":2580,"h":"06633b0a3ceb6d08"}
+{"t":"hash","tick":2580,"h":"3c175db252eb5549"}
 {"t":"input","tick":2581,"slot":0,"b":9}
 {"t":"input","tick":2582,"slot":4,"b":16}
 {"t":"input","tick":2583,"slot":4,"b":0}
@@ -1606,7 +1606,7 @@
 {"t":"input","tick":2639,"slot":4,"b":17}
 {"t":"input","tick":2640,"slot":0,"b":2}
 {"t":"input","tick":2640,"slot":4,"b":1}
-{"t":"hash","tick":2640,"h":"bd1e1c08946cd1c4"}
+{"t":"hash","tick":2640,"h":"1d6e7c30ce83c18e"}
 {"t":"input","tick":2641,"slot":0,"b":16}
 {"t":"input","tick":2641,"slot":4,"b":17}
 {"t":"input","tick":2642,"slot":0,"b":0}
@@ -1633,7 +1633,7 @@
 {"t":"input","tick":2697,"slot":0,"b":17}
 {"t":"input","tick":2697,"slot":4,"b":1}
 {"t":"input","tick":2698,"slot":0,"b":1}
-{"t":"hash","tick":2700,"h":"30bb8e5dc1524edf"}
+{"t":"hash","tick":2700,"h":"644e44fd7123706d"}
 {"t":"input","tick":2701,"slot":0,"b":9}
 {"t":"input","tick":2703,"slot":4,"b":41}
 {"t":"ev","e":"dive","tick":2703,"slot":4}
@@ -1676,7 +1676,7 @@
 {"t":"ev","e":"dive","tick":2750,"slot":0}
 {"t":"input","tick":2751,"slot":0,"b":0}
 {"t":"input","tick":2760,"slot":2,"b":0}
-{"t":"hash","tick":2760,"h":"27cbe29830f1a62f"}
+{"t":"hash","tick":2760,"h":"4e9cd67c5baf9e6d"}
 {"t":"ev","e":"whiff","tick":2764,"slot":0}
 {"t":"input","tick":2765,"slot":0,"b":18}
 {"t":"input","tick":2765,"slot":1,"b":0}
@@ -1709,7 +1709,7 @@
 {"t":"input","tick":2815,"slot":0,"b":41}
 {"t":"ev","e":"dive","tick":2815,"slot":0}
 {"t":"input","tick":2816,"slot":0,"b":0}
-{"t":"hash","tick":2820,"h":"9fd1e89e7265acc2"}
+{"t":"hash","tick":2820,"h":"c8b870942e4f87f4"}
 {"t":"input","tick":2822,"slot":4,"b":18}
 {"t":"input","tick":2822,"slot":7,"b":256}
 {"t":"ev","e":"ping","tick":2822,"slot":7,"team":"dawn","x":957,"y":720}
@@ -1745,7 +1745,7 @@
 {"t":"input","tick":2878,"slot":4,"b":10}
 {"t":"input","tick":2878,"slot":5,"b":1}
 {"t":"input","tick":2880,"slot":0,"b":9}
-{"t":"hash","tick":2880,"h":"aa306bbb43bab052"}
+{"t":"hash","tick":2880,"h":"de823329313f1888"}
 {"t":"input","tick":2881,"slot":0,"b":8}
 {"t":"input","tick":2886,"slot":0,"b":0}
 {"t":"input","tick":2888,"slot":0,"b":16}
@@ -1791,7 +1791,7 @@
 {"t":"input","tick":2937,"slot":4,"b":10}
 {"t":"input","tick":2939,"slot":0,"b":10}
 {"t":"input","tick":2939,"slot":1,"b":0}
-{"t":"hash","tick":2940,"h":"f36dcad5b3e2ced8"}
+{"t":"hash","tick":2940,"h":"40ec252bf9b415be"}
 {"t":"input","tick":2941,"slot":0,"b":9}
 {"t":"input","tick":2942,"slot":0,"b":10}
 {"t":"input","tick":2943,"slot":0,"b":9}
@@ -1836,7 +1836,7 @@
 {"t":"input","tick":2986,"slot":0,"b":10}
 {"t":"input","tick":2986,"slot":4,"b":2}
 {"t":"input","tick":2992,"slot":3,"b":1}
-{"t":"hash","tick":3000,"h":"9109888f545a5f04"}
+{"t":"hash","tick":3000,"h":"be97bca7a70561a4"}
 {"t":"input","tick":3001,"slot":4,"b":18}
 {"t":"input","tick":3002,"slot":3,"b":18}
 {"t":"input","tick":3002,"slot":4,"b":2}
@@ -1858,7 +1858,7 @@
 {"t":"input","tick":3054,"slot":4,"b":18}
 {"t":"input","tick":3055,"slot":4,"b":10}
 {"t":"input","tick":3058,"slot":0,"b":8}
-{"t":"hash","tick":3060,"h":"31115078851fd483"}
+{"t":"hash","tick":3060,"h":"63e1012014f83721"}
 {"t":"input","tick":3067,"slot":0,"b":9}
 {"t":"ev","e":"kiln_claimed","tick":3071,"slot":4,"kiln":4,"team":"dawn"}
 {"t":"input","tick":3072,"slot":0,"b":8}
@@ -1886,7 +1886,7 @@
 {"t":"input","tick":3119,"slot":3,"b":24}
 {"t":"ev","e":"spawn","tick":3119,"slot":6}
 {"t":"input","tick":3120,"slot":3,"b":0}
-{"t":"hash","tick":3120,"h":"ce651b65ab0d76f1"}
+{"t":"hash","tick":3120,"h":"35822ed90a706788"}
 {"t":"input","tick":3121,"slot":4,"b":18}
 {"t":"input","tick":3121,"slot":6,"b":1}
 {"t":"input","tick":3122,"slot":4,"b":2}
@@ -1922,7 +1922,7 @@
 {"t":"input","tick":3171,"slot":6,"b":1}
 {"t":"input","tick":3176,"slot":4,"b":18}
 {"t":"input","tick":3177,"slot":4,"b":9}
-{"t":"hash","tick":3180,"h":"de30d5722df0f837"}
+{"t":"hash","tick":3180,"h":"1932ecd05a80f829"}
 {"t":"input","tick":3184,"slot":1,"b":17}
 {"t":"input","tick":3185,"slot":1,"b":1}
 {"t":"input","tick":3187,"slot":0,"b":10}
@@ -1947,7 +1947,7 @@
 {"t":"input","tick":3233,"slot":1,"b":17}
 {"t":"input","tick":3234,"slot":1,"b":1}
 {"t":"input","tick":3235,"slot":4,"b":10}
-{"t":"hash","tick":3240,"h":"d4122ccfb64ecc8d"}
+{"t":"hash","tick":3240,"h":"f22c349750fc33d6"}
 {"t":"input","tick":3248,"slot":4,"b":9}
 {"t":"input","tick":3258,"slot":6,"b":0}
 {"t":"input","tick":3277,"slot":0,"b":10}
@@ -1968,7 +1968,7 @@
 {"t":"input","tick":3296,"slot":4,"b":1}
 {"t":"input","tick":3297,"slot":0,"b":8}
 {"t":"input","tick":3297,"slot":4,"b":9}
-{"t":"hash","tick":3300,"h":"e60a638496cf7e1e"}
+{"t":"hash","tick":3300,"h":"223a435079d5fe87"}
 {"t":"input","tick":3301,"slot":4,"b":1}
 {"t":"input","tick":3303,"slot":0,"b":9}
 {"t":"input","tick":3305,"slot":4,"b":9}
@@ -2009,7 +2009,7 @@
 {"t":"input","tick":3355,"slot":0,"b":8}
 {"t":"input","tick":3359,"slot":4,"b":18}
 {"t":"input","tick":3360,"slot":4,"b":2}
-{"t":"hash","tick":3360,"h":"1795e57ddb174e50"}
+{"t":"hash","tick":3360,"h":"737762496ed296f4"}
 {"t":"input","tick":3361,"slot":4,"b":9}
 {"t":"input","tick":3362,"slot":4,"b":2}
 {"t":"input","tick":3363,"slot":0,"b":10}
@@ -2041,7 +2041,7 @@
 {"t":"input","tick":3408,"slot":4,"b":17}
 {"t":"input","tick":3409,"slot":4,"b":9}
 {"t":"input","tick":3420,"slot":0,"b":10}
-{"t":"hash","tick":3420,"h":"0edff630efa1d087"}
+{"t":"hash","tick":3420,"h":"00eb7134a74380b6"}
 {"t":"input","tick":3421,"slot":0,"b":9}
 {"t":"input","tick":3423,"slot":0,"b":10}
 {"t":"input","tick":3427,"slot":0,"b":42}
@@ -2073,7 +2073,7 @@
 {"t":"input","tick":3473,"slot":4,"b":2}
 {"t":"input","tick":3474,"slot":0,"b":17}
 {"t":"input","tick":3475,"slot":0,"b":1}
-{"t":"hash","tick":3480,"h":"42802601a5a7b6d1"}
+{"t":"hash","tick":3480,"h":"42b83b91fd944bd2"}
 {"t":"input","tick":3481,"slot":0,"b":0}
 {"t":"input","tick":3485,"slot":7,"b":1}
 {"t":"input","tick":3488,"slot":4,"b":18}
@@ -2108,7 +2108,7 @@
 {"t":"input","tick":3539,"slot":0,"b":0}
 {"t":"input","tick":3539,"slot":4,"b":17}
 {"t":"input","tick":3540,"slot":4,"b":1}
-{"t":"hash","tick":3540,"h":"a1a604d4c460e8be"}
+{"t":"hash","tick":3540,"h":"4759d4e8d26a160d"}
 {"t":"input","tick":3541,"slot":4,"b":9}
 {"t":"input","tick":3550,"slot":0,"b":2}
 {"t":"input","tick":3553,"slot":0,"b":0}
@@ -2148,7 +2148,7 @@
 {"t":"input","tick":3599,"slot":4,"b":9}
 {"t":"input","tick":3600,"slot":3,"b":2}
 {"t":"input","tick":3600,"slot":4,"b":2}
-{"t":"hash","tick":3600,"h":"86fce30cfeada689"}
+{"t":"hash","tick":3600,"h":"3dd32c3c27c5dc95"}
 {"t":"input","tick":3601,"slot":4,"b":9}
 {"t":"input","tick":3601,"slot":5,"b":24}
 {"t":"input","tick":3602,"slot":3,"b":18}
@@ -2244,7 +2244,7 @@
 {"t":"input","tick":3655,"slot":4,"b":1}
 {"t":"input","tick":3659,"slot":0,"b":9}
 {"t":"input","tick":3660,"slot":4,"b":17}
-{"t":"hash","tick":3660,"h":"7002b9dcd13c0a16"}
+{"t":"hash","tick":3660,"h":"1c5641f67020dc7d"}
 {"t":"input","tick":3661,"slot":4,"b":1}
 {"t":"input","tick":3662,"slot":1,"b":1}
 {"t":"input","tick":3666,"slot":4,"b":17}
@@ -2293,7 +2293,7 @@
 {"t":"input","tick":3713,"slot":4,"b":1}
 {"t":"input","tick":3714,"slot":4,"b":9}
 {"t":"input","tick":3717,"slot":7,"b":2}
-{"t":"hash","tick":3720,"h":"e46e8c6f5fd84f26"}
+{"t":"hash","tick":3720,"h":"2879cd239358724b"}
 {"t":"input","tick":3722,"slot":6,"b":18}
 {"t":"ev","e":"kiln_claimed","tick":3722,"slot":0,"kiln":0,"team":"dusk"}
 {"t":"input","tick":3723,"slot":6,"b":2}
@@ -2332,7 +2332,7 @@
 {"t":"input","tick":3774,"slot":0,"b":1}
 {"t":"ev","e":"deposit_start","tick":3774,"slot":6}
 {"t":"ev","e":"deposit_start","tick":3778,"slot":2}
-{"t":"hash","tick":3780,"h":"9d7865d06f61d29d"}
+{"t":"hash","tick":3780,"h":"4f6811067aae2080"}
 {"t":"input","tick":3783,"slot":0,"b":17}
 {"t":"input","tick":3784,"slot":0,"b":1}
 {"t":"ev","e":"kiln_claimed","tick":3784,"slot":0,"kiln":1,"team":"dusk"}
@@ -2366,7 +2366,7 @@
 {"t":"input","tick":3834,"slot":6,"b":0}
 {"t":"input","tick":3835,"slot":4,"b":18}
 {"t":"input","tick":3836,"slot":4,"b":2}
-{"t":"hash","tick":3840,"h":"7ea522b20cc4bbdb"}
+{"t":"hash","tick":3840,"h":"d21f7454566b2af2"}
 {"t":"input","tick":3851,"slot":4,"b":18}
 {"t":"input","tick":3851,"slot":6,"b":1}
 {"t":"input","tick":3852,"slot":4,"b":2}
@@ -2387,7 +2387,7 @@
 {"t":"input","tick":3898,"slot":4,"b":1}
 {"t":"input","tick":3898,"slot":6,"b":17}
 {"t":"input","tick":3899,"slot":6,"b":1}
-{"t":"hash","tick":3900,"h":"3dd2e2a3cc83b2d9"}
+{"t":"hash","tick":3900,"h":"ba35c95197c5864d"}
 {"t":"input","tick":3908,"slot":3,"b":0}
 {"t":"input","tick":3913,"slot":4,"b":17}
 {"t":"input","tick":3914,"slot":4,"b":1}
@@ -2410,7 +2410,7 @@
 {"t":"ev","e":"seed_picked","tick":3958,"slot":2,"pod":-1}
 {"t":"ev","e":"deposit_start","tick":3959,"slot":2}
 {"t":"input","tick":3960,"slot":2,"b":1}
-{"t":"hash","tick":3960,"h":"8cea0eb344fa45f4"}
+{"t":"hash","tick":3960,"h":"ea9de295e6411623"}
 {"t":"input","tick":3964,"slot":4,"b":10}
 {"t":"input","tick":3967,"slot":0,"b":8}
 {"t":"input","tick":3968,"slot":4,"b":8}
@@ -2493,7 +2493,7 @@
 {"t":"input","tick":4019,"slot":0,"b":2}
 {"t":"input","tick":4019,"slot":2,"b":16}
 {"t":"input","tick":4020,"slot":2,"b":0}
-{"t":"hash","tick":4020,"h":"0152c2885320858c"}
+{"t":"hash","tick":4020,"h":"2ddb332e966bdad6"}
 {"t":"input","tick":4026,"slot":4,"b":0}
 {"t":"input","tick":4027,"slot":4,"b":16}
 {"t":"input","tick":4028,"slot":4,"b":0}
@@ -2523,7 +2523,7 @@
 {"t":"input","tick":4074,"slot":0,"b":10}
 {"t":"input","tick":4075,"slot":1,"b":24}
 {"t":"input","tick":4076,"slot":1,"b":0}
-{"t":"hash","tick":4080,"h":"7c85a11cc4dbb529"}
+{"t":"hash","tick":4080,"h":"f194369603693896"}
 {"t":"ev","e":"whiff","tick":4084,"slot":4}
 {"t":"input","tick":4085,"slot":4,"b":9}
 {"t":"input","tick":4086,"slot":4,"b":8}
@@ -2561,7 +2561,7 @@
 {"t":"input","tick":4132,"slot":2,"b":2}
 {"t":"input","tick":4135,"slot":4,"b":9}
 {"t":"input","tick":4138,"slot":0,"b":9}
-{"t":"hash","tick":4140,"h":"cee7a84a08e8af28"}
+{"t":"hash","tick":4140,"h":"08525e06ee12b834"}
 {"t":"input","tick":4141,"slot":4,"b":8}
 {"t":"input","tick":4142,"slot":4,"b":42}
 {"t":"ev","e":"dive","tick":4142,"slot":4}
@@ -2593,7 +2593,7 @@
 {"t":"input","tick":4191,"slot":5,"b":1}
 {"t":"input","tick":4195,"slot":7,"b":18}
 {"t":"input","tick":4196,"slot":7,"b":2}
-{"t":"hash","tick":4200,"h":"2782f10299738773"}
+{"t":"hash","tick":4200,"h":"c1b050e44d9aab1d"}
 {"t":"input","tick":4212,"slot":0,"b":1}
 {"t":"input","tick":4213,"slot":0,"b":17}
 {"t":"input","tick":4214,"slot":0,"b":1}
@@ -2618,7 +2618,7 @@
 {"t":"input","tick":4255,"slot":2,"b":0}
 {"t":"input","tick":4259,"slot":0,"b":18}
 {"t":"input","tick":4260,"slot":0,"b":10}
-{"t":"hash","tick":4260,"h":"966c3049ea3e281b"}
+{"t":"hash","tick":4260,"h":"2c3924efb1202274"}
 {"t":"input","tick":4268,"slot":2,"b":2}
 {"t":"input","tick":4280,"slot":2,"b":24}
 {"t":"input","tick":4281,"slot":2,"b":0}
@@ -2642,7 +2642,7 @@
 {"t":"input","tick":4316,"slot":1,"b":18}
 {"t":"input","tick":4316,"slot":5,"b":0}
 {"t":"input","tick":4317,"slot":1,"b":2}
-{"t":"hash","tick":4320,"h":"34ec8065030ee512"}
+{"t":"hash","tick":4320,"h":"17b8434787440073"}
 {"t":"input","tick":4323,"slot":0,"b":33}
 {"t":"ev","e":"dive","tick":4323,"slot":0}
 {"t":"input","tick":4324,"slot":0,"b":0}
@@ -2670,7 +2670,7 @@
 {"t":"input","tick":4379,"slot":0,"b":8}
 {"t":"input","tick":4379,"slot":2,"b":17}
 {"t":"input","tick":4380,"slot":2,"b":1}
-{"t":"hash","tick":4380,"h":"d6c47de7cd7697b8"}
+{"t":"hash","tick":4380,"h":"f3552b1d4e5cc82a"}
 {"t":"input","tick":4388,"slot":4,"b":10}
 {"t":"input","tick":4394,"slot":4,"b":2}
 {"t":"input","tick":4395,"slot":0,"b":9}
@@ -2711,7 +2711,7 @@
 {"t":"input","tick":4433,"slot":0,"b":16}
 {"t":"input","tick":4434,"slot":0,"b":0}
 {"t":"ev","e":"seed_picked","tick":4438,"slot":1,"pod":3}
-{"t":"hash","tick":4440,"h":"524a74ebf3e5a95e"}
+{"t":"hash","tick":4440,"h":"a5a731b54fdd02d0"}
 {"t":"input","tick":4441,"slot":4,"b":10}
 {"t":"input","tick":4442,"slot":0,"b":2}
 {"t":"input","tick":4444,"slot":4,"b":8}
@@ -2759,7 +2759,7 @@
 {"t":"input","tick":4499,"slot":4,"b":42}
 {"t":"ev","e":"dive","tick":4499,"slot":4}
 {"t":"input","tick":4500,"slot":4,"b":0}
-{"t":"hash","tick":4500,"h":"59552c280316156c"}
+{"t":"hash","tick":4500,"h":"997e45068a7c45e3"}
 {"t":"input","tick":4501,"slot":7,"b":2}
 {"t":"input","tick":4502,"slot":6,"b":1}
 {"t":"input","tick":4503,"slot":0,"b":17}
@@ -2804,7 +2804,7 @@
 {"t":"input","tick":4559,"slot":4,"b":1}
 {"t":"input","tick":4560,"slot":3,"b":2}
 {"t":"input","tick":4560,"slot":4,"b":10}
-{"t":"hash","tick":4560,"h":"93fb83efcf499427"}
+{"t":"hash","tick":4560,"h":"f97b211b331973dc"}
 {"t":"input","tick":4561,"slot":4,"b":1}
 {"t":"ev","e":"spawn","tick":4561,"slot":5}
 {"t":"input","tick":4562,"slot":4,"b":10}
@@ -2846,7 +2846,7 @@
 {"t":"ev","e":"dive","tick":4614,"slot":0}
 {"t":"input","tick":4615,"slot":0,"b":0}
 {"t":"input","tick":4617,"slot":1,"b":2}
-{"t":"hash","tick":4620,"h":"a21920cf93bf2dd8"}
+{"t":"hash","tick":4620,"h":"41f9bec5cc4284ff"}
 {"t":"ev","e":"whiff","tick":4628,"slot":0}
 {"t":"input","tick":4629,"slot":0,"b":10}
 {"t":"input","tick":4629,"slot":4,"b":10}
@@ -2885,7 +2885,7 @@
 {"t":"input","tick":4679,"slot":5,"b":0}
 {"t":"input","tick":4680,"slot":0,"b":17}
 {"t":"input","tick":4680,"slot":7,"b":0}
-{"t":"hash","tick":4680,"h":"be88ecc060fa20d1"}
+{"t":"hash","tick":4680,"h":"75d1db12328fb948"}
 {"t":"input","tick":4681,"slot":0,"b":1}
 {"t":"input","tick":4690,"slot":3,"b":1}
 {"t":"input","tick":4692,"slot":5,"b":1}
@@ -2903,7 +2903,7 @@
 {"t":"input","tick":4728,"slot":0,"b":17}
 {"t":"input","tick":4729,"slot":0,"b":1}
 {"t":"input","tick":4734,"slot":5,"b":1}
-{"t":"hash","tick":4740,"h":"56c3e7df14bf689f"}
+{"t":"hash","tick":4740,"h":"a3955d419ff1906c"}
 {"t":"input","tick":4744,"slot":0,"b":17}
 {"t":"input","tick":4745,"slot":0,"b":1}
 {"t":"ev","e":"beetle_mount","tick":4746,"slot":5}
@@ -2926,7 +2926,7 @@
 {"t":"input","tick":4785,"slot":3,"b":0}
 {"t":"input","tick":4793,"slot":0,"b":18}
 {"t":"input","tick":4794,"slot":0,"b":10}
-{"t":"hash","tick":4800,"h":"c566d160a8f96c64"}
+{"t":"hash","tick":4800,"h":"cd1b77c0231a8479"}
 {"t":"ev","e":"spawn","tick":4801,"slot":2}
 {"t":"input","tick":4803,"slot":2,"b":2}
 {"t":"input","tick":4810,"slot":2,"b":18}
@@ -2941,7 +2941,7 @@
 {"t":"input","tick":4833,"slot":0,"b":10}
 {"t":"input","tick":4853,"slot":0,"b":8}
 {"t":"input","tick":4860,"slot":0,"b":10}
-{"t":"hash","tick":4860,"h":"1c7cb0380e716a4a"}
+{"t":"hash","tick":4860,"h":"2b0443ce50e80cc5"}
 {"t":"input","tick":4862,"slot":1,"b":24}
 {"t":"input","tick":4863,"slot":1,"b":0}
 {"t":"input","tick":4865,"slot":0,"b":42}
@@ -2974,7 +2974,7 @@
 {"t":"input","tick":4914,"slot":6,"b":0}
 {"t":"input","tick":4917,"slot":6,"b":1}
 {"t":"input","tick":4920,"slot":0,"b":10}
-{"t":"hash","tick":4920,"h":"ef5e0f7fbb759291"}
+{"t":"hash","tick":4920,"h":"cfcfaadb869b334b"}
 {"t":"ev","e":"spawn","tick":4921,"slot":7}
 {"t":"input","tick":4923,"slot":7,"b":1}
 {"t":"input","tick":4925,"slot":7,"b":17}
@@ -3000,7 +3000,7 @@
 {"t":"input","tick":4975,"slot":1,"b":24}
 {"t":"input","tick":4976,"slot":1,"b":0}
 {"t":"input","tick":4979,"slot":1,"b":1}
-{"t":"hash","tick":4980,"h":"dcca2b5ec515cb4c"}
+{"t":"hash","tick":4980,"h":"24e949e69ed6c914"}
 {"t":"ev","e":"kill","tick":4983,"victim":6,"by":0,"cause":"dive","form":"glimmer","x":1357,"y":960}
 {"t":"input","tick":4987,"slot":0,"b":10}
 {"t":"input","tick":4989,"slot":1,"b":257}
@@ -3029,7 +3029,7 @@
 {"t":"input","tick":5034,"slot":4,"b":2}
 {"t":"input","tick":5036,"slot":3,"b":16}
 {"t":"input","tick":5037,"slot":3,"b":0}
-{"t":"hash","tick":5040,"h":"bd02a7f3bba60530"}
+{"t":"hash","tick":5040,"h":"b9542bb39d6c4c9b"}
 {"t":"input","tick":5041,"slot":4,"b":18}
 {"t":"input","tick":5042,"slot":0,"b":10}
 {"t":"input","tick":5042,"slot":2,"b":18}
@@ -3062,7 +3062,7 @@
 {"t":"input","tick":5098,"slot":4,"b":2}
 {"t":"input","tick":5099,"slot":4,"b":10}
 {"t":"input","tick":5100,"slot":5,"b":17}
-{"t":"hash","tick":5100,"h":"f821408a810a0342"}
+{"t":"hash","tick":5100,"h":"019726d05d2a402b"}
 {"t":"input","tick":5101,"slot":5,"b":1}
 {"t":"input","tick":5104,"slot":3,"b":24}
 {"t":"input","tick":5105,"slot":3,"b":0}
@@ -3088,7 +3088,7 @@
 {"t":"input","tick":5148,"slot":7,"b":24}
 {"t":"input","tick":5149,"slot":7,"b":0}
 {"t":"input","tick":5152,"slot":7,"b":1}
-{"t":"hash","tick":5160,"h":"ccc321fe5e0a26d8"}
+{"t":"hash","tick":5160,"h":"109998dad475b3ee"}
 {"t":"input","tick":5163,"slot":5,"b":24}
 {"t":"input","tick":5164,"slot":5,"b":0}
 {"t":"input","tick":5166,"slot":1,"b":18}
@@ -3107,7 +3107,7 @@
 {"t":"input","tick":5205,"slot":5,"b":24}
 {"t":"input","tick":5206,"slot":5,"b":0}
 {"t":"input","tick":5219,"slot":5,"b":1}
-{"t":"hash","tick":5220,"h":"1e9e55b9585715d7"}
+{"t":"hash","tick":5220,"h":"74f5cb2166af986e"}
 {"t":"input","tick":5222,"slot":3,"b":17}
 {"t":"input","tick":5223,"slot":3,"b":1}
 {"t":"input","tick":5223,"slot":6,"b":24}
@@ -3130,7 +3130,7 @@
 {"t":"ev","e":"beetle_mount","tick":5277,"slot":5}
 {"t":"input","tick":5279,"slot":4,"b":17}
 {"t":"input","tick":5280,"slot":4,"b":1}
-{"t":"hash","tick":5280,"h":"7e7043f61c5faa26"}
+{"t":"hash","tick":5280,"h":"6cca727846d30f85"}
 {"t":"input","tick":5281,"slot":1,"b":24}
 {"t":"input","tick":5282,"slot":1,"b":0}
 {"t":"input","tick":5285,"slot":1,"b":2}
@@ -3163,7 +3163,7 @@
 {"t":"ev","e":"dive","tick":5335,"slot":4}
 {"t":"input","tick":5336,"slot":4,"b":0}
 {"t":"ev","e":"ping_end","tick":5339,"slot":7,"team":"dawn","why":"answered"}
-{"t":"hash","tick":5340,"h":"f769bcc1662dd53f"}
+{"t":"hash","tick":5340,"h":"a0eb0317746e736c"}
 {"t":"input","tick":5342,"slot":0,"b":16}
 {"t":"input","tick":5343,"slot":0,"b":0}
 {"t":"input","tick":5349,"slot":0,"b":2}
@@ -3204,7 +3204,7 @@
 {"t":"input","tick":5387,"slot":4,"b":0}
 {"t":"input","tick":5396,"slot":0,"b":1}
 {"t":"ev","e":"whiff","tick":5400,"slot":4}
-{"t":"hash","tick":5400,"h":"df09726ebd6a06b0"}
+{"t":"hash","tick":5400,"h":"b9601140847f502b"}
 {"t":"input","tick":5401,"slot":0,"b":2}
 {"t":"input","tick":5401,"slot":4,"b":18}
 {"t":"input","tick":5402,"slot":4,"b":2}
@@ -3233,7 +3233,7 @@
 {"t":"input","tick":5443,"slot":0,"b":10}
 {"t":"input","tick":5455,"slot":6,"b":17}
 {"t":"input","tick":5456,"slot":6,"b":1}
-{"t":"hash","tick":5460,"h":"81bb7a9db73b0808"}
+{"t":"hash","tick":5460,"h":"087ed60bfcc2511c"}
 {"t":"input","tick":5475,"slot":2,"b":18}
 {"t":"input","tick":5476,"slot":2,"b":2}
 {"t":"ev","e":"seed_picked","tick":5478,"slot":2,"pod":5}
@@ -3248,7 +3248,7 @@
 {"t":"ev","e":"spawn","tick":5516,"slot":7}
 {"t":"input","tick":5518,"slot":7,"b":1}
 {"t":"input","tick":5520,"slot":7,"b":17}
-{"t":"hash","tick":5520,"h":"e6b919a08a9eebef"}
+{"t":"hash","tick":5520,"h":"710c7be8b453c9d2"}
 {"t":"input","tick":5521,"slot":7,"b":1}
 {"t":"ev","e":"kill","tick":5522,"victim":5,"by":0,"cause":"dive","form":"glimmer","x":1367,"y":960}
 {"t":"ev","e":"beetle_mount","tick":5523,"slot":1}
@@ -3272,7 +3272,7 @@
 {"t":"input","tick":5570,"slot":7,"b":1}
 {"t":"input","tick":5578,"slot":0,"b":1}
 {"t":"input","tick":5580,"slot":2,"b":17}
-{"t":"hash","tick":5580,"h":"de2cf060fca3e094"}
+{"t":"hash","tick":5580,"h":"e34eac3e18c1c1c9"}
 {"t":"input","tick":5581,"slot":2,"b":1}
 {"t":"input","tick":5586,"slot":0,"b":17}
 {"t":"ev","e":"deposit_start","tick":5586,"slot":2}
@@ -3294,7 +3294,7 @@
 {"t":"input","tick":5638,"slot":3,"b":0}
 {"t":"input","tick":5639,"slot":7,"b":24}
 {"t":"input","tick":5640,"slot":7,"b":0}
-{"t":"hash","tick":5640,"h":"07086da5fc5b210a"}
+{"t":"hash","tick":5640,"h":"dbcded359071e6cd"}
 {"t":"input","tick":5641,"slot":3,"b":2}
 {"t":"ev","e":"deposit","tick":5645,"slot":2,"team":"dusk","total":12}
 {"t":"input","tick":5646,"slot":2,"b":0}
@@ -3327,7 +3327,7 @@
 {"t":"input","tick":5697,"slot":4,"b":1}
 {"t":"input","tick":5699,"slot":3,"b":18}
 {"t":"input","tick":5700,"slot":3,"b":2}
-{"t":"hash","tick":5700,"h":"9b06a375bb132b00"}
+{"t":"hash","tick":5700,"h":"e43d4c77a124efcb"}
 {"t":"input","tick":5705,"slot":4,"b":0}
 {"t":"input","tick":5707,"slot":4,"b":8}
 {"t":"input","tick":5709,"slot":2,"b":24}
@@ -3354,7 +3354,7 @@
 {"t":"input","tick":5756,"slot":4,"b":8}
 {"t":"input","tick":5757,"slot":2,"b":0}
 {"t":"input","tick":5760,"slot":2,"b":1}
-{"t":"hash","tick":5760,"h":"444fd9c037434e54"}
+{"t":"hash","tick":5760,"h":"bbbbaa30d0edf7c7"}
 {"t":"input","tick":5766,"slot":4,"b":0}
 {"t":"input","tick":5767,"slot":4,"b":16}
 {"t":"input","tick":5768,"slot":4,"b":0}
@@ -3395,7 +3395,7 @@
 {"t":"input","tick":5819,"slot":4,"b":9}
 {"t":"input","tick":5820,"slot":2,"b":1}
 {"t":"input","tick":5820,"slot":4,"b":2}
-{"t":"hash","tick":5820,"h":"1cb999f7b7ab50c5"}
+{"t":"hash","tick":5820,"h":"4b495fd52e62ee06"}
 {"t":"input","tick":5821,"slot":4,"b":9}
 {"t":"input","tick":5822,"slot":4,"b":10}
 {"t":"input","tick":5823,"slot":4,"b":8}
@@ -3444,7 +3444,7 @@
 {"t":"input","tick":5880,"slot":0,"b":17}
 {"t":"input","tick":5880,"slot":3,"b":2}
 {"t":"input","tick":5880,"slot":4,"b":10}
-{"t":"hash","tick":5880,"h":"6843f4ba7040edb0"}
+{"t":"hash","tick":5880,"h":"b7cbc85a86f71dee"}
 {"t":"input","tick":5881,"slot":0,"b":1}
 {"t":"input","tick":5884,"slot":0,"b":10}
 {"t":"input","tick":5884,"slot":6,"b":17}
@@ -3484,7 +3484,7 @@
 {"t":"input","tick":5936,"slot":0,"b":1}
 {"t":"input","tick":5938,"slot":4,"b":10}
 {"t":"ev","e":"stone_lit","tick":5939,"stone":2,"team":"dawn"}
-{"t":"hash","tick":5940,"h":"7095427d51ab17d5"}
+{"t":"hash","tick":5940,"h":"a182902342a5dba4"}
 {"t":"input","tick":5942,"slot":0,"b":17}
 {"t":"input","tick":5942,"slot":5,"b":1}
 {"t":"input","tick":5942,"slot":7,"b":1}
@@ -3540,7 +3540,7 @@
 {"t":"input","tick":5999,"slot":5,"b":24}
 {"t":"input","tick":6000,"slot":5,"b":0}
 {"t":"input","tick":6000,"slot":7,"b":18}
-{"t":"hash","tick":6000,"h":"445e28e002547c9d"}
+{"t":"hash","tick":6000,"h":"96decd28dfa0e8d3"}
 {"t":"input","tick":6001,"slot":7,"b":2}
 {"t":"input","tick":6004,"slot":4,"b":18}
 {"t":"input","tick":6005,"slot":4,"b":9}
@@ -3559,7 +3559,7 @@
 {"t":"input","tick":6049,"slot":4,"b":8}
 {"t":"input","tick":6049,"slot":7,"b":18}
 {"t":"input","tick":6050,"slot":7,"b":2}
-{"t":"hash","tick":6060,"h":"fa0d76e445a524a5"}
+{"t":"hash","tick":6060,"h":"0e8b52f0327ca7dd"}
 {"t":"input","tick":6061,"slot":4,"b":9}
 {"t":"input","tick":6062,"slot":4,"b":8}
 {"t":"input","tick":6063,"slot":4,"b":41}
@@ -3589,7 +3589,7 @@
 {"t":"ev","e":"ping_end","tick":6105,"slot":3,"team":"dusk","why":"expired"}
 {"t":"input","tick":6117,"slot":0,"b":9}
 {"t":"input","tick":6120,"slot":0,"b":1}
-{"t":"hash","tick":6120,"h":"4786509d054e0f83"}
+{"t":"hash","tick":6120,"h":"c4b0c7fff4cb66ab"}
 {"t":"input","tick":6121,"slot":0,"b":17}
 {"t":"input","tick":6122,"slot":0,"b":1}
 {"t":"input","tick":6123,"slot":0,"b":9}
@@ -3634,7 +3634,7 @@
 {"t":"input","tick":6179,"slot":0,"b":42}
 {"t":"ev","e":"dive","tick":6179,"slot":0}
 {"t":"input","tick":6180,"slot":0,"b":0}
-{"t":"hash","tick":6180,"h":"e2e00a6199f1b306"}
+{"t":"hash","tick":6180,"h":"d9db81373d5b4e61"}
 {"t":"ev","e":"kill","tick":6184,"victim":5,"by":0,"cause":"dive","form":"glimmer","x":1619,"y":302}
 {"t":"input","tick":6185,"slot":5,"b":0}
 {"t":"input","tick":6187,"slot":4,"b":8}
@@ -3661,14 +3661,14 @@
 {"t":"ev","e":"wick_lost","tick":6229,"team":"dusk","left":2}
 {"t":"input","tick":6230,"slot":0,"b":0}
 {"t":"input","tick":6230,"slot":4,"b":0}
-{"t":"hash","tick":6240,"h":"c358a3b772ec4b5a"}
+{"t":"hash","tick":6240,"h":"250db655e3beaf6c"}
 {"t":"input","tick":6244,"slot":4,"b":9}
 {"t":"input","tick":6247,"slot":4,"b":17}
 {"t":"input","tick":6248,"slot":4,"b":1}
 {"t":"input","tick":6249,"slot":4,"b":9}
 {"t":"input","tick":6253,"slot":1,"b":18}
 {"t":"input","tick":6254,"slot":1,"b":2}
-{"t":"hash","tick":6300,"h":"59a939e0bb08128e"}
+{"t":"hash","tick":6300,"h":"f4876076f4db869c"}
 {"t":"ev","e":"kill","tick":6313,"victim":6,"by":2,"cause":"tug","form":"glimmer","x":1266,"y":960}
 {"t":"ev","e":"beetle_mount","tick":6313,"slot":2}
 {"t":"input","tick":6316,"slot":1,"b":1}
@@ -3689,7 +3689,7 @@
 {"t":"input","tick":6349,"slot":1,"b":1}
 {"t":"input","tick":6349,"slot":4,"b":0}
 {"t":"ev","e":"kill","tick":6354,"victim":2,"by":4,"cause":"dive","form":"glimmer","x":1256,"y":960}
-{"t":"hash","tick":6360,"h":"d00b316a898b6b21"}
+{"t":"hash","tick":6360,"h":"3ac6186266abfa70"}
 {"t":"input","tick":6363,"slot":4,"b":18}
 {"t":"input","tick":6364,"slot":4,"b":2}
 {"t":"input","tick":6370,"slot":3,"b":17}
@@ -3736,7 +3736,7 @@
 {"t":"input","tick":6419,"slot":7,"b":18}
 {"t":"input","tick":6420,"slot":5,"b":2}
 {"t":"input","tick":6420,"slot":7,"b":2}
-{"t":"hash","tick":6420,"h":"93e921ed521ae4fd"}
+{"t":"hash","tick":6420,"h":"8ef6b0c9ea154772"}
 {"t":"input","tick":6421,"slot":5,"b":18}
 {"t":"input","tick":6422,"slot":5,"b":2}
 {"t":"input","tick":6423,"slot":5,"b":18}
@@ -3793,7 +3793,7 @@
 {"t":"input","tick":6476,"slot":1,"b":18}
 {"t":"input","tick":6477,"slot":1,"b":2}
 {"t":"input","tick":6478,"slot":0,"b":9}
-{"t":"hash","tick":6480,"h":"2ff9316b35c520fa"}
+{"t":"hash","tick":6480,"h":"80cd84f3596666bc"}
 {"t":"input","tick":6485,"slot":7,"b":24}
 {"t":"input","tick":6486,"slot":7,"b":0}
 {"t":"input","tick":6489,"slot":7,"b":2}
@@ -3811,7 +3811,7 @@
 {"t":"input","tick":6539,"slot":2,"b":0}
 {"t":"input","tick":6540,"slot":4,"b":40}
 {"t":"ev","e":"dive","tick":6540,"slot":4}
-{"t":"hash","tick":6540,"h":"3342662928ae5736"}
+{"t":"hash","tick":6540,"h":"ef5ffbc71ff419ba"}
 {"t":"input","tick":6541,"slot":4,"b":0}
 {"t":"input","tick":6542,"slot":0,"b":9}
 {"t":"input","tick":6547,"slot":5,"b":24}
@@ -3844,7 +3844,7 @@
 {"t":"input","tick":6593,"slot":1,"b":16}
 {"t":"input","tick":6594,"slot":1,"b":0}
 {"t":"input","tick":6599,"slot":0,"b":0}
-{"t":"hash","tick":6600,"h":"3d7715aae268dc51"}
+{"t":"hash","tick":6600,"h":"691ed4b4c5c13d1e"}
 {"t":"input","tick":6601,"slot":1,"b":1}
 {"t":"input","tick":6602,"slot":4,"b":0}
 {"t":"input","tick":6605,"slot":4,"b":1}
@@ -3903,7 +3903,7 @@
 {"t":"input","tick":6658,"slot":4,"b":1}
 {"t":"input","tick":6659,"slot":4,"b":17}
 {"t":"input","tick":6660,"slot":4,"b":1}
-{"t":"hash","tick":6660,"h":"93d43ba6db92f616"}
+{"t":"hash","tick":6660,"h":"9e862e94c1164e11"}
 {"t":"input","tick":6662,"slot":0,"b":9}
 {"t":"input","tick":6669,"slot":2,"b":2}
 {"t":"input","tick":6672,"slot":4,"b":17}
@@ -3950,7 +3950,7 @@
 {"t":"input","tick":6719,"slot":0,"b":9}
 {"t":"input","tick":6719,"slot":3,"b":2}
 {"t":"input","tick":6720,"slot":4,"b":2}
-{"t":"hash","tick":6720,"h":"f246234ba2ec3b2e"}
+{"t":"hash","tick":6720,"h":"38dffc23475a2c19"}
 {"t":"input","tick":6724,"slot":1,"b":24}
 {"t":"input","tick":6725,"slot":1,"b":0}
 {"t":"input","tick":6728,"slot":1,"b":2}
@@ -3997,7 +3997,7 @@
 {"t":"input","tick":6777,"slot":0,"b":10}
 {"t":"input","tick":6777,"slot":4,"b":8}
 {"t":"input","tick":6779,"slot":4,"b":9}
-{"t":"hash","tick":6780,"h":"4ac62fd9673a1688"}
+{"t":"hash","tick":6780,"h":"0d31f22b6818078a"}
 {"t":"input","tick":6783,"slot":0,"b":9}
 {"t":"input","tick":6786,"slot":4,"b":10}
 {"t":"input","tick":6789,"slot":0,"b":0}
@@ -4041,7 +4041,7 @@
 {"t":"input","tick":6837,"slot":1,"b":1}
 {"t":"input","tick":6839,"slot":4,"b":9}
 {"t":"ev","e":"seed_picked","tick":6840,"slot":2,"pod":0}
-{"t":"hash","tick":6840,"h":"ed3ef36d13abf64e"}
+{"t":"hash","tick":6840,"h":"b98d3547176a06e7"}
 {"t":"input","tick":6841,"slot":0,"b":8}
 {"t":"input","tick":6841,"slot":2,"b":24}
 {"t":"input","tick":6842,"slot":2,"b":0}
@@ -4094,7 +4094,7 @@
 {"t":"input","tick":6899,"slot":0,"b":10}
 {"t":"input","tick":6899,"slot":4,"b":10}
 {"t":"input","tick":6900,"slot":4,"b":9}
-{"t":"hash","tick":6900,"h":"f0142c7ccd80a29c"}
+{"t":"hash","tick":6900,"h":"0e7ecad0f041f341"}
 {"t":"input","tick":6901,"slot":4,"b":10}
 {"t":"input","tick":6902,"slot":4,"b":9}
 {"t":"input","tick":6902,"slot":5,"b":24}
@@ -4175,7 +4175,7 @@
 {"t":"input","tick":6954,"slot":2,"b":2}
 {"t":"input","tick":6954,"slot":4,"b":9}
 {"t":"input","tick":6957,"slot":0,"b":9}
-{"t":"hash","tick":6960,"h":"63d3ebe76d1fb07d"}
+{"t":"hash","tick":6960,"h":"75d58fd723da4ec7"}
 {"t":"input","tick":6969,"slot":4,"b":17}
 {"t":"input","tick":6970,"slot":4,"b":1}
 {"t":"input","tick":6971,"slot":0,"b":10}
@@ -4208,7 +4208,7 @@
 {"t":"input","tick":7010,"slot":0,"b":10}
 {"t":"input","tick":7012,"slot":4,"b":9}
 {"t":"input","tick":7020,"slot":0,"b":2}
-{"t":"hash","tick":7020,"h":"0fb564e2b16cdfc3"}
+{"t":"hash","tick":7020,"h":"9c714726841c0315"}
 {"t":"input","tick":7022,"slot":0,"b":18}
 {"t":"input","tick":7023,"slot":0,"b":10}
 {"t":"input","tick":7023,"slot":4,"b":10}
@@ -4248,7 +4248,7 @@
 {"t":"input","tick":7080,"slot":4,"b":10}
 {"t":"ev","e":"kill","tick":7080,"victim":6,"by":2,"cause":"tug","form":"glimmer","x":1359,"y":960}
 {"t":"ev","e":"beetle_mount","tick":7080,"slot":2}
-{"t":"hash","tick":7080,"h":"97adaaef59c21023"}
+{"t":"hash","tick":7080,"h":"0db3e9c553ff454d"}
 {"t":"input","tick":7083,"slot":4,"b":2}
 {"t":"input","tick":7084,"slot":4,"b":34}
 {"t":"ev","e":"dive","tick":7084,"slot":4}
@@ -4270,7 +4270,7 @@
 {"t":"input","tick":7135,"slot":4,"b":1}
 {"t":"ev","e":"deposit","tick":7135,"slot":5,"team":"dawn","total":12}
 {"t":"input","tick":7136,"slot":5,"b":0}
-{"t":"hash","tick":7140,"h":"331ed3400d721e2a"}
+{"t":"hash","tick":7140,"h":"e02f9dccc6157dff"}
 {"t":"input","tick":7147,"slot":4,"b":17}
 {"t":"input","tick":7148,"slot":3,"b":24}
 {"t":"input","tick":7148,"slot":4,"b":1}
@@ -4296,7 +4296,7 @@
 {"t":"input","tick":7185,"slot":7,"b":1}
 {"t":"input","tick":7199,"slot":4,"b":2}
 {"t":"input","tick":7200,"slot":4,"b":18}
-{"t":"hash","tick":7200,"h":"011b00153e403af5"}
+{"t":"hash","tick":7200,"h":"dcc7f32f5ab8db95"}
 {"t":"input","tick":7201,"slot":4,"b":2}
 {"t":"input","tick":7207,"slot":5,"b":1}
 {"t":"input","tick":7213,"slot":1,"b":1}
@@ -4317,7 +4317,7 @@
 {"t":"input","tick":7257,"slot":1,"b":17}
 {"t":"ev","e":"seed_picked","tick":7257,"slot":5,"pod":6}
 {"t":"input","tick":7258,"slot":1,"b":1}
-{"t":"hash","tick":7260,"h":"ac5efa6958261f9a"}
+{"t":"hash","tick":7260,"h":"8ed62e4d4bce6e96"}
 {"t":"input","tick":7266,"slot":3,"b":17}
 {"t":"input","tick":7266,"slot":5,"b":2}
 {"t":"input","tick":7267,"slot":3,"b":1}
@@ -4343,7 +4343,7 @@
 {"t":"input","tick":7319,"slot":2,"b":2}
 {"t":"input","tick":7320,"slot":3,"b":17}
 {"t":"input","tick":7320,"slot":6,"b":24}
-{"t":"hash","tick":7320,"h":"3f23af1457706022"}
+{"t":"hash","tick":7320,"h":"f5fbdd969c3714df"}
 {"t":"input","tick":7321,"slot":3,"b":1}
 {"t":"input","tick":7321,"slot":6,"b":0}
 {"t":"input","tick":7323,"slot":4,"b":8}
@@ -4369,7 +4369,7 @@
 {"t":"input","tick":7374,"slot":2,"b":0}
 {"t":"input","tick":7376,"slot":3,"b":0}
 {"t":"input","tick":7380,"slot":0,"b":17}
-{"t":"hash","tick":7380,"h":"f9756ed17669bec8"}
+{"t":"hash","tick":7380,"h":"b3232085daa8e16c"}
 {"t":"input","tick":7381,"slot":0,"b":1}
 {"t":"input","tick":7381,"slot":2,"b":1}
 {"t":"input","tick":7381,"slot":4,"b":8}
@@ -4402,7 +4402,7 @@
 {"t":"input","tick":7438,"slot":0,"b":1}
 {"t":"input","tick":7438,"slot":7,"b":1}
 {"t":"input","tick":7440,"slot":0,"b":17}
-{"t":"hash","tick":7440,"h":"9e3ed085edf65653"}
+{"t":"hash","tick":7440,"h":"c2cbaf7913669425"}
 {"t":"input","tick":7441,"slot":0,"b":1}
 {"t":"input","tick":7442,"slot":5,"b":0}
 {"t":"input","tick":7443,"slot":4,"b":9}
@@ -4437,7 +4437,7 @@
 {"t":"ev","e":"spawn","tick":7487,"slot":1}
 {"t":"input","tick":7489,"slot":1,"b":2}
 {"t":"input","tick":7489,"slot":4,"b":10}
-{"t":"hash","tick":7500,"h":"96d87f8de0339057"}
+{"t":"hash","tick":7500,"h":"09c693e55b71d517"}
 {"t":"input","tick":7502,"slot":0,"b":17}
 {"t":"input","tick":7503,"slot":0,"b":33}
 {"t":"ev","e":"dive","tick":7503,"slot":0}
@@ -4473,7 +4473,7 @@
 {"t":"input","tick":7556,"slot":4,"b":18}
 {"t":"input","tick":7557,"slot":4,"b":2}
 {"t":"input","tick":7558,"slot":0,"b":10}
-{"t":"hash","tick":7560,"h":"d2fb380a9c3dbeea"}
+{"t":"hash","tick":7560,"h":"55c7ba8e63628a82"}
 {"t":"input","tick":7563,"slot":4,"b":0}
 {"t":"ev","e":"seed_picked","tick":7565,"slot":7,"pod":1}
 {"t":"input","tick":7566,"slot":7,"b":0}
@@ -4511,7 +4511,7 @@
 {"t":"input","tick":7611,"slot":4,"b":2}
 {"t":"input","tick":7614,"slot":4,"b":0}
 {"t":"input","tick":7618,"slot":4,"b":1}
-{"t":"hash","tick":7620,"h":"9875c7c84597d78a"}
+{"t":"hash","tick":7620,"h":"ca7c3544d74e0d71"}
 {"t":"ev","e":"seed_picked","tick":7624,"slot":1,"pod":3}
 {"t":"input","tick":7626,"slot":4,"b":17}
 {"t":"input","tick":7627,"slot":4,"b":0}
@@ -4556,7 +4556,7 @@
 {"t":"input","tick":7677,"slot":4,"b":9}
 {"t":"input","tick":7678,"slot":4,"b":10}
 {"t":"input","tick":7679,"slot":4,"b":9}
-{"t":"hash","tick":7680,"h":"4b376efc07f53013"}
+{"t":"hash","tick":7680,"h":"ad4830600d2e9e6c"}
 {"t":"input","tick":7682,"slot":0,"b":18}
 {"t":"input","tick":7683,"slot":0,"b":2}
 {"t":"input","tick":7683,"slot":4,"b":8}
@@ -4617,7 +4617,7 @@
 {"t":"input","tick":7736,"slot":5,"b":24}
 {"t":"input","tick":7737,"slot":4,"b":8}
 {"t":"input","tick":7737,"slot":5,"b":0}
-{"t":"hash","tick":7740,"h":"e9c6c80cde30e5f8"}
+{"t":"hash","tick":7740,"h":"2c2d783231ee2d25"}
 {"t":"input","tick":7744,"slot":6,"b":24}
 {"t":"input","tick":7745,"slot":6,"b":0}
 {"t":"input","tick":7746,"slot":0,"b":10}
@@ -4645,7 +4645,7 @@
 {"t":"input","tick":7797,"slot":4,"b":1}
 {"t":"input","tick":7800,"slot":0,"b":18}
 {"t":"input","tick":7800,"slot":7,"b":17}
-{"t":"hash","tick":7800,"h":"d6e4c04cfd5425a4"}
+{"t":"hash","tick":7800,"h":"79d9701880a1cef7"}
 {"t":"input","tick":7801,"slot":0,"b":2}
 {"t":"input","tick":7801,"slot":7,"b":1}
 {"t":"input","tick":7803,"slot":0,"b":34}
@@ -4680,7 +4680,7 @@
 {"t":"input","tick":7855,"slot":4,"b":10}
 {"t":"input","tick":7857,"slot":0,"b":17}
 {"t":"input","tick":7858,"slot":0,"b":1}
-{"t":"hash","tick":7860,"h":"a4ee27c8d5f8200b"}
+{"t":"hash","tick":7860,"h":"8adf7b54e8693095"}
 {"t":"input","tick":7863,"slot":0,"b":17}
 {"t":"input","tick":7863,"slot":4,"b":8}
 {"t":"input","tick":7864,"slot":0,"b":1}
@@ -4726,7 +4726,7 @@
 {"t":"input","tick":7919,"slot":4,"b":40}
 {"t":"ev","e":"dive","tick":7919,"slot":4}
 {"t":"input","tick":7920,"slot":4,"b":0}
-{"t":"hash","tick":7920,"h":"53f2f7e820225094"}
+{"t":"hash","tick":7920,"h":"2f1b4924ac9f1c5d"}
 {"t":"input","tick":7921,"slot":0,"b":37}
 {"t":"input","tick":7921,"slot":1,"b":24}
 {"t":"ev","e":"dive","tick":7921,"slot":0}
@@ -4765,7 +4765,7 @@
 {"t":"input","tick":7971,"slot":4,"b":1}
 {"t":"input","tick":7976,"slot":4,"b":17}
 {"t":"input","tick":7977,"slot":4,"b":1}
-{"t":"hash","tick":7980,"h":"a3fa6e0021a5302c"}
+{"t":"hash","tick":7980,"h":"3dabca7c3afdedae"}
 {"t":"input","tick":7981,"slot":0,"b":42}
 {"t":"input","tick":7981,"slot":1,"b":24}
 {"t":"ev","e":"dive","tick":7981,"slot":0}
@@ -4812,7 +4812,7 @@
 {"t":"input","tick":8032,"slot":0,"b":37}
 {"t":"ev","e":"dive","tick":8032,"slot":0}
 {"t":"input","tick":8033,"slot":0,"b":0}
-{"t":"hash","tick":8040,"h":"3840e09838d531bd"}
+{"t":"hash","tick":8040,"h":"b788420eb4ed8d25"}
 {"t":"ev","e":"whiff","tick":8043,"slot":4}
 {"t":"input","tick":8044,"slot":4,"b":10}
 {"t":"ev","e":"whiff","tick":8046,"slot":0}
@@ -4854,4 +4854,4 @@
 {"t":"ev","e":"kill","tick":8087,"victim":4,"by":0,"cause":"dive","form":"matriarch","x":1420,"y":230}
 {"t":"ev","e":"wick_lost","tick":8087,"team":"dawn","left":0}
 {"t":"ev","e":"win","tick":8087,"team":"dusk","by":"snuff"}
-{"t":"end","tick":8087,"winner":"dusk","by":"snuff","hash":"aadaa2e0442a0e58"}
+{"t":"end","tick":8087,"winner":"dusk","by":"snuff","hash":"9b2b2e4c6792cc76"}

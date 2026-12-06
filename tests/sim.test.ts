@@ -435,3 +435,41 @@ test('flyers do not get pinned under the lip of a wall (Hollow Oak trunk)', asyn
     assert.ok(reached >= 0, `${form} from x ${x} never reached the top moonstone (stuck at ${p.x / 256},${p.y / 256})`);
   }
 });
+
+test('Embers attack in 8 directions: a Lance thrust and a Flare bolt hit along every held direction', async () => {
+  const { lineup } = await import('../src/net/match');
+  const w = makeWorld();
+  const slots = lineup(4, 2, []);
+  const dirs: [number, number, number][] = [[B.R, 1, 0], [B.L, -1, 0], [B.U, 0, -1], [B.D, 0, 1], [B.R | B.U, 1, -1], [B.R | B.D, 1, 1], [B.L | B.U, -1, -1], [B.L | B.D, -1, 1]];
+  for (const form of ['lance', 'flare'] as const) for (const [mask, ax, ay] of dirs) {
+    const s = createState(w, slots, 7);
+    const me = s.players.find((p) => p.team === 0)!, foe = s.players.find((p) => p.team === 1)!;
+    for (const p of s.players) if (p !== me && p !== foe) { p.alive = false; p.respawn = 0; }
+    me.form = form; me.shield = 0; foe.shield = 0;
+    // the foe sits along the aim line, centre to centre, a little past the Lance's reach for a Flare
+    const d = form === 'lance' ? 40 : 120;
+    me.x = 960 * 256; me.y = 380 * 256;
+    foe.x = me.x + ax * d * 256; foe.y = me.y + ay * d * 256 + (26 - 22) / 2 * 256;
+    let killed = false;
+    for (let i = 0; i < 40 && !killed; i++) {
+      const m = new Array(slots.length).fill(0);
+      m[me.slot] = i === 0 ? mask | B.ACT : 0;
+      me.y = 380 * 256; me.vy = 0; foe.vy = 0; foe.vx = 0; // hold both still in the air
+      for (const e of step(s, m, w)) if (e.e === 'kill' && e.victim === foe.slot) killed = true;
+    }
+    assert.ok(killed, `${form} aimed ${ax},${ay} did not hit`);
+    // and the opposite side is safe
+    const s2 = createState(w, slots, 7);
+    const me2 = s2.players.find((p) => p.team === 0)!, foe2 = s2.players.find((p) => p.team === 1)!;
+    for (const p of s2.players) if (p !== me2 && p !== foe2) { p.alive = false; p.respawn = 0; }
+    me2.form = form; me2.shield = 0; foe2.shield = 0; me2.x = 960 * 256; me2.y = 380 * 256;
+    foe2.x = me2.x - ax * d * 256; foe2.y = me2.y - ay * d * 256;
+    let hit2 = false;
+    for (let i = 0; i < 40; i++) {
+      const m = new Array(slots.length).fill(0); m[me2.slot] = i === 0 ? mask | B.ACT : 0;
+      me2.y = 380 * 256; me2.vy = 0; foe2.vy = 0; foe2.vx = 0;
+      for (const e of step(s2, m, w)) if (e.e === 'kill' && e.victim === foe2.slot) hit2 = true;
+    }
+    assert.ok(!hit2, `${form} aimed ${ax},${ay} hit behind itself`);
+  }
+});

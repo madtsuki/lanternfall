@@ -13,7 +13,31 @@
   "kind": "wav",
   "group": "audio",
   "desc": "Wing flap (Matriarch/Ember)",
-  "seconds": 0.12
+  "seconds": 0.16
+ },
+ {
+  "id": "audio.sfx.flap_2",
+  "path": "audio/sfx/flap_2.wav",
+  "kind": "wav",
+  "group": "audio",
+  "desc": "Wing flap variant",
+  "seconds": 0.15
+ },
+ {
+  "id": "audio.sfx.flap_3",
+  "path": "audio/sfx/flap_3.wav",
+  "kind": "wav",
+  "group": "audio",
+  "desc": "Wing flap variant",
+  "seconds": 0.17
+ },
+ {
+  "id": "audio.sfx.flap_4",
+  "path": "audio/sfx/flap_4.wav",
+  "kind": "wav",
+  "group": "audio",
+  "desc": "Wing flap variant",
+  "seconds": 0.14
  },
  {
   "id": "audio.sfx.seed_pickup",

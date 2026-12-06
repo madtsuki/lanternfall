@@ -1,6 +1,6 @@
 // PixiJS renderer. Reads State only (AGENTS.md §3): never writes it.
 import { Application, Assets, Container, Sprite, Graphics, Texture, Text } from 'pixi.js';
-import { State, Player, Ev, TEAM, isDark, visibleTo, dims } from '../sim/sim';
+import { State, Player, Ev, TEAM, isDark, visibleTo, dims, lanceBoxOf } from '../sim/sim';
 import { World, FP, TILE, WIDTH, wdx } from '../sim/world';
 
 export interface Asset { id: string; path: string; kind: string; w?: number; h?: number; pivot?: [number, number]; worldScale?: number; group?: string; desc?: string; team?: string }
@@ -238,6 +238,11 @@ export class Renderer {
       sp.scale.set(p.facing * sc, sc);
       const bob = p.onGround && p.vx !== 0 && p.form !== 'matriarch' ? -Math.abs(Math.sin(s.tick / 4)) * 2 : 0;
       sp.position.set(((ix / FP) % 1920 + 1920) % 1920, iy / FP + bob);
+      // an Ember's 8-way thrust or shot tilts the body toward its aim, turning about its centre
+      const aiming = (p.form === 'lance' && p.strike > 0) || (p.form === 'flare' && id.endsWith('_shoot'));
+      const rot = aiming && p.aimY ? p.aimY * p.facing * (p.aimX ? Math.PI / 4 : Math.PI / 2) : 0;
+      sp.rotation = rot;
+      if (rot) { const c = px(dims(p.form)[1]) / 2; sp.x -= c * Math.sin(rot); sp.y += c * Math.cos(rot) - c; }
       sp.alpha = p.shield > 0 ? (s.tick >> 2) & 1 ? 0.35 : 0.9 : 1;
       // inside a kiln: flickers warm while it transforms (and can still be hit)
       sp.tint = p.tug ? 0xffd0d0 : p.kiln >= 0 ? ((s.tick >> 3) & 1 ? 0xffe08a : 0xffffff) : 0xffffff;
@@ -269,7 +274,7 @@ export class Renderer {
 
     // bolts & loose seeds (pooled)
     this.pool(this.bolts, s.bolts.length, (i) => this.spr(`fx.flare_bolt_${TEAM[s.bolts[i].team]}`));
-    s.bolts.forEach((b, i) => { const sp = this.bolts[i]; this.setTex(sp, `fx.flare_bolt_${TEAM[b.team]}`); sp.anchor.set(0.8, 0.5); sp.position.set(px(b.x), px(b.y)); sp.scale.x = b.vx > 0 ? 1 : -1; });
+    s.bolts.forEach((b, i) => { const sp = this.bolts[i]; this.setTex(sp, `fx.flare_bolt_${TEAM[b.team]}`); sp.anchor.set(0.8, 0.5); sp.position.set(px(b.x), px(b.y)); sp.rotation = Math.atan2(b.vy, b.vx); });
     this.pool(this.loose, s.loose.length, () => this.spr('world.glowseed', 1.2));
     s.loose.forEach((sd, i) => { const sp = this.loose[i]; sp.anchor.set(0.5, 1); sp.position.set(px(sd.x), px(sd.y)); });
 
@@ -293,7 +298,7 @@ export class Renderer {
         if (!p.alive) continue;
         const [hw, h] = dims(p.form);
         dg.rect(px(p.x - hw), px(p.y - h), px(hw * 2), px(h)).stroke({ width: 2, color: TEAM_COL[p.team] });
-        if (p.form === 'lance' && p.strike > 0) dg.rect(px(p.x) + (p.facing > 0 ? px(hw) : -px(hw) - px(t.lReach)), px(p.y - h), px(t.lReach), px(h)).stroke({ width: 2, color: 0xff3355 });
+        if (p.form === 'lance' && p.strike > 0) { const [lx, ly, lw, lh] = lanceBoxOf(w, p.form, p.x, p.y, p.aimX, p.aimY); dg.rect(px(lx - lw), px(ly - lh), px(lw * 2), px(lh)).stroke({ width: 2, color: 0xff3355 }); }
       }
       for (let c = 0; c <= 48; c++) dg.moveTo(c * 40, 0).lineTo(c * 40, 1080).stroke({ width: 1, color: 0xffffff, alpha: 0.06 });
       void TILE;

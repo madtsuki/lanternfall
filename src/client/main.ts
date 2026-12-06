@@ -21,7 +21,7 @@ const BASE = import.meta.env.BASE_URL;
 for (const el of document.querySelectorAll<HTMLElement>('.build-label')) { el.textContent = `v${BUILD_LABEL}`; el.title = `commit ${GIT_COMMIT}`; }
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 /** on-screen buttons only while a human is playing, never over menus */
-const syncTouch = () => { $('#touch').hidden = !(TOUCH && !attract && settings.mode !== 'watch' && $('#menu').hidden && $('#pause').hidden && $('#end').hidden); };
+const syncTouch = () => { $('#touch').hidden = !(TOUCH && !attract && settings.mode !== 'watch' && $('#menu').hidden && $('#pause').hidden && $('#end').hidden && $('#lobby').hidden); };
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T;
 const TICK_MS = 1000 / 60;
 const COUNTDOWN = 180;
@@ -53,6 +53,10 @@ let match: Game | null = null;
 let net: NetClient | null = null;
 let netSize = 3;
 let endPending = false;
+/** Rematch pressed while the relay was still closing the last match: start as soon as the room is free */
+let rematchWanted = false;
+/** this screen joined a running match and is replaying it to catch up: no sounds, toasts or tips until it has */
+let catching = false;
 const isOnline = () => !!net && !!match && match === net.session;
 const session = () => match as RollbackSession;
 /** VITE_RELAY_URL if set; under vite dev (or from a file) the relay on :8787 of the same host; otherwise this page's own origin,
@@ -120,6 +124,7 @@ function bindMenu() {
   document.querySelectorAll<HTMLButtonElement>('[data-act]').forEach((b) => b.addEventListener('click', () => act(b.dataset.act!, b)));
   input.onKey = (code) => {
     if (code === 'Escape' && !$('#report').hidden) { closeReport(); return; }
+    if (code === 'Escape' && !$('#lobby').hidden && isOnline() && !session().ended) { act('resumeMatch'); return; }
     if (code === 'Escape' && match && !attract) { if (endShown) return; paused ? act('resume') : pause(); }
     if (code === 'F1') { ren.debug = !ren.debug; $('#debug').hidden = !ren.debug; }
     if (code === 'F8' && match && !attract && locals[0]) openReport();
@@ -166,9 +171,19 @@ function act(a: string, btn?: HTMLButtonElement) {
   if (a === 'resume') { paused = false; $('#pause').hidden = true; last = performance.now(); }
   if (a === 'restart') {
     $('#pause').hidden = true; $('#end').hidden = true;
-    if (net && match === net.session) { paused = false; startAttract(); openLobby(); }
+    if (net && match === net.session) { // same room, same slots, same map: anyone can start it
+      paused = false; rematchWanted = true; startAttract(net.room?.map); openLobby(); netMsg('Starting the rematch…'); tryRematch();
+    }
     else startMatch();
   }
+  if (a === 'roomOpen' && net) {
+    $('#pause').hidden = true; $('#end').hidden = true; paused = false;
+    if (isOnline() && session().ended) startAttract(net.room?.map); // the match is over: preview the room's map behind the lobby
+    openLobby();
+  }
+  if (a === 'resumeMatch') { $('#lobby').hidden = true; $('#hud').hidden = false; last = performance.now(); }
+  if (a === 'swapTeams') net?.arrange('swap');
+  if (a === 'shuffle') net?.arrange('shuffle');
   if (a === 'menu') { $('#pause').hidden = true; $('#end').hidden = true; paused = false; net?.close(); net = null; startAttract(); showMenu(); }
   if (a === 'report') openReport();
   if (a === 'reportCancel') closeReport();
@@ -258,6 +273,16 @@ function frame(now: number) {
   if (hold) acc = 0;
   if (steps && isOnline() && session().catchUp()) steps++;
   for (let i = 0; i < steps * (attract ? 1 : speed); i++) tick();
+  // joined mid-match: replay the match so far as fast as this device allows, ~30 ms a frame
+  if (isOnline() && countdown === 0 && session().behind() > 30) {
+    if (!catching) { catching = true; banner('Catching up…'); }
+    const t0 = performance.now();
+    while (session().behind() > 0 && performance.now() - t0 < 30) tick();
+  } else if (catching && isOnline() && session().behind() === 0) {
+    catching = false; banner('');
+    if ($('#lobby').hidden) toast('Caught up. Pause, then Room: change slot to take over a bot.');
+    else netMsg('Caught up with the match. Tap a bot to take it over, or Back to match to watch.');
+  }
   ren.draw(match.s, paused ? 1 : acc / TICK_MS, viewerTeam);
   hud();
   syncTouch();
@@ -282,9 +307,9 @@ function tick() {
   const masks = new Map(locals.map((l) => [l.slot, paused || typing ? 0 : input.read(l.devs)]));
   input.endTick();
   const ev = m.tick((slot) => masks.get(slot) ?? (phoneSlots.has(slot) ? padMask(slot) : 0));
-  ren.events(ev, m.s);
+  if (!catching) ren.events(ev, m.s);
   if (online && phoneSlots.size) padFeedback(ev);
-  if (!attract) {
+  if (!attract && !catching) {
     sfx.events(ev, new Set(locals.map((l) => l.slot)), viewerTeam < 0 ? null : m.s.winner === viewerTeam);
     narrate(ev);
     tipsForTick();
@@ -429,7 +454,8 @@ function showEnd() {
     <tr><th>Moonstones lit</th><td>${stones[0]}</td><td>${stones[1]}</td></tr>
     <tr><th>Wicks left</th><td>${s.wicks[0]}</td><td>${s.wicks[1]}</td></tr>`;
   resetButtons();
-  $('#endNote').textContent = isOnline() ? 'Rematch takes everyone back to the room.' : '';
+  $('#lobby').hidden = true; // the match may end while this screen has the room open over it
+  $('#endNote').textContent = isOnline() ? 'Rematch starts again with the same map and positions, for everyone in the room.' : '';
   $('#end').hidden = false;
 }
 
@@ -535,16 +561,20 @@ function connect(): NetClient {
   netMsg('Connecting…');
   c.onRoom = (r) => {
     if (net !== c) return;
-    netMsg('');
-    if (isOnline() && !session().ended) roomPlayers(r); else renderRoom();
+    if (!rematchWanted) netMsg('');
+    if (isOnline() && !session().ended) { roomPlayers(r); if (!$('#lobby').hidden) renderRoom(); } else renderRoom();
+    tryRematch();
   };
-  c.onStart = (s) => {
+  c.onStart = (s, _mine, late) => {
     if (net !== c) return;
-    attract = false; endShown = false; paused = false; speed = 1;
-    $('#lobby').hidden = true; $('#menu').hidden = true; $('#end').hidden = true; $('#pause').hidden = true; $('#hud').hidden = false;
+    attract = false; endShown = false; paused = false; speed = 1; rematchWanted = false; catching = false;
+    $('#menu').hidden = true; $('#end').hidden = true; $('#pause').hidden = true;
+    // a screen joining mid-match stays in the room view (the match catches up behind it) so its players can take over a bot
+    $('#lobby').hidden = !late; $('#hud').hidden = late;
     padHeld.clear(); padTap.clear(); padSent.clear(); padBuzz.clear();
     roomPlayers(c.room!);
-    begin(s, COUNTDOWN);
+    begin(s, late ? 0 : COUNTDOWN);
+    if (late) { netMsg(''); renderRoom(); }
     ren.labels = c.room!.slots.map((sl) => sl.owner ?? null);
   };
   c.onPad = (slot, b) => { padHeld.set(slot, b); padTap.set(slot, (padTap.get(slot) ?? 0) | b); };
@@ -555,6 +585,14 @@ function connect(): NetClient {
   c.onDesync = (tick) => toast(`Desync at tick ${tick}: saved on the relay for debugging.`);
   c.onSaved = (what) => { if (what === 'report') toast('The relay saved your report.'); };
   return c;
+}
+
+/** Rematch: start once the relay has closed the last match (it does so when every input up to the win is in) */
+function tryRematch() {
+  const r = net?.room;
+  if (!rematchWanted || !r || r.playing) return;
+  rematchWanted = false;
+  if (r.slots.some((x) => x.owner)) net!.start(); else netMsg('Take a slot, or scan with a phone, to start.');
 }
 
 /** this screen's players: keyboard and gamepad players get devices, phone players get their phone's buttons */
@@ -598,17 +636,28 @@ function renderRoom() {
   const you = store.get('name', 'Player');
   if (!seatName) seatName = you;
   const moving = mine.some(({ sl }) => sl.owner === seatName);
-  $('#seatHint').textContent = !mine.length
+  $('#seatHint').textContent = r.playing ? `A match is on: tap a bot to take it over as ${seatName} right now, or tap your slot to give it back to its bot. Map, size and positions change after the match.` : !mine.length
     ? `Tap a free slot to play on this screen as ${seatName}. With no players here, this screen just shows the match (a TV).`
     : `On this screen: ${mine.map(({ sl }, k) => `${sl.owner} (${DEVICE_NAME(k, mine.length)})`).join(', ')}. Tap a free slot to ${moving ? 'move' : 'seat'} ${seatName}; tap a player's slot to give it back.`;
   $('[data-act=watchOnly]').hidden = !mine.length;
   $('#roomScreens').textContent = `Screens: ${r.displays.map((d) => `${d.label}${d.me ? ' (this one)' : ''}`).join(', ')} · Phones: ${r.players.join(', ') || 'none yet'}`;
-  document.querySelectorAll<HTMLButtonElement>('[data-net=roomSize] button').forEach((b) => { b.disabled = false; b.setAttribute('aria-pressed', String(Number(b.dataset.v) === r.size)); });
-  document.querySelectorAll<HTMLButtonElement>('[data-net=roomMap] button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === r.map)));
-  previewMap(r.map);
+  // map, size and positions change between matches; mid-match only taking over a bot (or giving a slot back) does
+  const live = r.playing;
+  const watching = isOnline() && !session().ended; // this screen runs the match that is on
+  document.querySelectorAll<HTMLButtonElement>('[data-net=roomSize] button').forEach((b) => { b.disabled = live; b.setAttribute('aria-pressed', String(Number(b.dataset.v) === r.size)); });
+  document.querySelectorAll<HTMLButtonElement>('[data-net=roomMap] button').forEach((b) => { b.disabled = live; b.setAttribute('aria-pressed', String(b.dataset.v === r.map)); });
+  document.querySelectorAll<HTMLButtonElement>('#arrangeRow button').forEach((b) => { b.disabled = live || r.slots.filter((x) => x.owner).length === 0; });
+  if (!watching) previewMap(r.map);
   const start = $<HTMLButtonElement>('#netStart');
-  start.disabled = !r.slots.some((s) => s.owner);
-  start.textContent = start.disabled ? 'Take a slot, or scan with a phone, to start' : 'Start match';
+  if (live) {
+    start.disabled = !watching;
+    start.textContent = watching ? 'Back to match' : 'A match is on: joining it…';
+    start.dataset.act = 'resumeMatch';
+  } else {
+    start.disabled = !r.slots.some((s) => s.owner);
+    start.textContent = start.disabled ? 'Take a slot, or scan with a phone, to start' : 'Start match';
+    start.dataset.act = 'netStart';
+  }
   if (['localhost', '127.0.0.1'].includes(location.hostname) && !r.lan) netMsg('The relay found no local network address, so phones may not reach this page.');
 }
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

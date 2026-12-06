@@ -34,7 +34,7 @@ export function compileTuning(t: TuningJson) {
     sRun: fp(t.gossamer.run), sGlide: fp(t.gossamer.glideMaxFall),
     eRun: fp(t.ember.run), eRunSwift: fp(t.ember.swiftRun), eRunCarry: fp(t.ember.carryRun), eRunSwiftCarry: fp(t.ember.swiftCarryRun), eFlap: fp(t.ember.flapVel), eGrav: fp(t.ember.gravity), eMaxFall: fp(t.ember.maxFall),
     lReach: fp(t.lance.reach), lCd: t.lance.cooldownTicks, lBounce: fp(t.lance.clashBounce), strikeTicks: 10, lSnap: t.lance.snapTicks,
-    fSpeed: fp(t.flare.boltSpeed), fTtl: Math.round(t.flare.boltRange / t.flare.boltSpeed), fRecharge: t.flare.rechargeTicks,
+    fSpeed: fp(t.flare.boltSpeed), fSpeedDiag: fp(t.flare.boltSpeed * 0.7071), fTtl: Math.round(t.flare.boltRange / t.flare.boltSpeed), fRecharge: t.flare.rechargeTicks,
     mRun: fp(t.matriarch.run), mFlap: fp(t.matriarch.flapVel), mGrav: fp(t.matriarch.gravity), mMaxFall: fp(t.ember.maxFall),
     mDive: fp(t.matriarch.diveSpeed), mDiveDiag: fp(t.matriarch.diveSpeed * 0.7071), mDiveTicks: t.matriarch.diveTicks,
     mDiveCd: t.matriarch.diveCooldownTicks, mDiveReach: fp(t.matriarch.diveReachBonus), wicks: t.matriarch.wicks, mRespawn: t.matriarch.respawnTicks,

@@ -10,7 +10,7 @@ import { randomInt, randomBytes } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
 import { WebSocketServer, WebSocket } from 'ws';
 import { Match, lineup, SlotSpec } from '../../src/net/match';
-import { C2S, S2C, Kind, LobbySlot, DEFAULT_DELAY, HANDOVER_MARGIN, ROOM_ALPHABET, PROTOCOL } from '../../src/net/protocol';
+import { C2S, S2C, Kind, LobbySlot, Past, DEFAULT_DELAY, HANDOVER_MARGIN, ROOM_ALPHABET, PROTOCOL } from '../../src/net/protocol';
 import type { Team } from '../../src/sim/sim';
 import { MAPS, DEFAULT_MAP } from '../../src/sim/world';
 import { prune } from './retention';
@@ -181,6 +181,32 @@ function start(r: Room) {
   r.broadcastLobby();
 }
 
+/** a screen joins a running match: it gets the header, every handover and every human input the relay holds, and replays
+ *  them to catch up. From then on it gets every 'in' like the others; it holds no slots until it claims one. */
+function lateStart(r: Room, d: Client) {
+  const L = r.live!; const { m } = L;
+  const runs = L.inp.map((inp) => {
+    const out: [number, number, number][] = [];
+    for (let t = 1; t < inp.length; t++) {
+      const b = inp[t]; if (b === undefined) continue;
+      const last = out[out.length - 1];
+      if (last && last[0] + last[1] === t && last[2] === b) last[1]++; else out.push([t, 1, b]);
+    }
+    return out;
+  });
+  const past: Past = { hand: m.handovers.all.map((h) => ({ ...h })), runs, at: Math.max(L.clock, m.s.tick, ...L.newest) };
+  send(d, { t: 'start', header: m.header, mine: [], delay: DEFAULT_DELAY, past });
+}
+
+/** between matches: swap the teams (each player keeps their role), or shuffle every player into random slots */
+function arrange(r: Room, how: 'swap' | 'shuffle') {
+  const n = r.size, old = r.claims;
+  if (how === 'swap') { r.claims = old.map((_, i) => old[i < n ? i + n : i - n]); return; }
+  const next = [...old];
+  for (let i = next.length - 1; i > 0; i--) { const j = randomInt(i + 1); [next[i], next[j]] = [next[j], next[i]]; }
+  r.claims = next;
+}
+
 /** step the canonical match as far as every human input allows (and, with no humans, as far as the displays are) */
 function advance(r: Room) {
   const L = r.live!; const { m } = L;
@@ -237,12 +263,13 @@ function onMessage(c: Client, raw: string) {
       const room = rooms.get(String(m.room ?? '').toUpperCase().trim());
       if (!room) return err(c, 'No room with that code.');
       const kind: Kind = m.as === 'phone' ? 'phone' : 'display';
-      if (kind === 'display' && room.live) return err(c, 'A match is on. Join from a phone now, or join this screen after the match.');
       if (room.members.length >= 16) return err(c, 'That room is full.');
       leave(c); c.name = cleanName(m.name); c.kind = kind;
       if (kind === 'display') { c.id = room.nextId++; c.attach = null; }
       else { c.id = 0; c.attach = room.displays.find((d) => d.id === m.display) ?? room.host; }
-      room.members.push(c); c.room = room; room.broadcastLobby(); return;
+      room.members.push(c); c.room = room; room.broadcastLobby();
+      if (kind === 'display' && room.live) lateStart(room, c); // a screen joining mid-match rebuilds it from the input log, then watches
+      return;
     }
     case 'claim': {
       if (!r) return;
@@ -257,6 +284,7 @@ function onMessage(c: Client, raw: string) {
       if (r.live) advance(r);
       r.broadcastLobby(); return;
     }
+    case 'arrange': if (r && !r.live && (m.how === 'swap' || m.how === 'shuffle')) { arrange(r, m.how); r.broadcastLobby(); } return;
     case 'size': if (r && !r.live) { r.resize(m.size); r.broadcastLobby(); } return;
     case 'map': if (r && !r.live && typeof m.map === 'string' && MAPS[m.map]) { r.map = m.map; r.broadcastLobby(); } return;
     case 'start': if (r && !r.live) start(r); return;

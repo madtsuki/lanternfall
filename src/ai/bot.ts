@@ -1,8 +1,8 @@
 // Bot players. A bot reads the State (filtered by visibleTo, unless cheatVision) and returns an input mask,
 // exactly like a human controller. Personality = what it wants; skill tier = how fast and precisely it acts.
 import botsJson from '../../data/bots.json';
-import { World, TILE, FP, fp, fdiv, tileAt, isSolid, wdx, wdy, FLOOR } from '../sim/world';
-import { B, State, Player, dims, isWalker, visibleTo, progress, onPlatform } from '../sim/sim';
+import { World, TILE, FP, fp, fdiv, tileAt, isSolid, wdx, wdy, FLOOR, boxHit, boxHitY } from '../sim/world';
+import { B, State, Player, dims, isWalker, visibleTo, progress, onPlatform, lanceBoxOf } from '../sim/sim';
 import { Nav, Navs, navsFor, nodeFor, nodeNear, route, actMask, Edge, simulateFrom } from './nav';
 import { flyWaypoint } from './flynav';
 
@@ -343,22 +343,30 @@ export class Bot {
     const q = s.players[g.target];
     if (!q.alive) { this.think = 0; return 0; }
     const dx = wdx(me.x, q.x), side = dx >= 0 ? 1 : -1;
-    const [hw] = dims(me.form);
+    const [, h] = dims(me.form), [qhw, qh] = dims(q.form);
+    // attacks aim 8 ways: the held directions on the press tick pick the line
+    const aimMask = (ax: number, ay: number) => (ax > 0 ? B.R : ax < 0 ? B.L : 0) | (ay > 0 ? B.D : ay < 0 ? B.U : 0);
+    const dyc = wdy(w.map, me.y - (h >> 1), q.y - (qh >> 1)); // centre to centre
     if (me.form === 'lance') {
       const ty = q.y + this.noise[1];
       let m = this.fly(w, me, q.x - side * fp(30) + this.noise[0], ty);
-      if (Math.abs(dx) < w.tun.lReach + hw + fp(14) && Math.abs(me.y - q.y) < fp(24) && me.cd === 0) {
-        m = (m & ~(B.L | B.R)) | (side > 0 ? B.R : B.L);
-        if (!(me.prev & B.ACT)) m |= B.ACT;
+      if (me.cd === 0 && !(me.prev & B.ACT)) {
+        const ax = Math.abs(dx) > fp(10) ? side : 0, ay = Math.abs(dyc) > fp(18) ? Math.sign(dyc) : 0;
+        const [lx, ly, lw, lh] = lanceBoxOf(w, me.form, me.x, me.y, ax || (ay ? 0 : me.facing), ay);
+        if ((w.map.wrapY ? boxHitY : boxHit)(lx, ly, lw, lh, q.x, q.y, qhw, qh)) m = (m & ~(B.L | B.R | B.U | B.D | B.JUMP)) | aimMask(ax, ay) | B.ACT;
       }
       return m;
     }
-    // flare: line up at range
+    // flare: line up at range, horizontally by preference; take a vertical or diagonal shot when one lines up
     const want = Math.abs(dx) < fp(160) ? q.x - side * fp(260) : q.x - side * fp(220);
     let m = this.fly(w, me, want + this.noise[0], q.y - fp(8) + this.noise[1]);
-    if (Math.abs(me.y - fp(13) - (q.y - fp(11))) < fp(14) && Math.abs(dx) < w.tun.fSpeed * w.tun.fTtl - fp(20) && me.recharge === 0) {
-      m = (m & ~(B.L | B.R)) | (side > 0 ? B.R : B.L);
-      if (me.facing === side && !(me.prev & B.ACT)) m |= B.ACT;
+    if (me.recharge === 0 && !(me.prev & B.ACT)) {
+      const range = w.tun.fSpeed * w.tun.fTtl - fp(20), adx = Math.abs(dx), ady = Math.abs(dyc), tol = fp(14);
+      let ax = 0, ay = 0;
+      if (ady < tol && adx < range) ax = side;
+      else if (adx < tol && ady < range) ay = Math.sign(dyc);
+      else if (Math.abs(adx - ady) < tol * 1.5 && adx < (range * 0.7071)) { ax = side; ay = Math.sign(dyc); }
+      if (ax || ay) m = (m & ~(B.L | B.R | B.U | B.D | B.JUMP)) | aimMask(ax, ay) | B.ACT;
     }
     return m;
   }
@@ -389,16 +397,18 @@ export class Bot {
       const dx = Math.abs(wdx(me.x, o.x)), dy = me.y - o.y;
       const away = wdx(o.x, me.x) > 0 ? B.R : B.L;
       // a rival's dive lands unless you dive back at her: get out of her reach (only now and then, by temperament)
-      const facingMe = (wdx(o.x, me.x) > 0 ? 1 : -1) === q.facing;
-      const lance = q.form === 'lance' && dx < fp(100) && Math.abs(dy) < fp(40);
-      const flare = q.form === 'flare' && facingMe && dx < w.tun.fSpeed * w.tun.fTtl + fp(40) && Math.abs(dy) < fp(28);
+      // Embers attack along 8 lines: a flare is a threat when we sit on one of them within range
+      const ady = Math.abs(dy), onLine = ady < fp(28) || dx < fp(28) || Math.abs(dx - ady) < fp(32);
+      const lance = q.form === 'lance' && dx < fp(100) && ady < fp(40);
+      const flareLine = ady < fp(28) ? 'h' : '';
+      const flare = q.form === 'flare' && onLine && Math.max(dx, ady) < w.tun.fSpeed * w.tun.fTtl + fp(40);
       if ((lance || flare) && this.calm === 0) {
         // one roll per threat, then commit for a while: bold bots often stay and trade
         if (this.rng() < 0.2 + this.p.risk * 0.4) { this.calm = this.lag * 3; continue; }
         this.calm = this.lag * 3;
         this.dodge = 10 + Math.floor(this.rng() * 12);
         // a flare line is dodged vertically: climb, or drop if already high
-        this.dodgeMask = flare ? (me.y < CEIL ? B.D : B.JUMP) : me.y < CEIL ? away | B.D : B.JUMP | away;
+        this.dodgeMask = flare ? (flareLine ? (me.y < CEIL ? B.D : B.JUMP) : away) : me.y < CEIL ? away | B.D : B.JUMP | away;
         return this.dodgeMask & B.JUMP ? flapPulse | away : this.dodgeMask;
       }
     }
