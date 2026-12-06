@@ -38,7 +38,7 @@ export function compileTuning(t: TuningJson) {
     mRun: fp(t.matriarch.run), mFlap: fp(t.matriarch.flapVel), mGrav: fp(t.matriarch.gravity), mMaxFall: fp(t.ember.maxFall),
     mDive: fp(t.matriarch.diveSpeed), mDiveDiag: fp(t.matriarch.diveSpeed * 0.7071), mDiveTicks: t.matriarch.diveTicks,
     mDiveCd: t.matriarch.diveCooldownTicks, mDiveReach: fp(t.matriarch.diveReachBonus), wicks: t.matriarch.wicks, mRespawn: t.matriarch.respawnTicks,
-    kilnTicks: t.kiln.transformTicks, kilnAutoWait: t.kiln.autoTicks, kilnPingWait: t.ping.kilnWaitTicks, pingTicks: t.ping.ticks, pingAnswer: fp(t.ping.answerPx), pingDuel: fp(t.ping.duelPx), podRegrow: t.pod.regrowTicks, podMax: t.pod.maxSeeds, podStart: t.pod.startSeeds, shield: t.spawnShieldTicks, sockets: t.hearth.sockets, depositTicks: t.hearth.depositTicks,
+    kilnTicks: t.kiln.transformTicks, kilnAutoWait: t.kiln.autoTicks, kilnPingWait: t.ping.kilnWaitTicks, pingTicks: t.ping.ticks, pingAnswer: fp(t.ping.answerPx), pingDuel: fp(t.ping.duelPx), podRegrow: t.pod.regrowTicks, podMax: t.pod.maxSeeds, podStart: t.pod.startSeeds, shield: t.spawnShieldTicks, sockets: t.hearth.sockets, depositTicks: t.hearth.depositTicks, emberDepositTicks: t.hearth.emberDepositTicks,
     beetle: fp(t.beetle.speed), beetleFast: fp(t.beetle.speed * t.moonset.beetleSpeedMultiplier), tugTicks: t.beetle.tugTicks,
     stoneLight: t.moonstone.lightTicks, stoneHold: t.moonstone.holdAllTicks,
     darkCycle: t.darkness.cycleTicks, revealR: fp(t.darkness.revealRadius),
@@ -86,6 +86,8 @@ export function makeWorld(mapOrId: GameMap | string = DEFAULT_MAP, tuning: Tunin
 
 /** stone and mushroom caps block from every side; branches only from above (and flyers' heads from below) */
 export const isSolid = (t: string) => t === '#' || t === '^';
+/** what stops a Flare bolt: anything solid, and branches from either side, so ledges give cover from shots */
+export const stopsBolt = (t: string) => isSolid(t) || t === '=';
 
 export function tileAt(m: GameMap, col: number, row: number): string {
   if (m.wrapY) row = ((row % m.height) + m.height) % m.height;

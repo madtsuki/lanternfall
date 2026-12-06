@@ -83,6 +83,9 @@ let endShown = false;
 let viewerTeam = -1;
 let audioReady = false;
 let sfxIds: string[] = [];
+/** dev only: tools/video drives the match one frame at a time (window.__film), so the wall clock and its timers stay out of it */
+let filming = false;
+let filmEv: Ev[] = [];
 
 // ------------------------------------------------------------------ boot
 async function boot() {
@@ -264,7 +267,7 @@ function begin(m: Game, cd: number) {
 // ------------------------------------------------------------------ loop
 function frame(now: number) {
   requestAnimationFrame(frame);
-  if (!match) return;
+  if (!match || filming) return;
   acc += Math.min(now - last, 250); last = now;
   // an online match never stops for a menu: the other players are still playing
   const hold = paused && !isOnline();
@@ -307,6 +310,7 @@ function tick() {
   const masks = new Map(locals.map((l) => [l.slot, paused || typing ? 0 : input.read(l.devs)]));
   input.endTick();
   const ev = m.tick((slot) => masks.get(slot) ?? (phoneSlots.has(slot) ? padMask(slot) : 0));
+  if (filming) filmEv.push(...ev);
   if (!catching) ren.events(ev, m.s);
   if (online && phoneSlots.size) padFeedback(ev);
   if (!attract && !catching) {
@@ -316,7 +320,7 @@ function tick() {
   }
   // online, a win only counts once every player's inputs up to it have arrived (no rollback can undo it)
   const over = online ? session().ended : m.s.winner >= 0;
-  if (over && !attract && !endPending) {
+  if (over && !attract && !endPending && !filming) {
     endPending = true;
     saveLog(m);
     shareLog(m);
@@ -336,7 +340,7 @@ function hud() {
   const key = `${secs}|${s.wicks}|${s.hearth}|${s.stones.map((x) => x.owner)}|${Math.round(s.beetle.x / 2560)}|${s.cTeam}|${Math.floor(s.cT / 60)}`;
   if (key === hudKey) return; hudKey = key;
   $('#clock').textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-  const sub = s.tick >= w.tun.moonsetStart ? 'Moonset: deposits count double' : isOnline() ? `Room ${net!.room?.code ?? ''} · phones can join any time` : settings.mode === 'watch' ? `Watching · speed ×${speed}` : '';
+  const sub = s.tick >= w.tun.moonsetStart ? 'Moonset: deposits count double' : isOnline() ? `Room ${net!.room?.code ?? ''} · phones can join any time` : settings.mode === 'watch' && !filming ? `Watching · speed ×${speed}` : '';
   $('#sub').textContent = s.cTeam >= 0 ? `${TEAM[s.cTeam] === 'dusk' ? 'Dusk' : 'Dawn'} constellation ${Math.ceil((w.tun.stoneHold - s.cT) / 60)}s` : sub;
   document.querySelectorAll<HTMLElement>('#hud .side').forEach((el) => {
     const t = Number(el.dataset.team);
@@ -357,6 +361,7 @@ function hud() {
 
 let bannerTimer = 0;
 function banner(text: string, ms = 0, small = '') {
+  if (filming) return; // the film draws its own titles
   const b = $('#banner');
   b.innerHTML = text ? `${text}${small ? `<small class="block font-display text-[clamp(13px,1.6cqw,28px)] font-semibold opacity-90">${small}</small>` : ''}` : '';
   b.classList.toggle('opacity-100', !!text);
@@ -364,6 +369,7 @@ function banner(text: string, ms = 0, small = '') {
   if (ms) bannerTimer = window.setTimeout(() => b.classList.remove('opacity-100'), ms);
 }
 function toast(text: string, team = -1) {
+  if (filming) return; // timed by the wall clock; the film draws its own feed
   const t = document.createElement('div');
   t.className = `max-w-full truncate rounded-full bg-[#040a10]/75 px-[1cqw] py-[.15cqw] font-display text-[clamp(9px,.95cqw,15px)] font-semibold animate-toast ${team === 0 ? 'text-dusk' : team === 1 ? 'text-dawn' : 'text-ink'}`; t.textContent = text;
   const box = $('#toasts'); box.prepend(t);
@@ -705,5 +711,39 @@ Object.assign(window, {
     savedLogs: () => store.get<string[]>('logs', []),
   },
 });
+
+// dev only: the hook tools/video/record.ts films matches through. Never in a production build.
+if (import.meta.env.DEV) (window as unknown as { __film: unknown }).__film = {
+  /** a bot match on `map`, HUD on, no menus, no countdown; the page stops running it in real time */
+  start(o: { seed: number; map: string; size: number; tier: Tier }) {
+    filming = true; settings.mode = 'watch';
+    attract = false; endShown = false; paused = false; speed = 1; locals = []; viewerTeam = -1; ren.labels = [];
+    for (const id of ['#menu', '#end', '#pause', '#lobby', '#loading']) $(id).hidden = true;
+    $('#hud').hidden = false; hudKey = '';
+    begin(Match.create(o.seed, lineup(o.seed, o.size, [], [o.tier, o.tier]), 'web', o.map), 0);
+    const m = match as Match;
+    return { players: m.s.players.map((p) => ({ slot: p.slot, team: p.team, role: p.role })), map: m.w.map.id, tun: m.w.tun };
+  },
+  /** advance `n` ticks; returns their events and where everyone is (world px) */
+  step(n: number) {
+    filmEv = [];
+    for (let i = 0; i < n; i++) tick();
+    const s = match!.s;
+    return {
+      ev: filmEv, tick: s.tick, winner: s.winner, winBy: s.winBy, hearth: s.hearth, wicks: s.wicks, beetle: Math.round(s.beetle.x / 256),
+      players: s.players.map((p) => ({ x: Math.round(p.x / 256), y: Math.round(p.y / 256), form: p.form, alive: p.alive, carrying: p.carrying, riding: p.riding })),
+      stones: s.stones.map((x) => ({ x: Math.round(x.x / 256), y: Math.round(x.y / 256), owner: x.owner })),
+      kilns: s.kilns.map((x) => ({ x: Math.round(x.x / 256), y: Math.round(x.y / 256), type: x.type, owner: x.owner })),
+    };
+  },
+  /** draw the current tick; `cam` zooms the playfield onto world point (x, y) */
+  draw(cam?: { x: number; y: number; zoom: number }) {
+    const st = ren.app.stage, z = cam?.zoom ?? 1;
+    st.scale.set(z);
+    st.position.set(cam ? 960 - cam.x * z : 0, cam ? 540 - cam.y * z : 0);
+    ren.draw(match!.s, 1, viewerTeam);
+    hud();
+  },
+};
 
 boot().catch((e) => { $('#loadMsg').textContent = `Failed to load: ${e instanceof Error ? e.message : String(e)}`; console.error(e); });

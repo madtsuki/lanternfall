@@ -45,10 +45,13 @@
   @apply flex flex-wrap gap-1 rounded-xl bg-deep p-1 w-max max-w-full;
   & button {
     @apply min-h-9 rounded-lg px-3 py-1.5 text-sm font-bold text-ink cursor-pointer disabled:opacity-35 disabled:cursor-default focus-visible:outline-2 focus-visible:outline-seed;
+    /* landscape phones: tighter, so the whole menu and its Play button fit on one screen */
+    @variant short { @apply min-h-7 px-2.5 py-1 text-xs; }
   }
   & button[aria-pressed="true"] { @apply bg-ink text-deep; }
   /* the mode picker always fits its card: a grid that wraps to as many rows as the width needs */
   &[data-k="mode"], &[data-k="map"] { @apply grid w-full grid-cols-[repeat(auto-fit,minmax(7rem,1fr))]; }
+  &[data-k="map"] { @variant short { @apply grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))]; } }
   &[data-k="mode"] button, &[data-k="map"] button { @apply leading-tight; }
   &[data-k="team"] button[data-v="0"][aria-pressed="true"] { @apply bg-dusk text-[#120a33]; }
   &[data-k="team"] button[data-v="1"][aria-pressed="true"] { @apply bg-dawn text-[#2a1300]; }

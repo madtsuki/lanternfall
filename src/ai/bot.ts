@@ -2,7 +2,7 @@
 // exactly like a human controller. Personality = what it wants; skill tier = how fast and precisely it acts.
 import botsJson from '../../data/bots.json';
 import { World, TILE, FP, fp, fdiv, tileAt, isSolid, wdx, wdy, FLOOR, boxHit, boxHitY } from '../sim/world';
-import { B, State, Player, dims, isWalker, visibleTo, progress, onPlatform, lanceBoxOf } from '../sim/sim';
+import { B, State, Player, dims, isWalker, visibleTo, progress, onPlatform, lanceBoxOf, boltClear } from '../sim/sim';
 import { Nav, Navs, navsFor, nodeFor, nodeNear, route, actMask, Edge, simulateFrom } from './nav';
 import { flyWaypoint } from './flynav';
 
@@ -366,7 +366,9 @@ export class Bot {
       if (ady < tol && adx < range) ax = side;
       else if (adx < tol && ady < range) ay = Math.sign(dyc);
       else if (Math.abs(adx - ady) < tol * 1.5 && adx < (range * 0.7071)) { ax = side; ay = Math.sign(dyc); }
-      if (ax || ay) m = (m & ~(B.L | B.R | B.U | B.D | B.JUMP)) | aimMask(ax, ay) | B.ACT;
+      // branches and stone stop bolts: don't waste the recharge on cover
+      const sp = ax && ay ? w.tun.fSpeedDiag : w.tun.fSpeed;
+      if ((ax || ay) && boltClear(w, me.x, me.y, ax, ay, Math.ceil((ax ? adx : ady) / sp))) m = (m & ~(B.L | B.R | B.U | B.D | B.JUMP)) | aimMask(ax, ay) | B.ACT;
     }
     return m;
   }
