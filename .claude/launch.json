@@ -23,6 +23,12 @@
       "port": 5173
     },
     {
+      "name": "game-alt",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["vite", "--port", "5182", "--strictPort", "--bypass-lock"],
+      "port": 5182
+    },
+    {
       "name": "game-online",
       "runtimeExecutable": "npx",
       "runtimeArgs": [
