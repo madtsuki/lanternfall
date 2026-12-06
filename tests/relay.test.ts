@@ -151,3 +151,62 @@ test('closing the last display closes the room for its phones', async () => {
   tv.close(); await until(() => msg.includes('room closed'));
   p.close();
 });
+
+test('a screen joins mid-match: it replays the match so far, takes over a bot, and every log agrees', async () => {
+  const a = new NetClient(url), b = new NetClient(url);
+  a.create('Ada', 2); await until(() => !!a.room);
+  const code = a.room!.code;
+  b.join(code, 'Bo'); await until(() => a.room!.displays.length === 2);
+  a.claim(0); b.claim(2); await until(() => a.room!.slots[2].owner === 'Bo' && a.room!.slots[0].mine === true);
+  a.start(); await until(() => !!a.session && !!b.session);
+  const pa = fuzzer(11), pb = fuzzer(12), pc = fuzzer(13);
+  const c = new NetClient(url);
+  let late = false; c.onStart = (_s, _m, l) => { late = l; };
+  const run = async (frames: number) => {
+    for (let f = 0; f < frames; f++) {
+      a.session!.tick(() => pa()); b.session!.tick(() => pb());
+      if (c.session) { c.session.tick(() => pc()); for (let k = 0; k < 64 && c.session.behind() > 0; k++) c.session.tick(() => pc()); }
+      await yieldNow();
+    }
+  };
+  await run(900);
+  const before = readdirSync(join(dir, 'matches')).length;
+  c.join(code, 'Cy'); await until(() => !!c.session);
+  assert.ok(late, 'the late screen was not told it joined mid-match');
+  assert.deepEqual(c.session!.local, []);
+  await run(120);
+  assert.ok(c.session!.s.tick > 900, `the late screen only got to tick ${c.session!.s.tick}`);
+  assert.equal(c.session!.behind(), 0, 'the late screen did not catch up');
+  // it seats a player on a bot's slot, mid-match
+  c.claim(3); await until(() => a.room!.slots[3].owner === 'Cy');
+  await run(300);
+  assert.ok((c.session!.local as number[]).includes(3), 'the late screen does not run the slot it took');
+  while (!(a.session!.ended && b.session!.ended && c.session!.ended)) { await run(120); if (a.session!.s.tick > 60 * 60 * 9) break; }
+  await new Promise((r) => setTimeout(r, 100));
+  const la = a.session!.ndjson(), lc = c.session!.ndjson();
+  a.close(); b.close(); c.close();
+  await until(() => readdirSync(join(dir, 'matches')).length > before);
+  const server = newestMatchLog(before + 1);
+  const tick = Math.min(a.session!.stats.confirmed, c.session!.stats.confirmed);
+  assert.ok(tick > 1500, `only ${tick} ticks confirmed`);
+  assert.equal(upTo(lc, tick), upTo(la, tick), 'the late screen\'s log differs');
+  assert.equal(upTo(server, tick), upTo(la, tick), 'relay log differs from the displays');
+  assert.ok(verify(server).ok, 'relay log does not replay');
+  assert.ok(!server.includes('"desync"'), 'relay saw a desync');
+  assert.ok(lines(server).some((l) => l.t === 'marker' && (l as { kind: string; slot: number }).kind === 'takeover' && (l as { slot: number }).slot === 3));
+});
+
+test('between matches, players can swap teams or be shuffled', async () => {
+  const a = new NetClient(url), b = new NetClient(url);
+  a.create('Ada', 3); await until(() => !!a.room);
+  b.join(a.room!.code, 'Bo'); await until(() => !!b.room);
+  a.claim(0); b.claim(4); await until(() => a.room!.slots[4].owner === 'Bo' && a.room!.slots[0].owner === 'Ada');
+  b.arrange('swap'); // anyone can, like starting
+  await until(() => a.room!.slots[3].owner === 'Ada' && a.room!.slots[1].owner === 'Bo');
+  assert.equal(a.room!.slots[3].role, 'matriarch'); assert.equal(a.room!.slots[1].role, 'glimmer');
+  assert.ok(a.room!.slots[3].mine && b.room!.slots[1].mine);
+  a.arrange('shuffle');
+  await until(() => a.room!.slots.filter((s) => s.owner).length === 2 && a.room!.slots.findIndex((s) => s.mine) >= 0);
+  assert.deepEqual(a.room!.slots.flatMap((s) => s.owner ? [s.owner] : []).sort(), ['Ada', 'Bo']);
+  a.close(); b.close();
+});

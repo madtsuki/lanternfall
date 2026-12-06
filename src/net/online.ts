@@ -13,7 +13,8 @@ export class NetClient {
   session: RollbackSession | null = null;
   closed = false;
   onRoom: (r: RoomMsg) => void = () => {};
-  onStart: (s: RollbackSession, mine: number[]) => void = () => {};
+  /** a match starts on this display; `late`: it was already running, and the session must catch up (RollbackSession.behind) */
+  onStart: (s: RollbackSession, mine: number[], late: boolean) => void = () => {};
   /** display: a slot changes hands mid-match (already scheduled on the session) */
   onHand: (slot: number, human: boolean, mine: boolean, name?: string) => void = () => {};
   onDrop: (slot: number, name: string) => void = () => {};
@@ -49,6 +50,8 @@ export class NetClient {
   claim(slot: number, name?: string) { this.send({ t: 'claim', slot, name }); }
   size(size: number) { this.send({ t: 'size', size }); }
   map(map: string) { this.send({ t: 'map', map }); }
+  /** between matches: swap the two teams, or shuffle every player into a random slot */
+  arrange(how: 'swap' | 'shuffle') { this.send({ t: 'arrange', how }); }
   start() { this.send({ t: 'start' }); }
   report(note: string, slot = -1) { const s = this.session; if (s) this.send({ t: 'report', tick: s.s.tick, slot, note }); }
   /** phone: the buttons held right now */
@@ -63,7 +66,8 @@ export class NetClient {
       case 'start': {
         const s = new RollbackSession(m.header, m.mine, { delay: m.delay, send: (x) => this.send(x) });
         s.onHash = (tick, h) => this.send({ t: 'hash', tick, h });
-        this.session = s; this.onStart(s, m.mine); break;
+        if (m.past) s.preload(m.past);
+        this.session = s; this.onStart(s, m.mine, !!m.past); break;
       }
       case 'in': this.session?.receive(m); break;
       case 'hand': this.session?.schedule(m.s, m.human, m.at, m.mine, m.name); this.onHand(m.s, m.human, m.mine, m.name); break;

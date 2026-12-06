@@ -6,7 +6,7 @@ import { World, makeWorld } from '../sim/world';
 import { State, Ev, createState, step, hashState, cloneState, TEAM } from '../sim/sim';
 import { Bot, BotMem } from '../ai/bot';
 import type { Header, LogLine } from './match';
-import { C2S, DEFAULT_DELAY, MAX_ROLLBACK } from './protocol';
+import { C2S, DEFAULT_DELAY, MAX_ROLLBACK, Past } from './protocol';
 import { Handovers, freshBot } from './handover';
 
 const HASH_EVERY = 60;
@@ -44,6 +44,9 @@ export class RollbackSession {
   private lastMask: number[];
   private remoteAdv = 0;
   private frames = 0;
+  /** joined mid-match: the room's frontier then, and when (wall clock, for pacing only: never read by the sim) */
+  private joinedAt = 0;
+  private joinedMs = 0;
   private readonly send: (m: C2S) => void;
 
   constructor(readonly header: Header, local: number[], opts: SessionOpts) {
@@ -66,6 +69,25 @@ export class RollbackSession {
     this.snaps.set(0, this.snap());
     // the first `delay` ticks of every local player are empty, and everyone knows it
     for (const slot of local) { for (let t = 1; t <= this.delay; t++) this.put(slot, t, 0); this.next[slot] = this.delay + 1; this.send({ t: 'in', s: slot, f: 1, b: new Array(this.delay).fill(0) }); }
+  }
+
+  /**
+   * Joined mid-match: take every handover and human input the relay holds. The match then replays from tick 1 as fast
+   * as the caller runs tick() (see behind()), so this screen's log is the whole match, the same as everyone else's.
+   */
+  preload(past: Past) {
+    for (const h of past.hand) this.handovers.add(h);
+    past.runs.forEach((runs, slot) => { for (const [f, n, b] of runs) for (let t = f; t < f + n; t++) if (this.inp[slot][t] === undefined) this.put(slot, t, b); });
+    this.joinedAt = past.at;
+    this.joinedMs = Date.now();
+  }
+
+  /** ticks this screen still has to replay to reach the room (0 once caught up): run extra frames while it is above 0 */
+  behind(): number {
+    if (this.s.winner >= 0) return 0;
+    let target = this.joinedAt ? this.joinedAt + Math.floor((Date.now() - this.joinedMs) * 60 / 1000) : 0;
+    for (let i = 0; i < this.newest.length; i++) if (!this.isLocal[i] && this.handovers.humanAt(i, this.s.tick + 1)) target = Math.max(target, this.newest[i] - this.delay);
+    return Math.max(0, Math.min(target, this.confirmed() + this.maxRollback) - this.s.tick);
   }
 
   get local(): number[] { return this.isLocal.flatMap((l, i) => l ? [i] : []); }

@@ -25,6 +25,26 @@ function mix(len, ...parts) {
   for (const [buf, at = 0] of parts) { const o = Math.floor(at * SR); for (let i = 0; i < buf.length && o + i < n; i++) out[o + i] += buf[i]; }
   return out;
 }
+// Soft wing whoosh: noise through a resonant band-pass whose centre sweeps down (the downstroke),
+// with a swell-in envelope and a faint low "fwump" of air. No hard attack, so it can repeat all match long.
+function whoosh({ dur, fHi, fLo, q = 1.4, vol = 0.5, peak = 0.3, body = 0, seed = 1 }) {
+  let r = seed * 48271 % 2147483647;
+  const nz = () => (r = (r * 16807) % 2147483647) / 2147483647 * 2 - 1;
+  const n = Math.floor(dur * SR), out = new Float32Array(n);
+  let lo = 0, bp = 0, bodyY = 0;
+  for (let i = 0; i < n; i++) {
+    const k = i / n;
+    const fc = fHi * Math.pow(fLo / fHi, Math.pow(k, 0.7));
+    const f = 2 * Math.sin(Math.PI * fc / SR);
+    const x = nz();
+    const hp = x - lo - bp / q; bp += f * hp; lo += f * bp; // Chamberlin state-variable filter
+    bodyY += 0.02 * (x - bodyY);
+    // smooth swell to `peak`, then an eased tail
+    const env = k < peak ? Math.sin((k / peak) * Math.PI / 2) ** 2 : Math.pow(1 - (k - peak) / (1 - peak), 2.2);
+    out[i] = (bp * 0.55 + bodyY * body) * env * vol;
+  }
+  return out;
+}
 const notes = (seq, wave = 'tri', vol = 0.35, d = 0.14) => seq.map((f, i) => [tone({ dur: d * 1.8, f0: f, wave, vol }), i * d]);
 function wav(x) {
   const b = Buffer.alloc(44 + x.length * 2);
@@ -37,7 +57,11 @@ function wav(x) {
 const C5 = 523.25, E5 = 659.25, G5 = 783.99, C6 = 1046.5, A4 = 440, F4 = 349.23, D4 = 293.66, B3 = 246.94;
 const SFX = {
   jump:            ['Glimmer jump',              () => tone({ dur: 0.12, f0: 320, f1: 640, wave: 'square', vol: 0.25 })],
-  flap:            ['Wing flap (Matriarch/Ember)', () => mix(0.12, [tone({ dur: 0.1, f0: 0, wave: 'noise', vol: 0.4, lp: 0.15 })], [tone({ dur: 0.08, f0: 200, f1: 140, vol: 0.3 })])],
+  // Played on every flap, often several times a second: keep it soft, airy and varied (runtime also jitters pitch).
+  flap:            ['Wing flap (Matriarch/Ember)', () => whoosh({ dur: 0.16, fHi: 1500, fLo: 420, q: 1.6, vol: 0.55, peak: 0.28, body: 1.6, seed: 1 })],
+  flap_2:          ['Wing flap variant',           () => whoosh({ dur: 0.15, fHi: 1300, fLo: 380, q: 1.8, vol: 0.55, peak: 0.32, body: 1.8, seed: 2 })],
+  flap_3:          ['Wing flap variant',           () => whoosh({ dur: 0.17, fHi: 1700, fLo: 470, q: 1.5, vol: 0.5, peak: 0.25, body: 1.4, seed: 3 })],
+  flap_4:          ['Wing flap variant',           () => whoosh({ dur: 0.14, fHi: 1200, fLo: 360, q: 2.0, vol: 0.55, peak: 0.3, body: 2.0, seed: 4 })],
   seed_pickup:     ['Pick up a glowseed',        () => mix(0.25, ...notes([E5, C6], 'sine', 0.35, 0.06))],
   seed_deposit:    ['Seed into hearth socket',   () => mix(0.45, ...notes([G5, C6, E5 * 2], 'tri', 0.3, 0.07))],
   transform:       ['Glimmer becomes Ember',     () => mix(0.7, [tone({ dur: 0.5, f0: 180, f1: 900, wave: 'saw', vol: 0.25, lp: 0.3 })], ...notes([C5, E5, G5, C6], 'tri', 0.25, 0.09).map(([b, t]) => [b, t + 0.2]))],

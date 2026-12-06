@@ -107,6 +107,7 @@
         <h2 class="m-0 font-display text-4xl font-semibold">Paused</h2>
         <button class="btn btn-primary" data-act="resume" type="button">Resume</button>
         <button class="btn" data-act="restart" data-offline type="button">Restart</button>
+        <button class="btn" data-act="roomOpen" data-online type="button">Room: change slot</button>
         <button class="btn" data-act="report" type="button">Report a problem</button>
         <button class="btn" data-act="copy" type="button">Copy match log</button>
         <button class="btn" data-act="download" type="button">Download match log</button>
@@ -125,6 +126,7 @@
         <p id="endSub" class="m-0 text-mute"></p>
         <table id="endStats" class="mx-auto border-collapse text-sm [&_td]:px-3 [&_td]:py-0.5 [&_td]:text-right [&_th]:px-3 [&_th]:py-0.5 [&_th]:text-left [&_th]:font-normal [&_th]:text-mute"></table>
         <button class="btn btn-primary" data-act="restart" type="button">Rematch</button>
+        <button class="btn" data-act="roomOpen" data-online type="button">Change map, size or positions</button>
         <p id="endNote" class="m-0 text-[13px] text-mute"></p>
         <button class="btn" data-act="copy" type="button">Copy match log</button>
         <button class="btn" data-act="download" type="button">Download match log</button>
@@ -178,6 +180,10 @@
               <div class="seg" data-net="roomMap"><button type="button" data-v="night_garden">Night Garden</button><button type="button" data-v="hollow_oak">Hollow Oak</button><button type="button" data-v="firefly_steps">Firefly Steps</button><button type="button" data-v="rootfall">Rootfall</button><button type="button" data-v="toadstool_ring">Toadstool Ring</button></div>
             </div>
             <div id="slots" class="grid grid-cols-2 gap-2"></div>
+            <div id="arrangeRow" class="flex flex-wrap gap-2">
+              <button class="btn w-auto! min-h-9 px-3 py-1 text-sm disabled:opacity-45" data-act="swapTeams" type="button">⇄ Swap teams</button>
+              <button class="btn w-auto! min-h-9 px-3 py-1 text-sm disabled:opacity-45" data-act="shuffle" type="button">Shuffle players</button>
+            </div>
             <p id="seatHint" class="m-0 min-h-10 text-sm text-mute"></p>
             <div class="flex flex-wrap gap-2">
               <button class="btn w-auto! min-h-9 px-3 py-1 text-sm" data-act="addPlayer" type="button">+ Add a player on this screen</button>

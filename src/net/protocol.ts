@@ -35,6 +35,7 @@ export type C2S =
   | { t: 'claim'; slot: number; name?: string }  // take a free slot (a display names the player), or give back one you hold
   | { t: 'size'; size: number }
   | { t: 'map'; map: string }                                         // pick the room's map (before the match starts)
+  | { t: 'arrange'; how: 'swap' | 'shuffle' }                         // between matches: swap the two teams, or shuffle every player
   | { t: 'start' }
   | { t: 'in'; s: number; f: number; b: number[]; a?: number }        // display: masks for slot s at ticks f, f+1, ...
   | { t: 'clk'; f: number }                                           // display: my frontier tick (paces the relay when no human plays)
@@ -47,7 +48,7 @@ export type C2S =
 /** server -> client */
 export type S2C =
   | { t: 'room'; code: string; host: boolean; size: number; map: string; slots: LobbySlot[]; players: string[]; displays: RoomDisplay[]; me: { kind: Kind; display: number }; playing: boolean; lan?: string }
-  | { t: 'start'; header: Header; mine: number[]; delay: number }    // display
+  | { t: 'start'; header: Header; mine: number[]; delay: number; past?: Past } // display (`past`: it joined mid-match)
   | { t: 'in'; s: number; f: number; b: number[]; a?: number }        // display
   | { t: 'hand'; s: number; human: boolean; at: number; mine: boolean; name?: string } // display: slot s changes hands at tick `at`
   | { t: 'drop'; slot: number; name: string }
@@ -56,6 +57,15 @@ export type S2C =
   | { t: 'p'; s: number; b: number }                                  // display: the phone on slot s holds b
   | { t: 'fb'; d: PadView; buzz?: number }                            // phone: what your firefly is doing
   | { t: 'err'; msg: string };
+
+/** what a screen joining mid-match needs to rebuild it: every handover and every human input so far, and how far the room has got */
+export interface Past {
+  hand: { tick: number; slot: number; human: boolean; note?: string }[];
+  /** per slot, runs of equal input: [first tick, length, mask] */
+  runs: [number, number, number][][];
+  /** the room's frontier tick when this was sent */
+  at: number;
+}
 
 /** what a phone controller shows about its own firefly */
 export interface PadView { team: Team; form: string; alive: boolean; carrying: boolean; riding: boolean; /** your ping to the Matriarch */ call?: 'coming' | 'busy' }

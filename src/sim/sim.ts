@@ -3,7 +3,7 @@
 // state is plain JSON. step() advances the state in place; clone with cloneState() to branch or roll back.
 import { World, FP, TILE, FLOOR, fp, fdiv, tileAt, isSolid, wdx, wdy, wrapX, wrapY, boxHit, boxHitY, strHash } from './world';
 
-export const SIM_VERSION = '0.18.0';
+export const SIM_VERSION = '0.19.0';
 export { B } from './bits';
 import { B } from './bits';
 export const TEAM = ['dusk', 'dawn'] as const;
@@ -30,6 +30,8 @@ export interface Player {
   dive: number; dvx: number; dvy: number; diveCd: number; strike: number; cd: number; recharge: number; prev: number; shield: number;
   /** Matriarch: 1 once the current dive has connected; a dive that ends at 0 is a whiff */
   diveHit: number;
+  /** Ember: the 8-way direction of the last thrust or shot (-1, 0 or 1 each); a thrust keeps it until it ends */
+  aimX: number; aimY: number;
 }
 export interface State {
   v: 1; tick: number; /** xorshift32 state; rolls back with the rest of State */ rng: number; players: Player[]; wicks: [number, number]; hearth: [number, number];
@@ -38,7 +40,7 @@ export interface State {
   kilns: { x: number; y: number; type: 'lance' | 'flare' | 'gossamer'; owner: number }[];
   stones: { x: number; y: number; owner: number; prog: number; progTeam: number }[];
   beetle: { x: number; rider: number; tugBy: number; tugT: number; steps: number };
-  bolts: { x: number; y: number; vx: number; team: Team; owner: number; ttl: number }[];
+  bolts: { x: number; y: number; vx: number; vy: number; team: Team; owner: number; ttl: number }[];
   cTeam: number; cT: number; winner: number; winBy: WinBy; endTick: number;
 }
 export interface Ev { e: string; tick: number; [k: string]: unknown }
@@ -69,7 +71,7 @@ export function createState(w: World, slots: SlotCfg[], seed = 1): State {
       slot, team: c.team, role: c.role, form: c.role === 'matriarch' ? 'matriarch' : 'glimmer', idx, swift: false, dep: 0, ping: 0, kw: 0, off: 0,
       x: 0, y: 0, vx: 0, vy: 0, facing: c.team === 0 ? 1 : -1, onGround: false, drop: 0,
       alive: true, respawn: 0, carrying: false, riding: false, tug: false, kiln: -1, kilnT: 0, kb: 0, kvx: 0,
-      dive: 0, dvx: 0, dvy: 0, diveCd: 0, strike: 0, cd: 0, recharge: 0, prev: 0, shield: 0, diveHit: 0,
+      dive: 0, dvx: 0, dvy: 0, diveCd: 0, strike: 0, cd: 0, recharge: 0, prev: 0, shield: 0, diveHit: 0, aimX: c.team === 0 ? 1 : -1, aimY: 0,
     };
     placeAtSpawn(w, p);
     return p;
@@ -148,6 +150,11 @@ export function onPlatform(w: World, b: Body, hw: number): boolean {
 }
 
 const dirOf = (m: number) => ((m & B.R) ? 1 : 0) - ((m & B.L) ? 1 : 0);
+/** 8-way aim from held directions (Matriarch dive, Ember thrust and shot); with none held, the way she faces */
+function aimOf(m: number, facing: 1 | -1): [number, number] {
+  const dy = (m & B.D) ? 1 : (m & B.U) ? -1 : 0;
+  return [dirOf(m) || (dy ? 0 : facing), dy];
+}
 
 /** Glimmer / Gossamer controls. Shared with the bot nav builder so bots plan with the real physics. */
 export function walkerControl(w: World, p: Player | (Body & { facing: 1 | -1; kb: number; kvx: number }), m: number, pressed: number, carrying: boolean, gossamer: boolean) {
@@ -178,6 +185,18 @@ function flyerControl(w: World, p: Player, m: number, pressed: number, run: numb
   }
   p.vy += grav;
   if (p.vy > maxFall) p.vy = maxFall;
+}
+
+/**
+ * A Lance thrust's hit box (centre x, bottom y, half width, height): it reaches lReach past the body in its 8-way aim
+ * direction, and a diagonal one fills the corner square. Shared with bots and the debug overlay.
+ */
+export function lanceBoxOf(w: World, form: Form, x: number, y: number, aimX: number, aimY: number): [number, number, number, number] {
+  const [hw, h] = DIMS[form];
+  const R = w.tun.lReach, half = R >> 1;
+  const bx = aimX ? wrapX(x + aimX * (hw + half)) : x, bw = aimX ? half : hw;
+  const by = aimY < 0 ? y - h : aimY > 0 ? y + R : y - fp(2), bh = aimY ? R : h - fp(4);
+  return [bx, by, bw, bh];
 }
 
 // ------------------------------------------------------------------ step
@@ -243,8 +262,7 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
         if (p.diveCd > 0) p.diveCd--;
         if ((pressed & B.ACT) && p.diveCd === 0) {
           // 8-way dive: held directions aim it; with none held it goes the way she faces
-          const dy = (m & B.D) ? 1 : (m & B.U) ? -1 : 0;
-          const dx = dirOf(m) || (dy ? 0 : p.facing);
+          const [dx, dy] = aimOf(m, p.facing);
           if (dx) p.facing = dx as 1 | -1;
           const sp = dx && dy ? t.mDiveDiag : t.mDive;
           p.dvx = dx * sp; p.dvy = dy * sp; p.dive = t.mDiveTicks; p.diveHit = 0; p.vx = p.dvx; p.vy = p.dvy;
@@ -258,12 +276,19 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
       if (p.strike > 0) p.strike--;
       if (p.cd > 0) p.cd--;
       if (p.recharge > 0) p.recharge--;
-      if (pressed & B.ACT) {
-        if (p.form === 'lance' && p.cd === 0) { p.strike = t.strikeTicks; p.cd = t.lCd + t.strikeTicks; ev.push({ e: 'strike', tick, slot: p.slot }); }
-        if (p.form === 'flare' && p.recharge === 0) {
+      // both Embers attack in 8 directions, aimed like the Matriarch's dive
+      if ((pressed & B.ACT) && (p.form === 'lance' ? p.cd === 0 : p.recharge === 0)) {
+        const [ax, ay] = aimOf(m, p.facing);
+        p.aimX = ax; p.aimY = ay;
+        if (ax) p.facing = ax as 1 | -1;
+        if (p.form === 'lance') { p.strike = t.strikeTicks; p.cd = t.lCd + t.strikeTicks; ev.push({ e: 'strike', tick, slot: p.slot, ax, ay }); }
+        else {
           const [hw, h] = DIMS.flare;
-          s.bolts.push({ x: wrapX(p.x + p.facing * hw), y: p.y - (h >> 1), vx: p.facing * t.fSpeed, team: p.team, owner: p.slot, ttl: t.fTtl });
-          p.recharge = t.fRecharge; ev.push({ e: 'shot', tick, slot: p.slot });
+          const sp = ax && ay ? t.fSpeedDiag : t.fSpeed;
+          let y = p.y - (h >> 1) + ay * (h >> 1);
+          if (w.map.wrapY) y = wrapY(y);
+          s.bolts.push({ x: wrapX(p.x + ax * hw), y, vx: ax * sp, vy: ay * sp, team: p.team, owner: p.slot, ttl: t.fTtl });
+          p.recharge = t.fRecharge; ev.push({ e: 'shot', tick, slot: p.slot, ax, ay });
         }
       }
     } else {
@@ -395,11 +420,7 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
   const kill = (victim: Player, by: number, cause: string) => { if (victim.shield <= 0 && !kills.has(victim.slot)) kills.set(victim.slot, { by, cause }); };
   // a firefly inside a kiln can't attack, but it can be hit: upgrading is a risk
   const live = order.filter((p) => p.alive);
-  const lanceBox = (a: Player): [number, number, number, number] => {
-    const [hw, h] = DIMS[a.form];
-    const half = t.lReach >> 1;
-    return [wrapX(a.x + a.facing * (hw + half)), a.y - fp(2), half, h - fp(4)];
-  };
+  const lanceBox = (a: Player) => lanceBoxOf(w, a.form, a.x, a.y, a.aimX, a.aimY);
   // a diving Matriarch reaches further than her body in the direction she dives: she out-ranges an Ember's lance
   const diveBox = (a: Player): [number, number, number, number] => {
     const [hw, h] = DIMS.matriarch, E = t.mDiveReach;
@@ -437,10 +458,11 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
     if (a.form === 'lance' && a.strike > 0) {
       const [lx, ly, lhw, lh] = lanceBox(a);
       if (hit(lx, ly, lhw, lh, b.x, b.y, bhw2, bh2)) {
-        const clashing = b.form === 'lance' && b.strike > 0 && b.facing !== a.facing && (() => { const [x2, y2, w2, h2] = lanceBox(b); return hit(x2, y2, w2, h2, a.x, a.y, ahw, ah); })();
+        const clashing = b.form === 'lance' && b.strike > 0 && a.aimX * b.aimX + a.aimY * b.aimY < 0 && (() => { const [x2, y2, w2, h2] = lanceBox(b); return hit(x2, y2, w2, h2, a.x, a.y, ahw, ah); })();
         if (clashing) {
           if (a.slot < b.slot) {
-            for (const q of [a, b]) { q.strike = 0; q.kb = 8; q.kvx = -q.facing * t.lBounce; }
+            const dir = wdx(a.x, b.x) >= 0 ? 1 : -1; // push each away from the other
+            for (const q of [a, b]) { q.strike = 0; q.kb = 8; q.kvx = (q === a ? -dir : dir) * t.lBounce; }
             ev.push({ e: 'clash', tick, a: a.slot, b: b.slot });
           }
         } else if (!(b.form === 'matriarch' && b.dive > 0 && a.strike <= t.strikeTicks - t.lSnap)) kill(b, a.slot, 'lance'); // a held-out lance doesn't stop a dive: only the first frames of a thrust do
@@ -449,13 +471,17 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
   }
   for (let i = s.bolts.length - 1; i >= 0; i--) {
     const bo = s.bolts[i];
-    bo.x = wrapX(bo.x + bo.vx);
+    bo.x = wrapX(bo.x + bo.vx); bo.y += bo.vy;
+    if (w.map.wrapY) bo.y = wrapY(bo.y);
     let gone = --bo.ttl <= 0 || isSolid(tileAt(w.map, fdiv(bo.x, TILE), fdiv(bo.y, TILE)));
     if (!gone) for (const b of live) {
       if (b.team === bo.team) continue;
       // a diving Matriarch bats away a bolt that meets her head-on
-      if (b.form === 'matriarch' && b.dive > 0 && b.dvx * bo.vx < 0 && b.dvx * wdx(b.x, bo.x) > 0) {
-        const [hw, h] = DIMS.matriarch;
+      const [mhw, mh] = DIMS.matriarch;
+      const dvx = Math.sign(b.dvx), dvy = Math.sign(b.dvy);
+      if (b.form === 'matriarch' && b.dive > 0 && dvx * Math.sign(bo.vx) + dvy * Math.sign(bo.vy) < 0
+        && dvx * Math.sign(wdx(b.x, bo.x)) + dvy * Math.sign(wdy(w.map, b.y - (mh >> 1), bo.y)) > 0) {
+        const hw = mhw, h = mh;
         if (hit(b.x, b.y, hw + fp(6), h, bo.x, bo.y + Z.bolt[1] / 2, Z.bolt[0], Z.bolt[1])) { gone = true; ev.push({ e: 'block', tick, slot: b.slot }); break; }
       }
       if (b.form === 'lance' && b.strike > 0) {
