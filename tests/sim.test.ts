@@ -527,3 +527,42 @@ test('daybreak ends a stalled match: furthest ahead wins, dead even goes to over
   assert.ok(d.s.winner >= 0); assert.equal(d.s.endTick, w.tun.daybreak + w.tun.overtime);
   assert.ok(d.evs.some((e) => e.e === 'win' && e.coin === true));
 });
+
+test('flyers climb on Up, float when the stick is neutral, and drop fast on Down', async () => {
+  const { lineup } = await import('../src/net/match');
+  const w = makeWorld();
+  const slots = lineup(3, 2, [{ team: 0, role: 'matriarch' }]);
+  const s = createState(w, slots, 3);
+  const me = s.players.findIndex((p) => p.team === 0 && p.role === 'matriarch');
+  const masks = new Array(slots.length).fill(0);
+  masks[me] = B.U;
+  const y0 = s.players[me].y;
+  for (let i = 0; i < 90; i++) step(s, masks, w);
+  const y1 = s.players[me].y;
+  assert.ok(y1 < y0 - 60 * 256, 'holding Up did not climb');
+  masks[me] = 0;
+  for (let i = 0; i < 40; i++) step(s, masks, w);
+  assert.ok(s.players[me].vy <= w.tun.mFloat, `neutral fell at ${s.players[me].vy / 256} px/tick`);
+  masks[me] = B.D;
+  for (let i = 0; i < 6; i++) step(s, masks, w);
+  assert.ok(s.players[me].vy > w.tun.mFloat * 2.5, 'Down did not drop fast');
+});
+
+test('aim bits pick the attack direction, so a Flare can shoot behind itself while flying forward', async () => {
+  const { lineup } = await import('../src/net/match');
+  const w = makeWorld();
+  const slots = lineup(3, 2, [{ team: 0, role: 'glimmer' }]);
+  const s = createState(w, slots, 3);
+  const me = s.players.findIndex((p) => p.team === 0 && p.role === 'glimmer');
+  s.players[me].form = 'flare';
+  const masks = new Array(slots.length).fill(0);
+  masks[me] = B.R | B.U;
+  for (let i = 0; i < 30; i++) step(s, masks, w);
+  masks[me] = B.R | B.AL | B.AU | B.ACT;
+  const ev = step(s, masks, w).find((e) => e.e === 'shot' && e.slot === me);
+  assert.ok(ev, 'no shot');
+  assert.deepEqual([ev.ax, ev.ay], [-1, -1]);
+  assert.ok(s.players[me].vx > 0, 'aiming changed the movement');
+  const b = s.bolts.find((x) => x.owner === me)!;
+  assert.ok(b.vx < 0 && b.vy < 0, 'bolt went the wrong way');
+});

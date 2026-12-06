@@ -1,6 +1,7 @@
 // PixiJS renderer. Reads State only (AGENTS.md §3): never writes it.
 import { Application, Assets, Container, Sprite, Graphics, Texture, Text } from 'pixi.js';
-import { State, Player, Ev, TEAM, isDark, visibleTo, dims, lanceBoxOf, depositTicksOf } from '../sim/sim';
+import { State, Player, Ev, TEAM, isDark, visibleTo, dims, lanceBoxOf, depositTicksOf, aimOf } from '../sim/sim';
+import { AIM } from '../sim/bits';
 import { World, FP, TILE, WIDTH, wdx } from '../sim/world';
 
 export interface Asset { id: string; path: string; kind: string; w?: number; h?: number; pivot?: [number, number]; worldScale?: number; group?: string; desc?: string; team?: string }
@@ -249,6 +250,17 @@ export class Renderer {
       halo.position.set(sp.x, sp.y - 16);
       halo.scale.set(p.carrying ? 0.6 : p.form === 'matriarch' ? 0.9 : 0.5);
       halo.tint = p.carrying ? SEED_COL : p.swift ? 0x5fe6ff : TEAM_COL[p.team]; // speed is cyan everywhere (wings, trails, halo)
+    });
+    // aim arrows: a player dragging to aim (phone) or holding the right stick shows where the attack will go, to everyone
+    s.players.forEach((p, i) => {
+      const sp = this.players[i];
+      if (!sp?.visible || !(p.prev & AIM) || p.kiln >= 0 || !(p.form === 'matriarch' || p.form === 'lance' || p.form === 'flare')) return;
+      const [ax, ay] = aimOf(p.prev & AIM, p.facing);
+      const n = ax && ay ? Math.SQRT1_2 : 1, ux = ax * n, uy = ay * n;
+      const cx = sp.x, cy = sp.y - px(dims(p.form)[1]) / 2, r0 = 34, r1 = 74;
+      const tip = [cx + ux * (r1 + 14), cy + uy * (r1 + 14)], vx = -uy * 11, vy = ux * 11;
+      g.moveTo(cx + ux * r0, cy + uy * r0).lineTo(cx + ux * r1, cy + uy * r1).stroke({ width: 6, color: 0xffffff, alpha: 0.85, cap: 'round' });
+      g.poly([tip[0], tip[1], cx + ux * r1 + vx, cy + uy * r1 + vy, cx + ux * r1 - vx, cy + uy * r1 - vy]).fill({ color: TEAM_COL[p.team] }).stroke({ width: 3, color: 0xffffff });
     });
     for (const i of this.locals) {
       const sp = this.players[i], p = s.players[i];
