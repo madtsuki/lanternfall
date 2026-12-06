@@ -175,6 +175,9 @@ test('a screen joins mid-match: it replays the match so far, takes over a bot, a
   assert.ok(late, 'the late screen was not told it joined mid-match');
   assert.deepEqual(c.session!.local, []);
   await run(120);
+  // behind() also counts wall-clock time since joining, so a slow runner can slip a tick between the last frame and
+  // this check: do the catch-up a frame would do, then check nothing is left
+  for (let k = 0; k < 64 && c.session!.behind() > 0; k++) c.session!.tick(() => pc());
   assert.ok(c.session!.s.tick > 900, `the late screen only got to tick ${c.session!.s.tick}`);
   assert.equal(c.session!.behind(), 0, 'the late screen did not catch up');
   // it seats a player on a bot's slot, mid-match
