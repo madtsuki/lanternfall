@@ -75,10 +75,36 @@ export class Renderer {
     this.root.addChild(bg);
 
     const tiles = new Container();
-    w.map.tiles.forEach((row, r) => [...row].forEach((ch, c) => {
-      if (ch === '#') { const t = this.spr(r > 0 && w.map.tiles[r - 1][c] === '#' ? 'world.tile_stone' : 'world.tile_stone_top'); t.position.set(c * 40, r * 40); tiles.addChild(t); }
-      if (ch === '=') { const t = this.spr('world.tile_branch'); t.position.set(c * 40, r * 40); tiles.addChild(t); }
+    const m = w.map, theme = m.theme;
+    const at = (r: number, c: number) => m.tiles[r]?.[((c % m.width) + m.width) % m.width] ?? '.';
+    // decoration only (never read by the sim): a fixed per-tile hash picks where vines hang, so every client agrees
+    const hash = (r: number, c: number) => ((r * 73856093) ^ (c * 19349663)) >>> 0;
+    const vine = (r: number, c: number, len: number) => { for (let k = 0; k < len && at(r + k, c) === '.'; k++) { const v = this.spr('world.tile_vine'); v.position.set(c * 40, (r + k) * 40); v.alpha = 0.85 - k * 0.2; tiles.addChild(v); } };
+    m.tiles.forEach((row, r) => [...row].forEach((ch, c) => {
+      if (ch === '#') {
+        // Rootfall is inside a tree: stone that is not a walking surface shows as bark
+        const top = r === 0 || at(r - 1, c) !== '#';
+        const t = this.spr(theme === 'roots' && !top ? 'world.tile_bark' : top ? 'world.tile_stone_top' : 'world.tile_stone');
+        t.position.set(c * 40, r * 40); tiles.addChild(t);
+        if (theme && at(r + 1, c) === '.' && hash(r, c) % 5 === 0) vine(r + 1, c, 1 + (hash(r, c) >> 4) % 2);
+      }
+      if (ch === '=') {
+        const t = this.spr('world.tile_branch'); t.position.set(c * 40, r * 40); tiles.addChild(t);
+        if (theme === 'roots' && at(r + 1, c) === '.' && hash(r, c) % 4 === 0) vine(r + 1, c, 1 + (hash(r, c) >> 4) % 3);
+      }
+      if (ch === '^') { const t = this.spr('world.tile_mushroom'); t.position.set(c * 40, r * 40); tiles.addChild(t); }
     }));
+    // a gap in the floor of a vertically wrapping map: mist pours out of it, and down from the top edge above it
+    if (m.wrapY) {
+      const last = m.tiles[m.height - 1];
+      for (let c = 0; c < m.width; c++) {
+        if (last[c] !== '.' || (c > 0 && last[c - 1] === '.')) continue;
+        let n = 0; while (c + n < m.width && last[c + n] === '.') n++;
+        const cx = (c + n / 2) * 40, sx = (n * 40) / 80 * 1.25;
+        const lo = this.spr('world.wrap_mist'); lo.position.set(cx, 1080); lo.scale.set(sx, 1); tiles.addChild(lo);
+        const hi = this.spr('world.wrap_mist'); hi.position.set(cx, 0); hi.scale.set(sx, -1); tiles.addChild(hi);
+      }
+    }
     this.root.addChild(tiles);
 
     const objs = new Container();
@@ -148,7 +174,11 @@ export class Renderer {
     s.kilns.forEach((k, i) => this.setTex(this.kilns[i], `world.kiln_${k.owner < 0 ? 'neutral' : TEAM[k.owner]}_${k.type}`));
     s.stones.forEach((k, i) => this.setTex(this.stones[i], `world.moonstone_${k.owner < 0 ? 'neutral' : TEAM[k.owner]}`));
     s.pods.forEach((k, i) => this.setTex(this.pods[i], `world.seedpod_${Math.min(3, k.seeds)}`));
-    for (const tm of [0, 1]) this.sockets[tm].forEach((sd, i) => { sd.visible = i < s.hearth[tm]; });
+    // the hearth art has 16 sockets; with more seeds to fill, each socket stands for several (half lit = part full)
+    for (const tm of [0, 1]) {
+      const per = Math.max(1, t.sockets / this.sockets[tm].length), filled = s.hearth[tm] / per;
+      this.sockets[tm].forEach((sd, i) => { sd.visible = i < Math.ceil(filled); sd.alpha = i < Math.floor(filled) ? 1 : 0.45; });
+    }
 
     const bt = s.beetle;
     this.setTex(this.beetle, bt.rider >= 0 && bt.tugBy < 0 && (bt.steps >> 4) & 1 ? 'world.beetle_walk' : 'world.beetle_idle');

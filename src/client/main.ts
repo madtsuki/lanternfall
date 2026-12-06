@@ -13,7 +13,8 @@ import { renderSVG } from 'uqr';
 import type { PadView } from '../net/protocol';
 import { isHandheld } from './device';
 import type { Tier } from '../ai/bot';
-import { MAPS, DEFAULT_MAP } from '../sim/world';
+import { MAPS, DEFAULT_MAP, compileTuning } from '../sim/world';
+import tuningJson from '../../data/tuning.json';
 import { BUILD_LABEL, GIT_COMMIT } from '../version';
 
 const BASE = import.meta.env.BASE_URL;
@@ -240,7 +241,7 @@ function begin(m: Game, cd: number) {
   tipsShown.clear();
   const myRole = locals[0] ? m.header.slots[locals[0].slot].role : settings.role;
   if (!attract && locals.length) tip('role', myRole === 'matriarch'
-    ? 'You are the Matriarch: flap to fly (hold to keep flying), action to dive (hold a direction to aim it). Touch kilns to claim them for your Glimmers. Lose 3 wicks and your team loses.'
+    ? `You are the Matriarch: flap to fly (hold to keep flying), action to dive (hold a direction to aim it). Touch kilns to claim them for your Glimmers. Lose ${m.w.tun.wicks} wicks and your team loses.`
     : 'You are a Glimmer: grab seeds from pods, deposit at your hearth, ride the beetle to your gate, or stand on moonstones to light them.');
   banner('');
 }
@@ -356,13 +357,22 @@ function tip(key: string, text: string) {
   while (box.children.length > 3) box.lastElementChild!.remove();
   setTimeout(() => t.remove(), 7100);
 }
+/** ticks -> seconds for player-facing text (3.5, 12) */
+const secs = (ticks: number) => String(Math.round(ticks / 30) / 2);
+/** the rules text in the menu quotes tuning numbers: fill them from data/tuning.json so they never drift */
+function fillRuleNumbers() {
+  const t = compileTuning(tuningJson);
+  const v: Record<string, string> = { wicks: String(t.wicks), sockets: String(t.sockets), light: secs(t.stoneLight), hold: secs(t.stoneHold) };
+  document.querySelectorAll<HTMLElement>('[data-tun]').forEach((el) => { el.textContent = v[el.dataset.tun!] ?? el.textContent; });
+}
+fillRuleNumbers();
 function tipsForTick() {
   const m = match!; const s = m.s;
   for (const l of locals) {
     const p = s.players[l.slot]; if (!p.alive) continue;
     const onStone = s.stones.some((st) => st.progTeam === p.team && st.prog > 0 && Math.abs(st.x - p.x) < 40 * 256 && Math.abs(st.y - p.y) < 30 * 256);
-    if (onStone) tip('stone', 'Lighting a moonstone: stay on it for 4 seconds. Light all three and hold them for 10 seconds to win (constellation).');
-    if (p.carrying) tip('seed', 'Got a seed! Bring it to your hearth (16 fills it and wins), or stand still at a kiln your Matriarch claimed to become a warrior.');
+    if (onStone) tip('stone', `Lighting a moonstone: stay on it for ${secs(m.w.tun.stoneLight)} seconds. Light all three and hold them for ${secs(m.w.tun.stoneHold)} seconds to win (constellation).`);
+    if (p.carrying) tip('seed', `Got a seed! Bring it to your hearth (${m.w.tun.sockets} fill it and win), or stand still at a kiln your Matriarch claimed to become a warrior.`);
     if (p.riding) tip('ride', 'Riding the beetle: it carries you toward your gate (getting there wins). Press Jump to hop off.');
   }
 }

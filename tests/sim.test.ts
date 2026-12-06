@@ -227,7 +227,7 @@ test('Matriarch vs Lance joust: the Lance wins only with a well-timed thrust', a
 
 test('every map is mirror-fair and a Glimmer can reach every object and get back', async () => {
   const { MAPS, fp } = await import('../src/sim/world');
-  const { navsFor, nodeNear, route } = await import('../src/ai/nav');
+  const { navsFor, nodeNear, nodeFor, route } = await import('../src/ai/nav');
   for (const [id, map] of Object.entries(MAPS)) {
     for (const row of map.tiles) assert.equal(row, [...row].reverse().join(''), `${id} is not mirror-symmetric`);
     const w = makeWorld(id), navs = navsFor(w);
@@ -236,7 +236,9 @@ test('every map is mirror-fair and a Glimmer can reach every object and get back
       const from = nodeNear(nav, fp(map.spawns[team].glimmers[0][0]), fp(map.spawns[team].glimmers[0][1]));
       for (const o of map.objects) {
         if (o.type === 'lantern_post' || o.type === 'beetle_gate') continue;
-        const to = nodeNear(nav, fp(o.x), fp(o.y));
+        // the beetle may start over a pit (it walks over them): board it from the floor beside it
+        const to = o.type === 'beetle' ? nodeFor(nav, fp(o.x), fp(o.y)) : nodeNear(nav, fp(o.x), fp(o.y));
+        assert.ok(to >= 0, `${id}: ${o.id} is not on a surface`);
         if (from === to) continue;
         assert.ok(route(nav, from, to).edge && route(nav, to, from).edge, `${id}: a ${kind} ${team} Glimmer cannot reach ${o.id} and back`);
       }
@@ -368,4 +370,68 @@ test('a firefly upgrading in a kiln can be hit', async () => {
   for (let i = 0; i < 20 && g.alive; i++) { const mm = new Array(slots.length).fill(0); if (i === 0) mm[q.slot] = B.D | B.ACT; ev.push(...step(s, mm, w)); }
   assert.ok(ev.some((e) => e.e === 'kill' && e.victim === g.slot), 'an upgrading firefly could not be hit');
   assert.equal(g.kiln, -1); assert.equal(g.form, 'glimmer');
+});
+
+test('vertical wrap: a Glimmer falls through the gap in the floor and lands at the top', () => {
+  const w = makeWorld('rootfall');
+  const s = createState(w, [{ team: 0, role: 'glimmer' }, { team: 1, role: 'glimmer' }]);
+  const p = s.players[0];
+  s.beetle.x = 300 * 256; // out of the way, or the Glimmer just boards it
+  const gap = w.map.tiles[w.map.height - 1].indexOf('.');
+  assert.ok(gap > 0, 'rootfall has a gap in the floor');
+  p.x = (gap * 40 + 40) * 256; p.y = 900 * 256; p.vy = 0; p.onGround = false;
+  let wrapped = false, prevY = p.y;
+  for (let t = 0; t < 240 && !(wrapped && p.onGround); t++) {
+    step(s, [0, 0], w);
+    if (p.y < prevY - 500 * 256) wrapped = true;
+    prevY = p.y;
+  }
+  assert.ok(wrapped, 'came back in at the top');
+  assert.ok(p.onGround && p.y < 400 * 256, `landed high up (y ${p.y / 256})`);
+  // and maps that do not wrap keep a solid ceiling
+  const h = makeWorld('hollow_oak'), hs = createState(h, [{ team: 0, role: 'matriarch' }, { team: 1, role: 'glimmer' }]);
+  hs.players[0].y = 40 * 256;
+  for (let t = 0; t < 60; t++) step(hs, [B.JUMP, 0], h);
+  assert.ok(hs.players[0].y >= 30 * 256 && hs.players[0].y < 200 * 256, 'no wrap on Hollow Oak');
+});
+
+test('mushroom caps throw walkers high, and bots plan routes that use them', async () => {
+  const w = makeWorld('toadstool_ring');
+  const s = createState(w, [{ team: 0, role: 'glimmer' }, { team: 1, role: 'glimmer' }]);
+  const p = s.players[0];
+  s.beetle.x = 300 * 256;
+  const col = w.map.tiles[w.map.height - 1].indexOf('^');
+  p.x = (col * 40 + 20) * 256; p.y = 1000 * 256; p.vy = 0; p.onGround = false;
+  let top = p.y, evs = 0;
+  for (let t = 0; t < 90; t++) { evs += step(s, [0, 0], w).filter((e) => e.e === 'bounce').length; top = Math.min(top, p.y); }
+  assert.ok(evs >= 1, 'bounce event');
+  assert.ok(1040 * 256 - top > 250 * 256, `bounced ${(1040 * 256 - top) / 256} px, more than a jump`);
+  const { navsFor, nodeFor, route } = await import('../src/ai/nav');
+  const nav = navsFor(w).glimmer;
+  // from the floor beside the middle mushroom straight up to the middle moonstone branch: only a bounce does it
+  const from = nodeFor(nav, (col * 40 - 60) * 256, 1040 * 256), to = nodeFor(nav, 960 * 256, 720 * 256);
+  const r = route(nav, from, to);
+  assert.ok(r.edge && r.cost < 200, `route via the mushroom (cost ${r.cost})`);
+});
+
+test('flyers do not get pinned under the lip of a wall (Hollow Oak trunk)', async () => {
+  const { Bot } = await import('../src/ai/bot');
+  const w = makeWorld('hollow_oak');
+  // right under the trunk's right wall, the spot where flyers used to bounce between the wall and the hollow
+  for (const form of ['matriarch', 'lance'] as const) for (const x of [1160, 1196, 756, 762]) {
+    const s = createState(w, [{ team: 0, role: form === 'matriarch' ? 'matriarch' : 'glimmer' }, { team: 1, role: 'matriarch' }]);
+    const p = s.players[0];
+    p.form = form; p.x = x * 256; p.y = 830 * 256; p.vy = 0;
+    s.players[1].alive = false; s.players[1].respawn = 99999;
+    const bot = new Bot(0, 'harrier', 'gold', 1);
+    let reached = -1;
+    for (let t = 0; t < 600; t++) {
+      bot.goal = { k: form === 'matriarch' ? 'claim' : 'stone', x: 960 * 256, y: 240 * 256, target: -1, score: 1 };
+      (bot as unknown as { think: number }).think = 99;
+      const m = form === 'matriarch' ? bot['matriarchAct'](s, w, p) : bot['emberAct'](s, w, p);
+      step(s, [m, 0], w);
+      if (Math.abs(wdx(p.x, 960 * 256)) < 60 * 256 && Math.abs(p.y - 240 * 256) < 60 * 256) { reached = t; break; }
+    }
+    assert.ok(reached >= 0, `${form} from x ${x} never reached the top moonstone (stuck at ${p.x / 256},${p.y / 256})`);
+  }
 });

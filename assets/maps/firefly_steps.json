@@ -8,7 +8,8 @@
  "legend": {
   ".": "air",
   "#": "stone (solid)",
-  "=": "branch platform (walkers jump up through it; flyers bump into it from below; Down drops through)"
+  "=": "branch platform (walkers jump up through it; flyers bump into it from below; Down drops through)",
+  "^": "mushroom cap (solid; throws whatever lands on it high into the air)"
  },
  "tiles": [
   "................................................",

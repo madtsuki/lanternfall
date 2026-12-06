@@ -1,7 +1,7 @@
 // Navigation graph for walking bodies, built by running the real sim physics from every standable tile.
 // Because edges come from simulation, a bot that replays an edge's input pattern lands where the graph says.
 import { World, TILE, fp, fdiv, tileAt, wdx, WIDTH } from '../sim/world';
-import { B, moveBody, walkerControl, dims } from '../sim/sim';
+import { B, moveBody, walkerControl, dims, bounce } from '../sim/sim';
 
 export interface Act { kind: 'walk' | 'jump' | 'drop'; dir: -1 | 0 | 1; delay: number; hold: number; glide: boolean }
 export interface Edge { to: number; act: Act; cost: number }
@@ -66,6 +66,7 @@ export function simulateFrom(w: World, nav: Nav, x: number, y: number, a: Act): 
     walkerControl(w, p, mk, mk & ~prev, nav.kind === 'carry', nav.kind === 'gossamer');
     prev = mk;
     moveBody(w, p, hw, h);
+    bounce(w, p, hw);
     if (a.kind === 'walk') {
       if (p.onGround && Math.abs(wdx(n.x, p.x)) >= TILE) return land(nav, p.x, p.y, k + 1);
     } else if (k >= 2 && p.onGround) return land(nav, p.x, p.y, k + 1);

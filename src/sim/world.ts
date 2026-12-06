@@ -3,6 +3,8 @@
 import nightGarden from '../../assets/maps/night_garden.json';
 import hollowOak from '../../assets/maps/hollow_oak.json';
 import fireflySteps from '../../assets/maps/firefly_steps.json';
+import rootfall from '../../assets/maps/rootfall.json';
+import toadstoolRing from '../../assets/maps/toadstool_ring.json';
 import tuningJson from '../../data/tuning.json';
 
 export const FP = 256;
@@ -16,6 +18,10 @@ export const fdiv = (a: number, b: number) => Math.floor(a / b);
 export interface MapObj { id: string; type: string; team?: 'dusk' | 'dawn'; kiln?: 'lance' | 'flare' | 'gossamer'; x: number; y: number; track?: number[] }
 export interface GameMap {
   id: string; name: string; tileSize: number; width: number; height: number; tiles: string[]; objects: MapObj[];
+  /** top and bottom wrap too: fall through a gap in the floor and come back in at the top (and fly up out of the top through it) */
+  wrapY?: boolean;
+  /** art set for the renderer only (bark walls, hanging vines); the sim ignores it */
+  theme?: string;
   spawns: Record<'dusk' | 'dawn', { matriarch: [number, number]; glimmers: [number, number][] }>;
 }
 
@@ -37,6 +43,7 @@ export function compileTuning(t: TuningJson) {
     stoneLight: t.moonstone.lightTicks, stoneHold: t.moonstone.holdAllTicks,
     darkCycle: t.darkness.cycleTicks, revealR: fp(t.darkness.revealRadius),
     moonsetStart: t.moonset.startTicks, moonsetDep: t.moonset.depositMultiplier,
+    bounce: fp(t.mushroom.bounceVel),
   };
 }
 export type Tun = ReturnType<typeof compileTuning>;
@@ -59,7 +66,7 @@ export function strHash(str: string): string {
 }
 
 /** every playable map, by id (a match header names its map, so replays rebuild the same world) */
-export const MAPS: Record<string, GameMap> = Object.fromEntries([nightGarden, hollowOak, fireflySteps].map((m) => [m.id, m as unknown as GameMap]));
+export const MAPS: Record<string, GameMap> = Object.fromEntries([nightGarden, hollowOak, fireflySteps, rootfall, toadstoolRing].map((m) => [m.id, m as unknown as GameMap]));
 export const DEFAULT_MAP = 'night_garden';
 
 export function makeWorld(mapOrId: GameMap | string = DEFAULT_MAP, tuning: TuningJson = tuningJson): World {
@@ -77,9 +84,13 @@ export function makeWorld(mapOrId: GameMap | string = DEFAULT_MAP, tuning: Tunin
   };
 }
 
+/** stone and mushroom caps block from every side; branches only from above (and flyers' heads from below) */
+export const isSolid = (t: string) => t === '#' || t === '^';
+
 export function tileAt(m: GameMap, col: number, row: number): string {
-  if (row < 0) return '.';
-  if (row >= m.height) return '#';
+  if (m.wrapY) row = ((row % m.height) + m.height) % m.height;
+  else if (row < 0) return '.';
+  else if (row >= m.height) return '#';
   const c = ((col % m.width) + m.width) % m.width;
   return m.tiles[row][c];
 }
@@ -91,8 +102,21 @@ export function wdx(a: number, b: number): number {
   return d;
 }
 export const wrapX = (x: number) => ((x % WIDTH) + WIDTH) % WIDTH;
+export const wrapY = (y: number) => ((y % HEIGHT) + HEIGHT) % HEIGHT;
+/** shortest signed vertical delta from a to b: across the top/bottom edge only on maps that wrap vertically */
+export function wdy(m: GameMap, a: number, b: number): number {
+  let d = b - a;
+  if (m.wrapY) { if (d > HEIGHT / 2) d -= HEIGHT; else if (d < -HEIGHT / 2) d += HEIGHT; }
+  return d;
+}
 
 /** boxes are (centre x, bottom y, half width, height) */
 export function boxHit(ax: number, ay: number, ahw: number, ah: number, bx: number, by: number, bhw: number, bh: number): boolean {
   return Math.abs(wdx(ax, bx)) < ahw + bhw && ay - ah < by && by - bh < ay;
+}
+/** boxHit on a map that wraps vertically: compares b against a's nearest vertical copy */
+export function boxHitY(ax: number, ay: number, ahw: number, ah: number, bx: number, by: number, bhw: number, bh: number): boolean {
+  let d = by - ay;
+  if (d > HEIGHT / 2) d -= HEIGHT; else if (d < -HEIGHT / 2) d += HEIGHT;
+  return boxHit(ax, ay, ahw, ah, bx, ay + d, bhw, bh);
 }

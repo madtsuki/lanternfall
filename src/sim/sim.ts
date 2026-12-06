@@ -1,9 +1,9 @@
 // Lanternfall deterministic simulation.
 // Rules (AGENTS.md §3): integers only (1/256 px), no Math.random/Date/IO, stable iteration order,
 // state is plain JSON. step() advances the state in place; clone with cloneState() to branch or roll back.
-import { World, FP, TILE, FLOOR, fp, fdiv, tileAt, wdx, wrapX, boxHit, strHash } from './world';
+import { World, FP, TILE, FLOOR, fp, fdiv, tileAt, isSolid, wdx, wdy, wrapX, wrapY, boxHit, boxHitY, strHash } from './world';
 
-export const SIM_VERSION = '0.17.0';
+export const SIM_VERSION = '0.18.0';
 export { B } from './bits';
 import { B } from './bits';
 export const TEAM = ['dusk', 'dawn'] as const;
@@ -103,10 +103,10 @@ export function moveBody(w: World, b: Body, hw: number, h: number, ceil = false)
   const r0 = fdiv(b.y - h, TILE), r1 = fdiv(b.y - 1, TILE);
   if (b.vx > 0) {
     const c = fdiv(b.x + hw - 1, TILE);
-    for (let r = r0; r <= r1; r++) if (tileAt(m, c, r) === '#') { b.x = c * TILE - hw; b.vx = 0; break; }
+    for (let r = r0; r <= r1; r++) if (isSolid(tileAt(m, c, r))) { b.x = c * TILE - hw; b.vx = 0; break; }
   } else if (b.vx < 0) {
     const c = fdiv(b.x - hw, TILE);
-    for (let r = r0; r <= r1; r++) if (tileAt(m, c, r) === '#') { b.x = (c + 1) * TILE + hw; b.vx = 0; break; }
+    for (let r = r0; r <= r1; r++) if (isSolid(tileAt(m, c, r))) { b.x = (c + 1) * TILE + hw; b.vx = 0; break; }
   }
   b.x = wrapX(b.x);
   const oldY = b.y;
@@ -116,20 +116,34 @@ export function moveBody(w: World, b: Body, hw: number, h: number, ceil = false)
   if (b.vy >= 0) {
     for (let r = Math.ceil(oldY / TILE); r <= fdiv(b.y, TILE); r++) {
       let hit = false;
-      for (let c = c0; c <= c1; c++) { const t = tileAt(m, c, r); if (t === '#' || (t === '=' && b.drop <= 0)) { hit = true; break; } }
+      for (let c = c0; c <= c1; c++) { const t = tileAt(m, c, r); if (isSolid(t) || (t === '=' && b.drop <= 0)) { hit = true; break; } }
       if (hit) { b.y = r * TILE; b.vy = 0; b.onGround = true; break; }
     }
   } else {
     const nr = fdiv(b.y - h, TILE), or = fdiv(oldY - h, TILE);
-    if (nr < or) for (let c = c0; c <= c1; c++) { const tt = tileAt(m, c, nr); if (tt === '#' || (ceil && tt === '=')) { b.y = (nr + 1) * TILE + h; b.vy = 0; break; } }
-    if (b.y - h < 0) { b.y = h; b.vy = 0; }
+    if (nr < or) for (let c = c0; c <= c1; c++) { const tt = tileAt(m, c, nr); if (isSolid(tt) || (ceil && tt === '=')) { b.y = (nr + 1) * TILE + h; b.vy = 0; break; } }
+    if (!m.wrapY && b.y - h < 0) { b.y = h; b.vy = 0; }
   }
+  if (m.wrapY) b.y = wrapY(b.y);
+}
+
+/**
+ * Mushroom caps ('^') throw whatever lands on them back up. Called after moveBody for players (and by the bot
+ * nav builder, so bots plan with it). Returns true if it bounced.
+ */
+export function bounce(w: World, b: Body, hw: number): boolean {
+  if (!b.onGround) return false;
+  const r = fdiv(b.y, TILE);
+  for (let c = fdiv(b.x - hw, TILE); c <= fdiv(b.x + hw - 1, TILE); c++) {
+    if (tileAt(w.map, c, r) === '^') { b.vy = w.tun.bounce; b.onGround = false; b.drop = 0; return true; }
+  }
+  return false;
 }
 
 export function onPlatform(w: World, b: Body, hw: number): boolean {
   if (!b.onGround) return false;
   const r = fdiv(b.y, TILE);
-  for (let c = fdiv(b.x - hw, TILE); c <= fdiv(b.x + hw - 1, TILE); c++) if (tileAt(w.map, c, r) === '#') return false;
+  for (let c = fdiv(b.x - hw, TILE); c <= fdiv(b.x + hw - 1, TILE); c++) if (isSolid(tileAt(w.map, c, r))) return false;
   return true;
 }
 
@@ -171,6 +185,7 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
   const ev: Ev[] = [];
   if (s.winner >= 0) return ev;
   const t = w.tun;
+  const hit = w.map.wrapY ? boxHitY : boxHit;
   const tick = ++s.tick;
   const moonset = tick >= t.moonsetStart;
   if (tick === t.moonsetStart) ev.push({ e: 'moonset', tick });
@@ -258,6 +273,7 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
     }
     const [hw, h] = DIMS[p.form];
     moveBody(w, p, hw, h, !isWalker(p.form));
+    if (bounce(w, p, hw)) ev.push({ e: 'bounce', tick, slot: p.slot, noisy: true });
   }
 
   // 2. beetle: tug resolution, movement, riders
@@ -288,7 +304,7 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
     const q = s.players.find((x) => x.team === c.team && x.form === 'matriarch');
     let end = '';
     if (!c.alive) end = 'caller_down';
-    else if (q && q.alive && Math.abs(wdx(q.x, c.x)) < t.pingAnswer && Math.abs(q.y - c.y) < t.pingAnswer) end = 'answered';
+    else if (q && q.alive && Math.abs(wdx(q.x, c.x)) < t.pingAnswer && Math.abs(wdy(w.map, c.y, q.y)) < t.pingAnswer) end = 'answered';
     else if (--c.ping <= 0) end = 'expired';
     if (end) { ev.push({ e: 'ping_end', tick, slot: c.slot, team: TEAM[c.team], why: end }); c.ping = 0; }
   }
@@ -301,7 +317,7 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
     if (p.form === 'matriarch') {
       for (let i = 0; i < s.kilns.length; i++) {
         const k = s.kilns[i];
-        if (k.owner !== p.team && boxHit(p.x, p.y, hw, h, k.x, k.y, Z.kiln[0], Z.kiln[1])) {
+        if (k.owner !== p.team && hit(p.x, p.y, hw, h, k.x, k.y, Z.kiln[0], Z.kiln[1])) {
           k.owner = p.team; ev.push({ e: 'kiln_claimed', tick, slot: p.slot, kiln: i, team: TEAM[p.team] });
         }
       }
@@ -311,12 +327,12 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
     // doesn't own it calls the Matriarch over once, since she flips kilns by touch.
     const still = !(p.prev & (B.L | B.R)) && Math.abs(p.vx) < fp(0.5) && (p.onGround || !isWalker(p.form));
     let atKiln = -1;
-    if (still) for (let i = 0; i < s.kilns.length; i++) if (boxHit(p.x, p.y, hw, h, s.kilns[i].x, s.kilns[i].y, Z.kiln[0], Z.kiln[1])) { atKiln = i; break; }
+    if (still) for (let i = 0; i < s.kilns.length; i++) if (hit(p.x, p.y, hw, h, s.kilns[i].x, s.kilns[i].y, Z.kiln[0], Z.kiln[1])) { atKiln = i; break; }
     if (atKiln < 0) p.kw = 0; else if (p.kw < t.kilnPingWait + 1) p.kw++;
     if (atKiln >= 0 && s.kilns[atKiln].owner !== p.team && p.kw === t.kilnPingWait && p.ping === 0) ping(s, w, p, ev, true);
     // Walkers board the beetle by touching it. Embers fly past it all the time, so they board by holding Down on it.
     // A seed carrier can ride too; the seed stays in hand (and drops if the rider is knocked off and dies).
-    const onBeetle = boxHit(p.x, p.y, hw, h, bt.x, FLOOR, bhw, bh);
+    const onBeetle = hit(p.x, p.y, hw, h, bt.x, FLOOR, bhw, bh);
     if (!onBeetle && (p.onGround || !isWalker(p.form))) p.off = 0; // a walker must land clear of it first, or a hop straight up rides again
     if (onBeetle && !p.off && (isWalker(p.form) || (p.prev & B.D))) {
       if (bt.rider < 0) { mount(s, p, ev); continue; }
@@ -329,19 +345,19 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
     if (!p.carrying) {
       for (let i = 0; i < s.pods.length; i++) {
         const pod = s.pods[i];
-        if (pod.seeds > 0 && boxHit(p.x, p.y, hw, h, pod.x, pod.y, Z.pod[0], Z.pod[1])) {
+        if (pod.seeds > 0 && hit(p.x, p.y, hw, h, pod.x, pod.y, Z.pod[0], Z.pod[1])) {
           pod.seeds--; p.carrying = true; ev.push({ e: 'seed_picked', tick, slot: p.slot, pod: i }); break;
         }
       }
       if (!p.carrying) for (let i = 0; i < s.loose.length; i++) {
         const sd = s.loose[i];
-        if (boxHit(p.x, p.y, hw, h, sd.x, sd.y, Z.seed[0], Z.seed[1])) {
+        if (hit(p.x, p.y, hw, h, sd.x, sd.y, Z.seed[0], Z.seed[1])) {
           s.loose.splice(i, 1); p.carrying = true; ev.push({ e: 'seed_picked', tick, slot: p.slot, pod: -1 }); break;
         }
       }
     } else {
       const hz = w.hearths[p.team];
-      if (boxHit(p.x, p.y, hw, h, hz.x, hz.y, Z.hearth[0], Z.hearth[1])) {
+      if (hit(p.x, p.y, hw, h, hz.x, hz.y, Z.hearth[0], Z.hearth[1])) {
         // like dropping a berry in a hive: it takes a moment, and the carrier can be hit meanwhile
         if (p.dep === 0) ev.push({ e: 'deposit_start', tick, slot: p.slot });
         if (++p.dep < t.depositTicks) continue;
@@ -352,7 +368,7 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
       } else if ((p.prev & B.U) || p.kw >= t.kilnAutoWait) {
         for (let i = 0; i < s.kilns.length; i++) {
           const k = s.kilns[i];
-          if (k.owner === p.team && !(k.type === 'gossamer' ? p.swift : k.type === p.form) && boxHit(p.x, p.y, hw, h, k.x, k.y, Z.kiln[0], Z.kiln[1])) {
+          if (k.owner === p.team && !(k.type === 'gossamer' ? p.swift : k.type === p.form) && hit(p.x, p.y, hw, h, k.x, k.y, Z.kiln[0], Z.kiln[1])) {
             p.kiln = i; p.kilnT = t.kilnTicks; p.kw = 0; p.carrying = false; p.x = k.x; p.y = k.y; p.vx = 0; p.vy = 0;
             ev.push({ e: 'kiln_enter', tick, slot: p.slot, kiln: i }); break;
           }
@@ -366,7 +382,7 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
     for (const p of s.players) {
       if (!p.alive || p.form === 'matriarch' || p.riding || p.kiln >= 0) continue; // any firefly but the Matriarch lights stones
       const [hw, h] = DIMS[p.form];
-      if (boxHit(p.x, p.y, hw, h, st.x, st.y, Z.stone[0], Z.stone[1])) teams |= 1 << p.team;
+      if (hit(p.x, p.y, hw, h, st.x, st.y, Z.stone[0], Z.stone[1])) teams |= 1 << p.team;
     }
     const tm: number = teams === 1 ? 0 : teams === 2 ? 1 : -1;
     if (tm >= 0 && st.owner !== tm) {
@@ -399,8 +415,8 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
       // Matriarch duels are settled once per pair, so they never both die: one wins, or they bounce apart.
       // Only a diving Matriarch can win. With both diving: the one clearly above wins; otherwise the one diving
       // at the other beats one diving elsewhere; two dives straight at each other (or both past) are a tie.
-      if (a.slot < b.slot && (a.dive > 0 || b.dive > 0) && boxHit(a.x, a.y, ahw, ah, b.x, b.y, bhw2, bh2)) {
-        const toward = (p: Player, q: Player) => p.dive > 0 && p.dvx * wdx(p.x, q.x) + p.dvy * (q.y - p.y) > 0;
+      if (a.slot < b.slot && (a.dive > 0 || b.dive > 0) && hit(a.x, a.y, ahw, ah, b.x, b.y, bhw2, bh2)) {
+        const toward = (p: Player, q: Player) => p.dive > 0 && p.dvx * wdx(p.x, q.x) + p.dvy * wdy(w.map, p.y, q.y) > 0;
         let win: Player | null;
         if (b.dive === 0) win = a;
         else if (a.dive === 0) win = b;
@@ -415,13 +431,13 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
           ev.push({ e: 'clash', tick, a: a.slot, b: b.slot });
         }
       }
-    } else if (a.form === 'matriarch' && a.dive > 0 && (() => { const [x, y, w2, h2] = diveBox(a); return boxHit(x, y, w2, h2, b.x, b.y, bhw2, bh2); })()) {
+    } else if (a.form === 'matriarch' && a.dive > 0 && (() => { const [x, y, w2, h2] = diveBox(a); return hit(x, y, w2, h2, b.x, b.y, bhw2, bh2); })()) {
       kill(b, a.slot, 'dive'); a.diveHit = 1;
     }
     if (a.form === 'lance' && a.strike > 0) {
       const [lx, ly, lhw, lh] = lanceBox(a);
-      if (boxHit(lx, ly, lhw, lh, b.x, b.y, bhw2, bh2)) {
-        const clashing = b.form === 'lance' && b.strike > 0 && b.facing !== a.facing && (() => { const [x2, y2, w2, h2] = lanceBox(b); return boxHit(x2, y2, w2, h2, a.x, a.y, ahw, ah); })();
+      if (hit(lx, ly, lhw, lh, b.x, b.y, bhw2, bh2)) {
+        const clashing = b.form === 'lance' && b.strike > 0 && b.facing !== a.facing && (() => { const [x2, y2, w2, h2] = lanceBox(b); return hit(x2, y2, w2, h2, a.x, a.y, ahw, ah); })();
         if (clashing) {
           if (a.slot < b.slot) {
             for (const q of [a, b]) { q.strike = 0; q.kb = 8; q.kvx = -q.facing * t.lBounce; }
@@ -434,20 +450,20 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
   for (let i = s.bolts.length - 1; i >= 0; i--) {
     const bo = s.bolts[i];
     bo.x = wrapX(bo.x + bo.vx);
-    let gone = --bo.ttl <= 0 || tileAt(w.map, fdiv(bo.x, TILE), fdiv(bo.y, TILE)) === '#';
+    let gone = --bo.ttl <= 0 || isSolid(tileAt(w.map, fdiv(bo.x, TILE), fdiv(bo.y, TILE)));
     if (!gone) for (const b of live) {
       if (b.team === bo.team) continue;
       // a diving Matriarch bats away a bolt that meets her head-on
       if (b.form === 'matriarch' && b.dive > 0 && b.dvx * bo.vx < 0 && b.dvx * wdx(b.x, bo.x) > 0) {
         const [hw, h] = DIMS.matriarch;
-        if (boxHit(b.x, b.y, hw + fp(6), h, bo.x, bo.y + Z.bolt[1] / 2, Z.bolt[0], Z.bolt[1])) { gone = true; ev.push({ e: 'block', tick, slot: b.slot }); break; }
+        if (hit(b.x, b.y, hw + fp(6), h, bo.x, bo.y + Z.bolt[1] / 2, Z.bolt[0], Z.bolt[1])) { gone = true; ev.push({ e: 'block', tick, slot: b.slot }); break; }
       }
       if (b.form === 'lance' && b.strike > 0) {
         const [lx, ly, lhw, lh] = lanceBox(b);
-        if (boxHit(lx, ly, lhw, lh, bo.x, bo.y + Z.bolt[1] / 2, Z.bolt[0], Z.bolt[1])) { gone = true; ev.push({ e: 'block', tick, slot: b.slot }); break; }
+        if (hit(lx, ly, lhw, lh, bo.x, bo.y + Z.bolt[1] / 2, Z.bolt[0], Z.bolt[1])) { gone = true; ev.push({ e: 'block', tick, slot: b.slot }); break; }
       }
       const [hw, h] = DIMS[b.form];
-      if (boxHit(b.x, b.y, hw, h, bo.x, bo.y + Z.bolt[1] / 2, Z.bolt[0], Z.bolt[1])) { kill(b, bo.owner, 'flare'); gone = true; break; }
+      if (hit(b.x, b.y, hw, h, bo.x, bo.y + Z.bolt[1] / 2, Z.bolt[0], Z.bolt[1])) { kill(b, bo.owner, 'flare'); gone = true; break; }
     }
     if (gone) s.bolts.splice(i, 1);
   }
@@ -478,7 +494,7 @@ function ping(s: State, w: World, p: Player, ev: Ev[], auto = false) {
   const q = s.players.find((x) => x.team === p.team && x.form === 'matriarch');
   const rival = s.players.find((x) => x.team !== p.team && x.form === 'matriarch');
   const busy = !q || !q.alive ? 'down' : q.dive > 0 ? 'diving'
-    : rival && rival.alive && Math.abs(wdx(q.x, rival.x)) < w.tun.pingDuel && Math.abs(q.y - rival.y) < w.tun.pingDuel ? 'dueling' : '';
+    : rival && rival.alive && Math.abs(wdx(q.x, rival.x)) < w.tun.pingDuel && Math.abs(wdy(w.map, rival.y, q.y)) < w.tun.pingDuel ? 'dueling' : '';
   p.ping = w.tun.pingTicks;
   ev.push({ e: 'ping', tick: s.tick, slot: p.slot, team: TEAM[p.team], ...(busy ? { busy } : {}), ...(auto ? { auto: true } : {}), x: Math.round(p.x / FP), y: Math.round(p.y / FP) });
 }
@@ -516,7 +532,7 @@ export function visibleTo(s: State, w: World, viewerTeam: number, p: Player): bo
   if (viewerTeam < 0 || p.team === viewerTeam || !isDark(s, w)) return true;
   if (!isWalker(p.form) || p.carrying || p.riding) return true;
   const R2 = w.tun.revealR * w.tun.revealR;
-  const near = (x: number, y: number) => { const dx = wdx(x, p.x), dy = y - p.y; return dx * dx + dy * dy < R2; };
+  const near = (x: number, y: number) => { const dx = wdx(x, p.x), dy = wdy(w.map, p.y, y); return dx * dx + dy * dy < R2; };
   for (const q of s.players) if (q.alive && q.team === viewerTeam && near(q.x, q.y)) return true;
   for (const l of w.lanterns) if (near(l.x, l.y)) return true;
   return false;

@@ -146,6 +146,24 @@ function tileVine() {
   [[16, 8, -30], [24, 18, 30], [16, 30, -30]].forEach(([x, y, r]) => (b += `<ellipse cx="${x}" cy="${y}" rx="6" ry="3" fill="${N.mossLite}" transform="rotate(${r} ${x} ${y})"/>`));
   return P({ body: b });
 }
+/** mushroom cap tile ('^'): a springy toadstool that throws whatever lands on it into the air. Drawn bouncy and bright
+ * so it reads as "not stone" at a glance; rose cap + cream spots, never a team colour. */
+function tileMushroom(p) {
+  const defs = lg(p + 'c', [[0, '#ff7a8e'], [0.55, '#d9455f'], [1, '#8e2340']]) + lg(p + 's', [[0, N.cream], [1, N.clayLite]], 0, 0, 1, 0);
+  let b = `<rect x="14" y="20" width="12" height="20" rx="4" fill="url(#${p}s)"/><path d="M15 26 H25" stroke="${N.clay}" stroke-width="1.5" opacity=".6"/>`;
+  b += `<path d="M1 24 Q2 3 20 2 Q38 3 39 24 Q30 28 20 26 Q10 28 1 24 Z" fill="url(#${p}c)"/>`;
+  b += `<path d="M6 12 Q12 5 20 5" stroke="#ffd0d8" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".7"/>`;
+  [[11, 15, 3.2], [22, 10, 2.6], [30, 17, 3], [19, 20, 2]].forEach(([x, y, r]) => (b += `<circle cx="${x}" cy="${y}" r="${r}" fill="${N.cream}"/>`));
+  b += `<path d="M4 25 Q20 31 36 25" stroke="#5a1528" stroke-width="1.5" fill="none" opacity=".5"/>`;
+  return P({ defs, body: b });
+}
+/** marks a hole that wraps top<->bottom: a pale mist pouring out of the gap with drifting motes (pivot: the gap edge) */
+function wrapMist(p) {
+  const defs = lg(p + 'm', [[0, '#bfe8ff', 0], [0.6, '#9fd8ff', 0.28], [1, '#e6f7ff', 0.6]]);
+  let b = `<path d="M0 120 Q8 60 20 0 H60 Q72 60 80 120 Z" fill="url(#${p}m)"/>`;
+  [[22, 96, 2.5], [40, 70, 2], [58, 100, 2.5], [33, 40, 1.6], [50, 24, 1.4], [44, 108, 1.8]].forEach(([x, y, r]) => (b += `<circle cx="${x}" cy="${y}" r="${r}" fill="#ffffff" opacity=".75"/>`));
+  return P({ defs, body: b });
+}
 function glowseed(p) {
   return P({ defs: rg(p + 'h', [[0, N.seedGlow, 0.6], [1, N.seedGlow, 0]]) + rg(p + 's', [[0, '#ffffff'], [0.45, N.seed], [1, N.seedGlow]]), body: `<circle cx="12" cy="12" r="12" fill="url(#${p}h)"/><ellipse cx="12" cy="12" rx="6" ry="7" fill="url(#${p}s)"/>` });
 }
@@ -425,6 +443,8 @@ write('world/tile_stone_top.svg', 40, 40, tileStone('t_', true), { group: 'tiles
 write('world/tile_branch.svg', 40, 16, tilePlatform('t_'), { group: 'tiles' });
 write('world/tile_bark.svg', 40, 40, tileBark(), { group: 'tiles' });
 write('world/tile_vine.svg', 40, 40, tileVine(), { group: 'tiles' });
+write('world/tile_mushroom.svg', 40, 40, tileMushroom('t_'), { group: 'tiles', desc: "mushroom cap tile '^': bounces whatever lands on it" });
+write('world/wrap_mist.svg', 80, 120, wrapMist('w_'), { group: 'world', pivot: [40, 120], desc: 'mist over a gap that wraps between the bottom and top of the screen' });
 write('bg/sky.svg', 1920, 1080, bgSky('s_'), { group: 'background', parallax: 0 });
 write('bg/moon.svg', 320, 320, bgMoon('m_'), { group: 'background', parallax: 0.05 });
 write('bg/far_trees.svg', 1920, 540, bgTrees('t_'), { group: 'background', parallax: 0.2 });

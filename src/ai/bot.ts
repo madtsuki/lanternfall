@@ -1,7 +1,7 @@
 // Bot players. A bot reads the State (filtered by visibleTo, unless cheatVision) and returns an input mask,
 // exactly like a human controller. Personality = what it wants; skill tier = how fast and precisely it acts.
 import botsJson from '../../data/bots.json';
-import { World, TILE, FP, fp, fdiv, tileAt, wdx, FLOOR } from '../sim/world';
+import { World, TILE, FP, fp, fdiv, tileAt, isSolid, wdx, wdy, FLOOR } from '../sim/world';
 import { B, State, Player, dims, isWalker, visibleTo, progress, onPlatform } from '../sim/sim';
 import { Nav, Navs, navsFor, nodeFor, nodeNear, route, actMask, Edge, simulateFrom } from './nav';
 import { flyWaypoint } from './flynav';
@@ -301,37 +301,29 @@ export class Bot {
   private fly(w: World, me: Player, tx: number, ty: number): number {
     const [hw, h] = dims(me.form);
     // follow the flight grid around stone and under-branch ceilings; straight in once close
-    const wp = flyWaypoint(w, me.x, me.y - (h >> 1), tx, ty - (h >> 1));
+    const wp = flyWaypoint(w, me.x, me.y - (h >> 1), tx, ty - (h >> 1), hw, h >> 1);
     if (wp) { tx = wp.x; ty = wp.y + (h >> 1); }
-    const dx = wdx(me.x, tx), dy = ty - me.y;
+    const dx = wdx(me.x, tx), dy = wdy(w.map, me.y, ty);
     let m = 0;
-    if (dx > fp(6)) m |= B.R; else if (dx < -fp(6)) m |= B.L;
+    if (dx > fp(3)) m |= B.R; else if (dx < -fp(3)) m |= B.L;
+    const c0 = fdiv(me.x - hw, TILE), c1 = fdiv(me.x + hw - 1, TILE);
+    if (wp) {
+      // On the path. Its next cell is a straight flight away, but the body is wide: when the waypoint is above and
+      // our head is under a lip (stone, or a branch's underside) we slide out sideways before climbing, instead of
+      // flapping into it. That bump-and-retry was what kept flyers pinned under Hollow Oak's trunk.
+      const headRow = fdiv(me.y - h - 1, TILE);
+      const lip = (c: number) => isSolid(tileAt(w.map, c, headRow)) || (tileAt(w.map, c, headRow) === '=' && fdiv(me.y - h, TILE) !== headRow);
+      const underLip = dy < -fp(4) && (lip(c0) || lip(c1)) && Math.abs(dx) > fp(3);
+      if (!underLip && (dy < -fp(8) || (me.vy > fp(1.5) && dy < fp(6))) && !(me.prev & B.JUMP) && me.vy > -fp(1.5)) m |= B.JUMP;
+      if (underLip && me.vy > fp(1.5) && !(me.prev & B.JUMP)) m |= B.JUMP; // hover while sliding out
+      if (dy > fp(10)) m |= B.D;
+      if (dy > fp(50) && me.onGround && onPlatform(w, me, hw)) m |= B.D | (me.prev & B.JUMP ? 0 : B.JUMP);
+      return m;
+    }
+    // close to the target (or no path): fly straight at it
     // hold altitude at the target's height (flapping earlier left flyers bobbing 30-80 px above it)
     if ((dy < -fp(8) || (me.vy > fp(1.5) && dy < fp(6))) && !(me.prev & B.JUMP) && me.vy > -fp(1.5)) m |= B.JUMP;
-    // escape a solid ceiling when the target is above
-    if (dy < -fp(30)) {
-      const row = fdiv(me.y - h, TILE) - 1;
-      const blocked = (c: number) => tileAt(w.map, c, row) !== '.' || tileAt(w.map, c, row - 1) !== '.'; // stone, or a branch's underside
-      const c0 = fdiv(me.x - hw, TILE), c1 = fdiv(me.x + hw - 1, TILE);
-      if (blocked(c0) || blocked(c1)) {
-        let l = c0, r = c1; while (blocked(l) && c0 - l < 20) l--; while (blocked(r) && r - c1 < 20) r++;
-        m = (m & ~(B.L | B.R)) | (c0 - l < r - c1 || (c0 - l === r - c1 && dx < 0) ? B.L : B.R);
-      }
-    }
-    // target below: sink through branches, and go around solid ledges between us and the target
-    if (dy > fp(16)) {
-      m |= B.D;
-      const c0 = fdiv(me.x - hw, TILE), c1 = fdiv(me.x + hw - 1, TILE);
-      const r0 = fdiv(me.y, TILE), r1 = Math.min(fdiv(ty, TILE) - 1, r0 + 14);
-      for (let r = r0; r <= r1; r++) {
-        const solid = (c: number) => tileAt(w.map, c, r) === '#';
-        if (!solid(c0) && !solid(c1)) continue;
-        let l = c0, rr = c1; while (solid(l) && c0 - l < 30) l--; while (solid(rr) && rr - c1 < 30) rr++;
-        const goLeft = c0 - l < rr - c1 || (c0 - l === rr - c1 && dx < 0);
-        m = (m & ~(B.L | B.R)) | (goLeft ? B.L : B.R);
-        break;
-      }
-    }
+    if (dy > fp(16)) m |= B.D;
     // get below a platform we stand on
     if (dy > fp(50) && me.onGround) {
       if (onPlatform(w, me, hw)) m |= B.D | (me.prev & B.JUMP ? 0 : B.JUMP);
