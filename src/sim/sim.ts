@@ -1,7 +1,7 @@
 // Lanternfall deterministic simulation.
 // Rules (AGENTS.md §3): integers only (1/256 px), no Math.random/Date/IO, stable iteration order,
 // state is plain JSON. step() advances the state in place; clone with cloneState() to branch or roll back.
-import { World, FP, TILE, FLOOR, fp, fdiv, tileAt, isSolid, wdx, wdy, wrapX, wrapY, boxHit, boxHitY, strHash } from './world';
+import { World, FP, TILE, FLOOR, fp, fdiv, tileAt, isSolid, stopsBolt, wdx, wdy, wrapX, wrapY, boxHit, boxHitY, strHash } from './world';
 
 export const SIM_VERSION = '0.19.0';
 export { B } from './bits';
@@ -52,6 +52,8 @@ const DIMS: Record<Form, [number, number]> = {
 };
 export const dims = (f: Form) => DIMS[f];
 export const isWalker = (f: Form) => f === 'glimmer' || f === 'gossamer';
+/** how long a carrier stands at the hearth to deposit: Embers take longer, since they can fly straight in and also fight */
+export const depositTicksOf = (w: World, f: Form) => isWalker(f) ? w.tun.depositTicks : w.tun.emberDepositTicks;
 const SADDLE = fp(80);
 const MATRIARCH_EDGE = fp(28);
 const Z = {
@@ -199,6 +201,26 @@ export function lanceBoxOf(w: World, form: Form, x: number, y: number, aimX: num
   return [bx, by, bw, bh];
 }
 
+/** where a Flare bolt starts and how fast it moves (x, y, vx, vy). Shared with bots so they aim like the sim fires. */
+export function boltLaunch(w: World, px: number, py: number, ax: number, ay: number): [number, number, number, number] {
+  const [hw, h] = DIMS.flare, t = w.tun;
+  const sp = ax && ay ? t.fSpeedDiag : t.fSpeed;
+  let y = py - (h >> 1) + ay * (h >> 1);
+  if (w.map.wrapY) y = wrapY(y);
+  return [wrapX(px + ax * hw), y, ax * sp, ay * sp];
+}
+
+/** true when a bolt fired this way flies `ticks` ticks without hitting stone or a branch */
+export function boltClear(w: World, px: number, py: number, ax: number, ay: number, ticks: number): boolean {
+  let [x, y, vx, vy] = boltLaunch(w, px, py, ax, ay);
+  for (let i = 0; i < ticks; i++) {
+    x = wrapX(x + vx); y += vy;
+    if (w.map.wrapY) y = wrapY(y);
+    if (stopsBolt(tileAt(w.map, fdiv(x, TILE), fdiv(y, TILE)))) return false;
+  }
+  return true;
+}
+
 // ------------------------------------------------------------------ step
 export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
   const ev: Ev[] = [];
@@ -283,11 +305,8 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
         if (ax) p.facing = ax as 1 | -1;
         if (p.form === 'lance') { p.strike = t.strikeTicks; p.cd = t.lCd + t.strikeTicks; ev.push({ e: 'strike', tick, slot: p.slot, ax, ay }); }
         else {
-          const [hw, h] = DIMS.flare;
-          const sp = ax && ay ? t.fSpeedDiag : t.fSpeed;
-          let y = p.y - (h >> 1) + ay * (h >> 1);
-          if (w.map.wrapY) y = wrapY(y);
-          s.bolts.push({ x: wrapX(p.x + ax * hw), y, vx: ax * sp, vy: ay * sp, team: p.team, owner: p.slot, ttl: t.fTtl });
+          const [x, y, vx, vy] = boltLaunch(w, p.x, p.y, ax, ay);
+          s.bolts.push({ x, y, vx, vy, team: p.team, owner: p.slot, ttl: t.fTtl });
           p.recharge = t.fRecharge; ev.push({ e: 'shot', tick, slot: p.slot, ax, ay });
         }
       }
@@ -385,7 +404,7 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
       if (hit(p.x, p.y, hw, h, hz.x, hz.y, Z.hearth[0], Z.hearth[1])) {
         // depositing takes a moment, and the carrier can be hit meanwhile
         if (p.dep === 0) ev.push({ e: 'deposit_start', tick, slot: p.slot });
-        if (++p.dep < t.depositTicks) continue;
+        if (++p.dep < depositTicksOf(w, p.form)) continue;
         p.dep = 0; p.carrying = false;
         s.hearth[p.team] = Math.min(t.sockets, s.hearth[p.team] + (moonset ? t.moonsetDep : 1));
         ev.push({ e: 'deposit', tick, slot: p.slot, team: TEAM[p.team], total: s.hearth[p.team] });
@@ -473,7 +492,7 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
     const bo = s.bolts[i];
     bo.x = wrapX(bo.x + bo.vx); bo.y += bo.vy;
     if (w.map.wrapY) bo.y = wrapY(bo.y);
-    let gone = --bo.ttl <= 0 || isSolid(tileAt(w.map, fdiv(bo.x, TILE), fdiv(bo.y, TILE)));
+    let gone = --bo.ttl <= 0 || stopsBolt(tileAt(w.map, fdiv(bo.x, TILE), fdiv(bo.y, TILE)));
     if (!gone) for (const b of live) {
       if (b.team === bo.team) continue;
       // a diving Matriarch bats away a bolt that meets her head-on

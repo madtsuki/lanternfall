@@ -11,7 +11,7 @@
   "matriarch": { "run": 4.2, "flapVel": -6.8, "gravity": 0.34, "diveSpeed": 9, "diveTicks": 14, "diveCooldownTicks": 36, "diveReachBonus": 12, "wicks": 4, "respawnTicks": 240 },
   "kiln":      { "transformTicks": 45, "autoTicks": 60 },
   "pod":       { "regrowTicks": 1800, "maxSeeds": 2, "startSeeds": 1 },
-  "hearth":    { "sockets": 32, "depositTicks": 60 },
+  "hearth":    { "sockets": 32, "depositTicks": 60, "emberDepositTicks": 120 },
   "beetle":    { "speed": 0.25, "tugTicks": 90 },
   "ping":      { "ticks": 420, "kilnWaitTicks": 90, "answerPx": 100, "duelPx": 220 },
   "moonstone": { "lightTicks": 210, "holdAllTicks": 720 },

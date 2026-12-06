@@ -274,7 +274,9 @@ test('Embers carry seeds: pick up, deposit, re-forge at a kiln, ride the beetle'
   e.cd = 0; e.strike = 0;
   // deposit at the hearth
   const h = w.hearths[0]; const before = s.hearth[0];
-  const dep = []; for (let i = 0; i < w.tun.depositTicks + 5; i++) { e.x = h.x; e.y = h.y; e.vy = 0; dep.push(...run(1, () => 0)); }
+  const dep = []; for (let i = 0; i < w.tun.emberDepositTicks + 5; i++) {
+    if (i === w.tun.depositTicks + 2) assert.ok(e.carrying && e.dep > 0, 'an Ember deposited as fast as a walker');
+    e.x = h.x; e.y = h.y; e.vy = 0; dep.push(...run(1, () => 0)); }
   assert.ok(dep.some((x) => x.e === 'deposit' && x.slot === e.slot) && s.hearth[0] === before + 1 && !e.carrying, 'Ember did not deposit');
   // a seed re-forges: lance -> flare at the team's flare kiln
   const ki = s.kilns.findIndex((k) => k.type === 'flare'); s.kilns[ki].owner = 0;
@@ -447,14 +449,15 @@ test('Embers attack in 8 directions: a Lance thrust and a Flare bolt hit along e
     for (const p of s.players) if (p !== me && p !== foe) { p.alive = false; p.respawn = 0; }
     me.form = form; me.shield = 0; foe.shield = 0;
     // the foe sits along the aim line, centre to centre, a little past the Lance's reach for a Flare
+    // (in open air above the centre branch: branches stop bolts)
     const d = form === 'lance' ? 40 : 120;
-    me.x = 960 * 256; me.y = 380 * 256;
+    me.x = 960 * 256; me.y = 200 * 256;
     foe.x = me.x + ax * d * 256; foe.y = me.y + ay * d * 256 + (26 - 22) / 2 * 256;
     let killed = false;
     for (let i = 0; i < 40 && !killed; i++) {
       const m = new Array(slots.length).fill(0);
       m[me.slot] = i === 0 ? mask | B.ACT : 0;
-      me.y = 380 * 256; me.vy = 0; foe.vy = 0; foe.vx = 0; // hold both still in the air
+      me.y = 200 * 256; me.vy = 0; foe.vy = 0; foe.vx = 0; // hold both still in the air
       for (const e of step(s, m, w)) if (e.e === 'kill' && e.victim === foe.slot) killed = true;
     }
     assert.ok(killed, `${form} aimed ${ax},${ay} did not hit`);
@@ -462,14 +465,34 @@ test('Embers attack in 8 directions: a Lance thrust and a Flare bolt hit along e
     const s2 = createState(w, slots, 7);
     const me2 = s2.players.find((p) => p.team === 0)!, foe2 = s2.players.find((p) => p.team === 1)!;
     for (const p of s2.players) if (p !== me2 && p !== foe2) { p.alive = false; p.respawn = 0; }
-    me2.form = form; me2.shield = 0; foe2.shield = 0; me2.x = 960 * 256; me2.y = 380 * 256;
+    me2.form = form; me2.shield = 0; foe2.shield = 0; me2.x = 960 * 256; me2.y = 200 * 256;
     foe2.x = me2.x - ax * d * 256; foe2.y = me2.y - ay * d * 256;
     let hit2 = false;
     for (let i = 0; i < 40; i++) {
       const m = new Array(slots.length).fill(0); m[me2.slot] = i === 0 ? mask | B.ACT : 0;
-      me2.y = 380 * 256; me2.vy = 0; foe2.vy = 0; foe2.vx = 0;
+      me2.y = 200 * 256; me2.vy = 0; foe2.vy = 0; foe2.vx = 0;
       for (const e of step(s2, m, w)) if (e.e === 'kill' && e.victim === foe2.slot) hit2 = true;
     }
     assert.ok(!hit2, `${form} aimed ${ax},${ay} hit behind itself`);
   }
+});
+
+test('branches and stone stop Flare bolts', async () => {
+  const { lineup } = await import('../src/net/match');
+  const w = makeWorld();
+  const slots = lineup(4, 2, []);
+  const s = createState(w, slots, 7);
+  const me = s.players.find((p) => p.team === 0)!, foe = s.players.find((p) => p.team === 1)!;
+  for (const p of s.players) if (p !== me && p !== foe) { p.alive = false; p.respawn = 0; }
+  me.form = 'flare'; me.shield = 0; foe.shield = 0;
+  // Night Garden: the long centre branch (row 8) lies between a Flare below it and a foe above it
+  me.x = 960 * 256; me.y = 380 * 256; foe.x = me.x; foe.y = me.y - 120 * 256;
+  let killed = false;
+  for (let i = 0; i < 40; i++) {
+    const m = new Array(slots.length).fill(0); m[me.slot] = i === 0 ? B.U | B.ACT : 0;
+    me.y = 380 * 256; me.vy = 0; foe.y = 260 * 256; foe.vy = 0; foe.vx = 0;
+    for (const e of step(s, m, w)) if (e.e === 'kill' && e.victim === foe.slot) killed = true;
+  }
+  assert.ok(!killed, 'a bolt went through a branch');
+  assert.equal(s.bolts.length, 0);
 });

@@ -1,6 +1,6 @@
 // PixiJS renderer. Reads State only (AGENTS.md §3): never writes it.
 import { Application, Assets, Container, Sprite, Graphics, Texture, Text } from 'pixi.js';
-import { State, Player, Ev, TEAM, isDark, visibleTo, dims, lanceBoxOf } from '../sim/sim';
+import { State, Player, Ev, TEAM, isDark, visibleTo, dims, lanceBoxOf, depositTicksOf } from '../sim/sim';
 import { World, FP, TILE, WIDTH, wdx } from '../sim/world';
 
 export interface Asset { id: string; path: string; kind: string; w?: number; h?: number; pivot?: [number, number]; worldScale?: number; group?: string; desc?: string; team?: string }
@@ -193,7 +193,7 @@ export class Renderer {
     };
     s.stones.forEach((st) => { if (st.progTeam >= 0 && st.prog > 0) ring(px(st.x), px(st.y) - 120, 16, st.prog / t.stoneLight, TEAM_COL[st.progTeam]); });
     if (bt.tugBy >= 0) ring(px(bt.x), 1040 - 150, 18, 1 - bt.tugT / t.tugTicks, TEAM_COL[s.players[bt.tugBy].team]);
-    for (const p of s.players) if (p.dep > 0 && p.alive) ring(px(p.x), px(p.y) - 56, 13, p.dep / t.depositTicks, SEED_COL);
+    for (const p of s.players) if (p.dep > 0 && p.alive) ring(px(p.x), px(p.y) - 56, 13, p.dep / depositTicksOf(this.world, p.form), SEED_COL);
     for (const p of s.players) if (p.kiln >= 0) { const k = s.kilns[p.kiln]; ring(px(k.x), px(k.y) - 140, 16, 1 - p.kilnT / t.kilnTicks, TEAM_COL[p.team]); }
     if (s.cTeam >= 0) for (const st of s.stones) ring(px(st.x), px(st.y) - 50, 40, s.cT / t.stoneHold, TEAM_COL[s.cTeam]);
     // pings: a signal on the firefly itself (sparks circling it, a soft ripple) and a faint dashed thread from its
