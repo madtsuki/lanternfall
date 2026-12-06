@@ -3,6 +3,8 @@
 // buttons held right now (an InputMask, the same bits a keyboard makes) and shows what the player's firefly is doing.
 import '../client/style.css';
 import { NetClient } from '../net/online';
+import { PadLink, p2pSupported, retryDelay, PAD_RESEND_MS, type PadMsg, type Sig } from '../net/p2p';
+import { PHONE_GRACE_MS } from '../net/protocol';
 import { B } from '../sim/bits';
 import type { PadView } from '../net/protocol';
 import { isHandheld } from '../client/device';
@@ -28,6 +30,18 @@ let mySlot = -1;
 let playing = false;
 let wantsLobby = false; // "Change slot" pressed mid-match
 
+// direct WebRTC link to the screen (src/net/p2p.ts); the relay carries the buttons until it opens, and again if it drops
+let link: PadLink | null = null;
+let linkTo = 0;    // the screen it goes to
+let linkTries = 0; // failed attempts in a row: the next waits retryDelay(linkTries)
+let linkGen = 0;
+let linkRetry: ReturnType<typeof setTimeout> | undefined;
+// a dropped relay connection is retried for PHONE_GRACE_MS with the same key: the relay keeps the slot meanwhile,
+// and the direct link (which doesn't need the relay once open) keeps carrying the buttons
+let key = '';
+let lostAt = 0;    // when the relay connection dropped (0: connected)
+let lostTries = 0;
+const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''); // randomUUID needs https
 function show(id: 'desktop' | 'join' | 'lobby' | 'pad' | 'gone') {
   for (const s of ['desktop', 'join', 'lobby', 'pad', 'gone']) $('#' + s).hidden = s !== id;
 }
@@ -47,42 +61,89 @@ $('#joinForm').addEventListener('submit', (e) => {
 });
 if (qs.get('room') && $<HTMLInputElement>('#name').value) $<HTMLInputElement>('#code').blur();
 
-function connect(code: string, name: string) {
-  net?.close();
+function connect(code: string, name: string, resume = false) {
+  if (!resume) { net?.close(); key = newKey(); lostAt = 0; }
   const c = new NetClient(RELAY);
   net = c;
-  $('#joinMsg').textContent = 'Connecting…';
+  if (!resume) $('#joinMsg').textContent = 'Connecting…';
   // attach to the screen whose code was scanned (?d=), or the room's host screen
-  c.join(code, name, 'phone', Number(qs.get('d')) || undefined);
+  c.join(code, name, 'phone', Number(qs.get('d')) || undefined, key);
   c.onRoom = (r) => {
     if (net !== c) return;
     mySlot = r.slots.findIndex((s) => s.mine);
+    lostAt = 0; lostTries = 0;
     if (!r.playing || mySlot < 0) wantsLobby = false;
     if (playing && !r.playing) view = null; // match over
     playing = !!r.playing;
     $('#me').textContent = name;
     $('#room').textContent = r.code;
-    $('#screen').textContent = r.displays.find((d) => d.id === r.me.display)?.label ?? '';
+    if (r.me.display !== linkTo) { dropLink(); linkTo = r.me.display; linkTries = 0; }
+    ensureLink();
+    renderScreen();
     renderLobby();
     sync();
   };
-  c.onFb = (d, buzz) => {
-    if (net !== c) return;
-    view = d;
-    if (buzz) haptic(buzz);
-    renderPad();
-  };
+  c.onFb = (d, buzz) => { if (net === c) feedback(d, buzz); };
+  c.onSig = (_from, d) => { if (net === c) link?.receive(d as Sig); };
   c.onError = (msg) => {
     if (net !== c) return;
     if (!c.room) { $('#joinMsg').textContent = msg; return; }
+    if (lostAt && !c.room) { gone(msg); return; } // e.g. the room closed while this phone was away
     if (msg.includes('room closed')) { gone(msg); return; }
     $('#lobbyMsg').textContent = msg;
   };
-  c.onClose = () => { if (net === c) gone(c.room ? 'Lost the connection to the big screen.' : `Can't reach the relay at ${RELAY}.`); };
+  c.onClose = () => {
+    if (net !== c) return;
+    if (c.room || lostAt) { reconnect(code, name); return; }
+    gone(`Can't reach the relay at ${RELAY}.`);
+  };
+}
+
+/** the relay connection dropped: try again with the same key until the relay would have given the slot back */
+function reconnect(code: string, name: string) {
+  if (!lostAt) lostAt = Date.now();
+  if (Date.now() - lostAt > PHONE_GRACE_MS - 1000) { gone('Lost the connection to the big screen.'); return; }
+  renderScreen();
+  const wait = Math.min(2000, 250 * 2 ** lostTries++);
+  setTimeout(() => { if (lostAt) connect(code, name, true); }, wait);
+}
+
+function feedback(d: PadView, buzz?: number) {
+  view = d;
+  if (buzz) haptic(buzz);
+  renderPad();
+}
+
+/** open a direct link to this phone's screen if there is none (the phone offers, the screen answers) */
+function ensureLink() {
+  const r = net?.room;
+  if (link || !p2pSupported() || !r || document.hidden) return;
+  clearTimeout(linkRetry); linkRetry = undefined;
+  // signaling goes through whichever relay connection is current, so a link survives the relay reconnecting
+  const l = new PadLink(true, r.ice, ++linkGen, (d) => net?.sig(d));
+  link = l;
+  l.onOpen = () => { if (link !== l) return; linkTries = 0; l.send({ t: 'p', b: mask, n: seq }); renderScreen(); };
+  l.onMessage = (m: PadMsg) => { if (link === l && m.t === 'fb') feedback(m.d, m.buzz); };
+  l.onClose = () => {
+    if (link !== l) return;
+    link = null; renderScreen();
+    net?.pad(mask, ++seq); // the relay takes over at once, with what is held now
+    linkRetry = setTimeout(ensureLink, retryDelay(linkTries++));
+  };
+}
+function dropLink() { clearTimeout(linkRetry); linkRetry = undefined; const l = link; link = null; l?.close(); }
+// back from a locked screen or a network change: don't wait out the backoff
+addEventListener('online', () => { linkTries = 0; ensureLink(); });
+/** "playing on <screen>", and whether the buttons go straight to it */
+function renderScreen() {
+  const r = net?.room; if (!r) return;
+  $('#screen').textContent = (r.displays.find((d) => d.id === r.me.display)?.label ?? '') + (lostAt ? ' · reconnecting…' : link?.open ? ' · direct' : '');
 }
 
 function gone(msg: string) {
   net?.close(); net = null; playing = false; mySlot = -1; setMask(0);
+  lostAt = 0;
+  dropLink();
   $('#goneMsg').textContent = msg;
   show('gone');
 }
@@ -149,8 +210,22 @@ function renderPad() {
 $('#slotsBtn').addEventListener('click', () => { wantsLobby = true; sync(); });
 
 // buttons held right now, sent on every change; the screen also counts taps shorter than a tick
-let mask = 0, stick = 0, btns = 0, attack = 0;
-function setMask(m: number) { if (m === mask) return; mask = m; net?.pad(m); }
+let mask = 0, stick = 0, btns = 0, attack = 0, seq = 0;
+/** each change gets a new number, so the screen can drop a stale one that arrives late (two paths, and the link is unordered) */
+function setMask(m: number) {
+  if (m === mask) return;
+  mask = m; seq++;
+  sendMask(true);
+}
+/** over a healthy link only; otherwise through the relay too (the screen keeps whichever copy is newest) */
+function sendMask(relay: boolean) {
+  const sent = link?.send({ t: 'p', b: mask, n: seq }) ?? false;
+  if (relay && !(sent && link!.healthy)) net?.pad(mask, seq);
+}
+// resend what is held: a lost packet heals, the Wi-Fi radio never dozes off, and the screen can tell this phone is still here
+// (it lets go of the buttons of a phone it hasn't heard from in a while). The relay gets it less often, only when the link can't carry it.
+let resends = 0;
+setInterval(() => { if (playing && !document.hidden) sendMask(++resends % 5 === 0); }, PAD_RESEND_MS);
 const update = () => setMask(stick | btns | attack);
 
 const held = new Map<number, number>(); // pointer id -> button bit
@@ -237,10 +312,17 @@ async function keepAwake() {
   if (wake || !nav.wakeLock) return;
   try { wake = await nav.wakeLock.request('screen'); } catch { /* needs https; harmless without */ }
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) { wake = null; setMask(0); } else if (playing) void keepAwake(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { wake = null; setMask(0); return; }
+  if (playing) void keepAwake();
+  linkTries = 0; if (!link) ensureLink(); // a locked phone's link often died; reopen it now
+});
 addEventListener('contextmenu', (e) => e.preventDefault());
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 // the controller is a phone thing; a computer that lands here (a pasted link, say) is sent to the game
 $('#anyway').addEventListener('click', () => show('join'));
 show(isHandheld() || qs.has('anyway') ? 'join' : 'desktop');
+
+// agent and debug hooks (AGENTS.md §5): inspect the link and relay connection, drop either, hold buttons
+Object.assign(window, { lanternfallPad: { get link() { return link; }, get net() { return net; }, hold: (m: number) => { stick = 0; btns = 0; attack = 0; setMask(m); } } });

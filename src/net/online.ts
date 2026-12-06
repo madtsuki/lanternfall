@@ -23,7 +23,9 @@ export class NetClient {
   onError: (msg: string) => void = () => {};
   onClose: () => void = () => {};
   /** display: a phone attached here holds these buttons */
-  onPad: (slot: number, b: number) => void = () => {};
+  onPad: (slot: number, b: number, n?: number) => void = () => {};
+  /** WebRTC signaling: from phone `from` (on a screen), or from this phone's screen (from = 0) */
+  onSig: (from: number, d: unknown) => void = () => {};
   /** phone: what my firefly is doing */
   onFb: (d: PadView, buzz?: number) => void = () => {};
 
@@ -45,7 +47,7 @@ export class NetClient {
   /** open a room; this client is its first display */
   create(name: string, size: number) { this.send({ t: 'create', name, size }); }
   /** join as a display (shows and runs the match) or a phone (a controller attached to `display`) */
-  join(room: string, name: string, as: Kind = 'display', display?: number) { this.send({ t: 'join', room, name, as, display }); }
+  join(room: string, name: string, as: Kind = 'display', display?: number, key?: string) { this.send({ t: 'join', room, name, as, display, key }); }
   /** take a free slot (a display names the player; another name adds another player), or give back one you hold */
   claim(slot: number, name?: string) { this.send({ t: 'claim', slot, name }); }
   size(size: number) { this.send({ t: 'size', size }); }
@@ -55,7 +57,9 @@ export class NetClient {
   start() { this.send({ t: 'start' }); }
   report(note: string, slot = -1) { const s = this.session; if (s) this.send({ t: 'report', tick: s.s.tick, slot, note }); }
   /** phone: the buttons held right now */
-  pad(b: number) { this.send({ t: 'p', b }); }
+  pad(b: number, n?: number) { this.send({ t: 'p', b, n }); }
+  /** WebRTC signaling: a phone to its screen, or a screen to phone `to` */
+  sig(d: unknown, to?: number) { this.send({ t: 'sig', d, to }); }
   /** display: tell the phone on `slot` about its firefly */
   fb(slot: number, d: PadView, buzz?: number) { this.send({ t: 'fb', s: slot, d, buzz }); }
   close() { if (!this.closed) { this.send({ t: 'leave' }); this.ws.close(); this.closed = true; } }
@@ -75,7 +79,8 @@ export class NetClient {
       case 'desync': this.session?.mark(-1, 'desync', `relay reported a desync at tick ${m.tick}`); this.onDesync(m.tick); break;
       case 'saved': this.onSaved(m.what, m.id); break;
       case 'err': this.onError(m.msg); break;
-      case 'p': this.onPad(m.s, m.b); break;
+      case 'p': this.onPad(m.s, m.b, m.n); break;
+      case 'sig': this.onSig(m.from, m.d); break;
       case 'fb': this.onFb(m.d, m.buzz); break;
     }
   }

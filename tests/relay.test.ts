@@ -213,3 +213,79 @@ test('between matches, players can swap teams or be shuffled', async () => {
   assert.deepEqual(a.room!.slots.flatMap((s) => s.owner ? [s.owner] : []).sort(), ['Ada', 'Bo']);
   a.close(); b.close();
 });
+
+test('WebRTC signaling only flows between a phone and the screen it is attached to; numbered buttons reach the screen', async () => {
+  const a = new NetClient(url), b = new NetClient(url);
+  a.create('TV', 2); await until(() => !!a.room);
+  const code = a.room!.code;
+  b.join(code, 'Laptop'); await until(() => !!b.room);
+  assert.ok(a.room!.ice && a.room!.ice.length > 0, 'the room names ICE servers');
+  const p = new NetClient(url);
+  p.join(code, 'Ada', 'phone', a.room!.me.display); await until(() => !!p.room);
+  p.claim(1); await until(() => a.room!.slots[1].owner === 'Ada');
+  const pid = a.room!.slots[1].pid!;
+  assert.ok(pid > 0, 'a phone slot names the phone');
+  assert.equal(a.room!.slots.filter((s) => s.pid !== undefined).length, 1);
+
+  const atA: [number, unknown][] = [], atB: unknown[] = [], atP: [number, unknown][] = [];
+  a.onSig = (f, d) => atA.push([f, d]); b.onSig = (_f, d) => atB.push(d); p.onSig = (f, d) => atP.push([f, d]);
+  p.sig({ sdp: { type: 'offer', sdp: 'x' } });
+  await until(() => atA.length === 1);
+  assert.deepEqual(atA[0], [pid, { sdp: { type: 'offer', sdp: 'x' } }]);
+  b.sig({ ice: null }, pid);            // another screen can't reach this phone
+  a.sig({ sdp: { type: 'answer', sdp: 'y' } }, pid);
+  await until(() => atP.length === 1);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.deepEqual(atP, [[0, { sdp: { type: 'answer', sdp: 'y' } }]]);
+  assert.equal(atB.length, 0);
+
+  a.claim(0); a.start(); await until(() => !!a.session);
+  const got: [number, number, number | undefined][] = [];
+  a.onPad = (s, bb, n) => got.push([s, bb, n]);
+  p.pad(B.R, 7);
+  await until(() => got.length === 1);
+  assert.deepEqual(got[0], [1, B.R, 7]);
+  p.close(); b.close(); a.close();
+});
+
+test('a phone whose connection drops resumes with its key: same slot, same pid, no handover; a stale close is ignored', async () => {
+  const tv = new NetClient(url);
+  tv.create('TV', 2); await until(() => !!tv.room);
+  const code = tv.room!.code, key = 'k'.repeat(32);
+  const p = new NetClient(url);
+  p.join(code, 'Ada', 'phone', undefined, key); await until(() => !!p.room);
+  p.claim(1); await until(() => tv.room!.slots[1].owner === 'Ada');
+  const pid = tv.room!.slots[1].pid;
+  tv.start(); await until(() => !!tv.session);
+  const got: number[] = []; tv.onPad = (_s, b) => got.push(b);
+  const hands: number[] = []; tv.onHand = (s) => hands.push(s);
+  // the phone's socket dies without a goodbye (Wi-Fi blip): its slot is held
+  (p as unknown as { ws: WebSocket }).ws.close(); await until(() => p.closed);
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(tv.room!.slots[1].owner, 'Ada', 'the slot is held while the phone is away');
+  // it comes back on a new connection with the same key
+  const p2 = new NetClient(url);
+  p2.join(code, 'Ada', 'phone', undefined, key); await until(() => !!p2.room);
+  assert.equal(p2.room!.slots[1].mine, true, 'it still holds its slot');
+  assert.equal(tv.room!.slots[1].pid, pid, 'same pid, so its direct link still maps to the slot');
+  p2.pad(B.JUMP, 1); await until(() => got.includes(B.JUMP));
+  const sig: unknown[] = []; tv.onSig = (_f, d) => sig.push(d);
+  p2.sig({ g: 1 }); await until(() => sig.length === 1);
+  assert.equal(hands.length, 0, 'no handover: the bot never took over');
+  // someone else's key does not take the slot
+  const thief = new NetClient(url);
+  thief.join(code, 'Eve', 'phone', undefined, 'x'.repeat(32)); await until(() => !!thief.room);
+  assert.ok(!thief.room!.slots[1].mine, 'a different key does not take the slot');
+  // a deliberate leave releases at once
+  p2.close(); await until(() => !tv.room!.slots[1].owner);
+  thief.close(); tv.close();
+});
+
+test('PadInbox keeps only the newest button state from each phone', async () => {
+  const { PadInbox } = await import('../src/net/p2p');
+  const box = new PadInbox();
+  assert.ok(box.accept(5, 1)); assert.ok(box.accept(5, 3));
+  assert.ok(!box.accept(5, 2), 'late arrival dropped'); assert.ok(!box.accept(5, 3), 'duplicate dropped');
+  assert.ok(box.accept(6, 1), 'phones are independent');
+  assert.ok(box.accept(undefined, undefined) && box.accept(5, undefined), 'unnumbered messages pass');
+});
