@@ -1,5 +1,19 @@
 # lanternfall
 
+## 0.1.1
+
+### Patch Changes
+
+- [`e5c2ab9`](https://github.com/osbytes/lanternfall/commit/e5c2ab9ef4037d47427ea09dce38abdf4432f0b9) Thanks [@dillonstreator](https://github.com/dillonstreator)! - Jumping off the beetle works: you used to land straight back on it. You can board again once you have landed clear of it. While riding, a tip says Jump hops off.
+
+- [`4f5d31e`](https://github.com/osbytes/lanternfall/commit/4f5d31e623788ead73a1e18940e56afe5734c293) Thanks [@dillonstreator](https://github.com/dillonstreator)! - The Docker image works with volumes that mount root-owned, as Railway's do. It takes ownership of `/data` at start, then runs the relay as the unprivileged `node` user. If logs still cannot be written, the relay warns and keeps serving the game instead of crashing.
+
+- [`4f5d31e`](https://github.com/osbytes/lanternfall/commit/4f5d31e623788ead73a1e18940e56afe5734c293) Thanks [@dillonstreator](https://github.com/dillonstreator)! - Embers light moonstones too, by hovering over them. Only the Matriarch cannot. Bot Embers now help with the constellation race.
+
+- [`e5c2ab9`](https://github.com/osbytes/lanternfall/commit/e5c2ab9ef4037d47427ea09dce38abdf4432f0b9) Thanks [@dillonstreator](https://github.com/dillonstreator)! - Stand still for a second at a kiln your team owns, with a seed, and the upgrade starts without pressing Up. Wait 1.5 s at a kiln your team does not own and your Matriarch is called over to claim it.
+
+- [`431ecf0`](https://github.com/osbytes/lanternfall/commit/431ecf041812f5b327ae77f867ac3e2594187b3e) Thanks [@dillonstreator](https://github.com/dillonstreator)! - Upgraded fireflies are easy to spot. Speed shows as cyan dragonfly wings and wind trails, including on swift Embers, which used to look the same as plain ones. A Lance carries a long white-tipped spear, and a Flare holds a burning fire-pot. Both Embers wear a plumed helmet and are drawn a little larger than Glimmers.
+
 ## 0.1.0
 
 ### Minor Changes
