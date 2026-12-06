@@ -1,5 +1,15 @@
 # lanternfall
 
+## 0.4.0
+
+### Minor Changes
+
+- [#8](https://github.com/osbytes/lanternfall/pull/8) [`1df5d41`](https://github.com/osbytes/lanternfall/commit/1df5d41e72dfc4480e0b292dfa2993ce5a80da28) Thanks [@dillonstreator](https://github.com/dillonstreator)! - Every map has a new layout built from short ledges. Long branches are now many short ledges, three rows apart and staggered, so there is always another ledge in reach and more open lanes to fly through. Ledges hang off the screen edges on most maps, so wrapping around the edge is a real route. Each map keeps its own feature: the hollow trunk on **Hollow Oak**, the pit that drops you in from the sky on **Rootfall**, the mushroom bounces on **Toadstool Ring**. **Firefly Steps** now zig-zags up each half into a diamond around the central shelf. Matches on Night Garden and Firefly Steps are shorter, and harvest is faster on Rootfall.
+
+### Patch Changes
+
+- [#7](https://github.com/osbytes/lanternfall/pull/7) [`a2f0ff3`](https://github.com/osbytes/lanternfall/commit/a2f0ff3ed5dc2bdfc399b13b5712ae0ff8d3b5f4) Thanks [@dillonstreator](https://github.com/dillonstreator)! - How-to-play text, tips and the design page call Embers fighters, and the Snuff and Harvest wins are no longer labelled military and economic.
+
 ## 0.3.0
 
 ### Minor Changes
