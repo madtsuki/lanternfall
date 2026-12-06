@@ -10,6 +10,7 @@ import type { PadView } from '../net/protocol';
 import { isHandheld } from '../client/device';
 import { BUILD_LABEL, GIT_COMMIT } from '../version';
 import { haptic } from './haptics';
+import { attachAttackStick } from './aim-drag';
 
 for (const el of document.querySelectorAll<HTMLElement>('.build-label')) { el.textContent = `v${BUILD_LABEL}`; el.title = `commit ${GIT_COMMIT}`; }
 
@@ -203,12 +204,13 @@ function renderPad() {
   $('#ping').hidden = (view?.form ?? sl.role) === 'matriarch';
   $('#padBg').style.background = `radial-gradient(120% 90% at 50% 120%, color-mix(in oklab, ${COLORS[team]} ${view && !view.alive ? 8 : 28}%, transparent), #03070c 70%)`;
   $('#jump').textContent = jump;
-  $('#act').textContent = action;
+  $('#actLabel').textContent = action;
+  $('#actHint').textContent = aimable() ? 'Touch anywhere here: push to attack that way, tap to attack ahead' : 'Touch anywhere here to act';
 }
 $('#slotsBtn').addEventListener('click', () => { wantsLobby = true; sync(); });
 
 // buttons held right now, sent on every change; the screen also counts taps shorter than a tick
-let mask = 0, stick = 0, btns = 0, seq = 0;
+let mask = 0, stick = 0, btns = 0, attack = 0, seq = 0;
 /** each change gets a new number, so the screen can drop a stale one that arrives late (two paths, and the link is unordered) */
 function setMask(m: number) {
   if (m === mask) return;
@@ -224,10 +226,10 @@ function sendMask(relay: boolean) {
 // (it lets go of the buttons of a phone it hasn't heard from in a while). The relay gets it less often, only when the link can't carry it.
 let resends = 0;
 setInterval(() => { if (playing && !document.hidden) sendMask(++resends % 5 === 0); }, PAD_RESEND_MS);
-const update = () => setMask(stick | btns);
+const update = () => setMask(stick | btns | attack);
 
 const held = new Map<number, number>(); // pointer id -> button bit
-for (const [id, bit] of [['#jump', B.JUMP], ['#act', B.ACT], ['#ping', B.PING]] as const) {
+for (const [id, bit] of [['#jump', B.JUMP], ['#ping', B.PING]] as const) {
   const el = $(id);
   el.addEventListener('pointerdown', (e) => {
     e.preventDefault(); el.setPointerCapture(e.pointerId); held.set(e.pointerId, bit); el.dataset.on = '';
@@ -242,6 +244,25 @@ for (const [id, bit] of [['#jump', B.JUMP], ['#act', B.ACT], ['#ping', B.PING]] 
   };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
 }
+
+// attack stick: touch anywhere on the right, push to attack that way at once (again whenever ready while held), tap to
+// attack ahead; the big screen shows the arrow while it is pushed
+const aimable = () => ['matriarch', 'lance', 'flare'].includes(view?.form ?? net?.room?.slots[mySlot]?.role ?? '');
+const ARROW_DEG: Record<number, number> = { [B.AR]: 0, [B.AR | B.AD]: 45, [B.AD]: 90, [B.AL | B.AD]: 135, [B.AL]: 180, [B.AL | B.AU]: 225, [B.AU]: 270, [B.AR | B.AU]: 315 };
+const atkZone = $('#atkZone'), atkBase = $('#atkBase');
+function parkAttack() { if (atkZone.dataset.on !== undefined) return; /* never yank it from under a thumb (a phone resizes as its bars come and go) */ const z = atkZone.getBoundingClientRect(); atkBase.style.left = `${z.width * 0.36}px`; atkBase.style.top = `${z.height * 0.55}px`; atkBase.style.opacity = ''; }
+attachAttackStick(atkZone, {
+  onMask: (m) => { attack = m; update(); },
+  aimable,
+  base: atkBase, knob: $('#atkKnob'), park: parkAttack,
+  onAim: (a) => {
+    const arrow = $('#actArrow'); arrow.hidden = !a;
+    if (a) { arrow.style.transform = `rotate(${ARROW_DEG[a]}deg)`; haptic(4); }
+  },
+  onFire: () => haptic(10),
+});
+addEventListener('resize', parkAttack);
+parkAttack();
 
 // floating joystick: the base appears where the thumb lands; 8 directions, like a d-pad
 const zone = $('#stickZone'), base = $('#stickBase'), knob = $('#stickKnob');
@@ -304,4 +325,4 @@ $('#anyway').addEventListener('click', () => show('join'));
 show(isHandheld() || qs.has('anyway') ? 'join' : 'desktop');
 
 // agent and debug hooks (AGENTS.md §5): inspect the link and relay connection, drop either, hold buttons
-Object.assign(window, { lanternfallPad: { get link() { return link; }, get net() { return net; }, hold: (m: number) => { stick = 0; btns = 0; setMask(m); } } });
+Object.assign(window, { lanternfallPad: { get link() { return link; }, get net() { return net; }, hold: (m: number) => { stick = 0; btns = 0; attack = 0; setMask(m); } } });

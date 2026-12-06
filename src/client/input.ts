@@ -1,5 +1,6 @@
 // Devices -> one InputMask per local player per tick (AGENTS.md §2).
 import { B } from '../sim/sim';
+import { attachAttackStick, aimBits } from '../pad/aim-drag';
 
 export type Device = 'kb1' | 'kb2' | 'kbAny' | 'pad0' | 'pad1' | 'pad2' | 'pad3' | 'touch';
 
@@ -12,6 +13,10 @@ export class Input {
   /** keys pressed since the last read, so a tap shorter than one tick still counts */
   private tapped = new Set<string>();
   private touch = 0;
+  private touchAttack = 0;
+  /** per gamepad: right-stick aim last tick, and a tick counter for hold-to-repeat */
+  private rs = new Map<number, { aim: number; n: number }>();
+  private rsNext = new Map<number, { aim: number; n: number }>();
   private oneShot = new Map<string, number>();
   onKey: (code: string) => void = () => {};
   constructor() {
@@ -28,20 +33,23 @@ export class Input {
   /** add a bit to a device's next mask only (e.g. REPORT) */
   pulse(dev: Device, bit: number) { this.oneShot.set(dev, (this.oneShot.get(dev) ?? 0) | bit); }
   setTouch(m: number) { this.touch = m; }
+  setTouchAttack(m: number) { this.touchAttack = m; }
 
   read(devs: Device[]): number {
     let m = 0;
     for (const d of devs) {
-      if (d === 'touch') m |= this.touch;
+      if (d === 'touch') m |= this.touch | this.touchAttack;
       else if (d.startsWith('pad')) m |= this.pad(Number(d.slice(3)));
       else { const map = d === 'kb1' ? KB1 : d === 'kb2' ? KB2 : SOLO; for (const k of this.keys) m |= map[k] ?? 0; for (const k of this.tapped) m |= map[k] ?? 0; }
       const os = this.oneShot.get(d); if (os) { m |= os; this.oneShot.delete(d); }
     }
     if ((m & B.L) && (m & B.R)) m &= ~(B.L | B.R);
+    if ((m & B.AL) && (m & B.AR)) m &= ~(B.AL | B.AR);
+    if ((m & B.AU) && (m & B.AD)) m &= ~(B.AU | B.AD);
     return m;
   }
   /** call once per sim tick, after every device has been read */
-  endTick() { this.tapped.clear();
+  endTick() { this.tapped.clear(); for (const [k, v] of this.rsNext) this.rs.set(k, v); this.rsNext.clear();
   }
 
   private pad(i: number): number {
@@ -59,6 +67,11 @@ export class Input {
     if (b(1) || b(2) || b(5) || b(7)) m |= B.ACT;
     if (b(3) || b(4)) m |= B.PING; // Y or LB: call your Matriarch
     if (b(9)) m |= B.START;
+    // right stick: push to attack that way (8-way, like a phone drag); keep it pushed to attack again whenever ready
+    const aim = aimBits(g.axes[2] ?? 0, g.axes[3] ?? 0, 0.5);
+    const st = this.rs.get(i) ?? { aim: 0, n: 0 };
+    if (aim) { m |= aim; if (!st.aim || (st.n & 1) === 0) m |= B.ACT; }
+    this.rsNext.set(i, { aim, n: aim ? st.n + 1 : 0 }); // committed at endTick, so reading twice in a tick is harmless
     return m;
   }
   padCount(): number { return [...(navigator.getGamepads?.() ?? [])].filter(Boolean).length; }
@@ -70,12 +83,14 @@ const POS: Record<string, string> = {
 };
 /** On-screen controls for touch devices. */
 export function mountTouch(el: HTMLElement, input: Input) {
-  const btns: [string, number, string][] = [['◀', B.L, 'l'], ['▶', B.R, 'r'], ['▲', B.U, 'u'], ['▼', B.D, 'd'], ['Jump', B.JUMP, 'j'], ['Act', B.ACT, 'a'], ['Ping', B.PING, 'p']];
+  const btns: [string, number, string][] = [['◀', B.L, 'l'], ['▶', B.R, 'r'], ['▲', B.U, 'u'], ['▼', B.D, 'd'], ['Jump', B.JUMP, 'j'], ['Act', 0, 'a'], ['Ping', B.PING, 'p']];
   el.innerHTML = btns.map(([t, , c]) => `<button class="tb pointer-events-auto absolute grid size-16 touch-none select-none place-items-center rounded-full border-2 border-white/35 bg-[#0a141c]/55 text-[15px] font-bold text-white ${POS[c]}" data-c="${c}" type="button">${t}</button>`).join('');
   const held = new Map<number, number>();
   const update = () => { let m = 0; for (const v of held.values()) m |= v; input.setTouch(m); };
   const bit = (c?: string) => btns.find((x) => x[2] === c)?.[1] ?? 0;
-  el.addEventListener('pointerdown', (e) => { const t = (e.target as HTMLElement).closest('.tb') as HTMLElement | null; if (!t) return; e.preventDefault(); t.setPointerCapture(e.pointerId); held.set(e.pointerId, bit(t.dataset.c)); update(); });
+  // Act: tap to attack ahead, or push out from it to attack that way (held: again whenever ready)
+  attachAttackStick(el.querySelector<HTMLElement>('[data-c="a"]')!, { onMask: (m) => input.setTouchAttack(m) });
+  el.addEventListener('pointerdown', (e) => { const t = (e.target as HTMLElement).closest('.tb') as HTMLElement | null; if (!t || t.dataset.c === 'a') return; e.preventDefault(); t.setPointerCapture(e.pointerId); held.set(e.pointerId, bit(t.dataset.c)); update(); });
   const up = (e: PointerEvent) => { held.delete(e.pointerId); update(); };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
 }

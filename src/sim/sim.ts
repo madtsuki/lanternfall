@@ -3,9 +3,9 @@
 // state is plain JSON. step() advances the state in place; clone with cloneState() to branch or roll back.
 import { World, FP, TILE, FLOOR, fp, fdiv, tileAt, isSolid, stopsBolt, wdx, wdy, wrapX, wrapY, boxHit, boxHitY, strHash } from './world';
 
-export const SIM_VERSION = '0.21.0';
+export const SIM_VERSION = '0.22.0';
 export { B } from './bits';
-import { B } from './bits';
+import { B, AIM } from './bits';
 export const TEAM = ['dusk', 'dawn'] as const;
 export type Team = 0 | 1;
 export type Form = 'matriarch' | 'glimmer' | 'gossamer' | 'lance' | 'flare';
@@ -157,8 +157,15 @@ export function onPlatform(w: World, b: Body, hw: number): boolean {
 }
 
 const dirOf = (m: number) => ((m & B.R) ? 1 : 0) - ((m & B.L) ? 1 : 0);
-/** 8-way aim from held directions (Matriarch dive, Ember thrust and shot); with none held, the way she faces */
-function aimOf(m: number, facing: 1 | -1): [number, number] {
+/**
+ * 8-way aim (Matriarch dive, Ember thrust and shot): the aim bits when any are held (phone drag-to-aim, gamepad right
+ * stick), so you can attack one way while moving another; else the held directions; with none, the way she faces.
+ */
+export function aimOf(m: number, facing: 1 | -1): [number, number] {
+  if (m & AIM) {
+    const ax = ((m & B.AR) ? 1 : 0) - ((m & B.AL) ? 1 : 0), ay = ((m & B.AD) ? 1 : 0) - ((m & B.AU) ? 1 : 0);
+    if (ax || ay) return [ax, ay];
+  }
   const dy = (m & B.D) ? 1 : (m & B.U) ? -1 : 0;
   return [dirOf(m) || (dy ? 0 : facing), dy];
 }
@@ -177,7 +184,12 @@ export function walkerControl(w: World, p: Player | (Body & { facing: 1 | -1; kb
   if (p.vy > cap) p.vy = cap;
 }
 
-function flyerControl(w: World, p: Player, m: number, pressed: number, run: number, flap: number, grav: number, maxFall: number, ev: Ev[], tick: number) {
+/**
+ * Matriarch / Ember flight. Holding Jump or Up climbs (it flaps again each time the climb runs out; tapping Jump still
+ * climbs faster), letting go floats down slowly, and Down drops at full speed. Flying on the stick leaves a phone's
+ * right thumb free to aim.
+ */
+function flyerControl(w: World, p: Player, m: number, pressed: number, run: number, flap: number, grav: number, maxFall: number, float: number, ev: Ev[], tick: number) {
   const dir = dirOf(m);
   if (p.kb > 0) { p.kb--; p.vx = p.kvx; } else { p.vx = dir * run; if (dir) p.facing = dir as 1 | -1; }
   if (p.drop > 0) p.drop--;
@@ -186,12 +198,12 @@ function flyerControl(w: World, p: Player, m: number, pressed: number, run: numb
   if (pressed & B.JUMP) {
     if ((m & B.D) && onPlatform(w, p, DIMS[p.form][0])) p.drop = 10;
     else { p.vy = flap; ev.push({ e: 'flap', tick, slot: p.slot, noisy: true }); }
-  } else if ((m & B.JUMP) && !(m & B.D) && p.vy >= 0) {
-    // holding jump keeps flying: it flaps again each time the climb runs out. Tapping still climbs faster.
+  } else if ((m & (B.JUMP | B.U)) && !(m & B.D) && p.vy >= 0) {
     p.vy = flap; ev.push({ e: 'flap', tick, slot: p.slot, noisy: true });
   }
   p.vy += grav;
-  if (p.vy > maxFall) p.vy = maxFall;
+  const cap = (m & B.D) ? maxFall : float;
+  if (p.vy > cap) p.vy = Math.max(cap, p.vy - grav * 2); // eases into the float instead of stopping dead
 }
 
 /**
@@ -294,12 +306,12 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
           const sp = dx && dy ? t.mDiveDiag : t.mDive;
           p.dvx = dx * sp; p.dvy = dy * sp; p.dive = t.mDiveTicks; p.diveHit = 0; p.vx = p.dvx; p.vy = p.dvy;
           ev.push({ e: 'dive', tick, slot: p.slot });
-        } else flyerControl(w, p, m, pressed, t.mRun, t.mFlap, t.mGrav, t.mMaxFall, ev, tick);
+        } else flyerControl(w, p, m, pressed, t.mRun, t.mFlap, t.mGrav, t.mMaxFall, t.mFloat, ev, tick);
       }
     } else if (p.form === 'lance' || p.form === 'flare') {
       // an Ember carrying a seed flies slower (less so when swift) but still fights
       const run = p.carrying ? (p.swift ? t.eRunSwiftCarry : t.eRunCarry) : p.swift ? t.eRunSwift : t.eRun;
-      flyerControl(w, p, m, pressed, run, t.eFlap, t.eGrav, t.eMaxFall, ev, tick);
+      flyerControl(w, p, m, pressed, run, t.eFlap, t.eGrav, t.eMaxFall, t.eFloat, ev, tick);
       if (p.strike > 0) p.strike--;
       if (p.cd > 0) p.cd--;
       if (p.recharge > 0) p.recharge--;
