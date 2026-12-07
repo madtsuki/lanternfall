@@ -4,13 +4,13 @@ import './style.css';
 import { Renderer, Asset } from './render';
 import { Input, Device, mountTouch } from './input';
 import { Sfx } from './audio';
-import { Match, lineup, SlotSpec } from '../net/match';
+import { Match, lineup, SlotSpec, simBuild } from '../net/match';
 import { RollbackSession } from '../net/rollback';
 import { NetClient, uploadLog, RoomMsg } from '../net/online';
 import { PadLink, PadInbox, p2pSupported, type Sig } from '../net/p2p';
 /** a phone that has sent nothing for this long (it resends every 100 ms over its link, every 500 ms through the relay) is let go of: no stuck buttons */
 const PAD_SILENT_MS = 1500;
-import { B, TEAM, Ev, progress, hashState, Team, wicksFor } from '../sim/sim';
+import { B, TEAM, Ev, progress, hashState, Team, wicksFor, beetleAction } from '../sim/sim';
 import { observeAscii } from '../sim/observe';
 import { renderSVG } from 'uqr';
 import type { PadView } from '../net/protocol';
@@ -58,6 +58,8 @@ let netSize = 3;
 let endPending = false;
 /** Rematch pressed while the relay was still closing the last match: start as soon as the room is free */
 let rematchWanted = false;
+/** the relay reported a desync in this match: its copy may never see the win, so a rematch may replace it while it still runs */
+let desyncSeen = false;
 /** this screen joined a running match and is replaying it to catch up: no sounds, toasts or tips until it has */
 let catching = false;
 const isOnline = () => !!net && !!match && match === net.session;
@@ -139,6 +141,15 @@ function bindMenu() {
   share.checked = settings.share;
   share.addEventListener('change', () => { settings.share = share.checked; store.set('settings', settings); });
   bindLobby();
+  // the name rooms show over your firefly: editable from the main menu as well as the room's join form, one stored value
+  const menuName = $<HTMLInputElement>('#menuName'), roomName = $<HTMLInputElement>('#netName');
+  menuName.value = store.get('name', '');
+  menuName.addEventListener('input', () => {
+    const was = store.get('name', ''), v = menuName.value.trim().slice(0, 16);
+    store.set('name', v); roomName.value = v;
+    if (seatName === was) seatName = v; // already in a room: the next slot you take goes by the new name
+  });
+  roomName.addEventListener('input', () => { menuName.value = roomName.value; });
   document.querySelectorAll<HTMLButtonElement>('[data-act]').forEach((b) => b.addEventListener('click', () => act(b.dataset.act!, b)));
   input.onKey = (code) => {
     if (code === 'Escape' && !$('#report').hidden) { closeReport(); return; }
@@ -205,7 +216,7 @@ function act(a: string, btn?: HTMLButtonElement) {
   if (a === 'menu') { $('#pause').hidden = true; $('#end').hidden = true; paused = false; net?.close(); net = null; startAttract(); showMenu(); }
   if (a === 'report') openReport();
   if (a === 'reportCancel') closeReport();
-  if (a === 'host') { const n = netName(); if (n) connect().create(n, netSize); }
+  if (a === 'host') { const n = netName(); if (n) connect().create(n, netSize, store.get('roomCode', '')); } // the relay keeps the last code if it is free
   if (a === 'join') {
     const n = netName(); const code = $<HTMLInputElement>('#netCode').value.trim().toUpperCase();
     if (!n) return; if (code.length !== 4) { netMsg('Room codes are 4 letters.'); return; }
@@ -587,13 +598,15 @@ function connect(): NetClient {
   netMsg('Connecting…');
   c.onRoom = (r) => {
     if (net !== c) return;
+    if (r.sim !== simBuild()) { netMsg(`The relay at ${url} runs a different build of the game (${r.sim ?? 'an old one'}, this page is ${simBuild()}), so matches won't end or rematch there. Restart it with npm run relay.`); return; }
     if (!rematchWanted) netMsg('');
+    if (r.host) store.set('roomCode', r.code); // host again later (or after the relay restarts) and the room gets this code back
     if (isOnline() && !session().ended) { roomPlayers(r); if (!$('#lobby').hidden) renderRoom(); } else renderRoom();
     tryRematch();
   };
   c.onStart = (s, _mine, late) => {
     if (net !== c) return;
-    attract = false; endShown = false; paused = false; speed = 1; rematchWanted = false; catching = false;
+    attract = false; endShown = false; paused = false; speed = 1; rematchWanted = false; catching = false; desyncSeen = false;
     $('#menu').hidden = true; $('#end').hidden = true; $('#pause').hidden = true;
     // a screen joining mid-match stays in the room view (the match catches up behind it) so its players can take over a bot
     $('#lobby').hidden = !late; $('#hud').hidden = late;
@@ -623,7 +636,7 @@ function connect(): NetClient {
   c.onClose = () => { if (net !== c) return; if (isOnline() && !session().ended) toast('Lost the connection to the relay.'); else netMsg(`Can't reach the relay at ${relayUrl()}. Start it with npm run relay.`); };
   c.onDrop = (slot, name) => { if (isOnline()) toast(`${name} left: a bot takes over`, match!.s.players[slot]?.team ?? -1); };
   c.onHand = (slot, human, _mine, name) => { if (human && name && isOnline()) toast(`${name} takes over the ${NAME[match!.s.players[slot].team]} ${match!.header.slots[slot].role === 'matriarch' ? 'Matriarch' : 'Glimmer'}`, match!.s.players[slot].team); };
-  c.onDesync = (tick) => toast(`Desync at tick ${tick}: saved on the relay for debugging.`);
+  c.onDesync = (tick) => { desyncSeen = true; toast(`Desync at tick ${tick}: saved on the relay for debugging.`); tryRematch(); };
   c.onSaved = (what) => { if (what === 'report') toast('The relay saved your report.'); };
   return c;
 }
@@ -631,7 +644,7 @@ function connect(): NetClient {
 /** Rematch: start once the relay has closed the last match (it does so when every input up to the win is in) */
 function tryRematch() {
   const r = net?.room;
-  if (!rematchWanted || !r || r.playing) return;
+  if (!rematchWanted || !r || (r.playing && !desyncSeen)) return;
   rematchWanted = false;
   if (r.slots.some((x) => x.owner)) net!.start(); else netMsg('Take a slot, or scan with a phone, to start.');
 }
@@ -727,7 +740,8 @@ function padFeedback(ev: Ev[]) {
   for (const i of phoneSlots) {
     const p = s.players[i];
     const call = (padBusy.get(i) ?? 0) > s.tick ? 'busy' : p.ping > 0 ? 'coming' : undefined;
-    const d: PadView = { team: p.team, form: p.form, alive: p.alive, carrying: !!p.carrying, riding: !!p.riding, ...(call ? { call } : {}) };
+    const bk = beetleAction(s, match!.w, p, 100 * 256);
+    const d: PadView = { team: p.team, form: p.form, alive: p.alive, carrying: !!p.carrying, riding: !!p.riding, ...(call ? { call } : {}), ...(bk ? { beetle: bk } : {}), ...(session().ended ? { won: s.winner as Team } : {}) };
     const key = JSON.stringify(d), b = padBuzz.get(i);
     if (key === padSent.get(i) && !b) continue;
     padSent.set(i, key); padBuzz.delete(i);

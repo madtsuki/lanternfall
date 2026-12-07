@@ -36,7 +36,7 @@ export interface RoomDisplay { id: number; label: string; me: boolean; host: boo
 
 /** client -> server */
 export type C2S =
-  | { t: 'create'; name: string; size: number }                       // open a room; you are its first display
+  | { t: 'create'; name: string; size: number; code?: string }        // open a room; you are its first display. `code`: the one you hosted last, kept if it is free
   | { t: 'join'; room: string; name: string; as?: Kind; display?: number; key?: string } // phones attach to `display` (default: the host); `key`: a phone's secret, to resume after its connection drops
   | { t: 'claim'; slot: number; name?: string }  // take a free slot (a display names the player), or give back one you hold
   | { t: 'size'; size: number }
@@ -54,7 +54,7 @@ export type C2S =
 
 /** server -> client */
 export type S2C =
-  | { t: 'room'; code: string; host: boolean; size: number; map: string; slots: LobbySlot[]; players: string[]; displays: RoomDisplay[]; me: { kind: Kind; display: number }; playing: boolean; lan?: string; ice?: IceServer[] }
+  | { t: 'room'; code: string; host: boolean; size: number; map: string; slots: LobbySlot[]; players: string[]; displays: RoomDisplay[]; me: { kind: Kind; display: number }; playing: boolean; lan?: string; ice?: IceServer[]; /** the relay's sim build (simBuild()): a screen on another build would never agree with it on who won */ sim?: string }
   | { t: 'start'; header: Header; mine: number[]; delay: number; past?: Past } // display (`past`: it joined mid-match)
   | { t: 'in'; s: number; f: number; b: number[]; a?: number }        // display
   | { t: 'hand'; s: number; human: boolean; at: number; mine: boolean; name?: string } // display: slot s changes hands at tick `at`
@@ -76,6 +76,6 @@ export interface Past {
 }
 
 /** what a phone controller shows about its own firefly */
-export interface PadView { team: Team; form: string; alive: boolean; carrying: boolean; riding: boolean; /** your ping to the Matriarch */ call?: 'coming' | 'busy' }
+export interface PadView { team: Team; form: string; alive: boolean; carrying: boolean; riding: boolean; /** your ping to the Matriarch */ call?: 'coming' | 'busy'; /** touching the beetle: holding Down would board it or tug its rider off */ beetle?: 'ride' | 'tug'; /** the match is over on the screen: the team that won */ won?: Team }
 
 export const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

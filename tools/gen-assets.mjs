@@ -177,9 +177,10 @@ function seedpod(p, n = 3) {
   b += `<path d="M18 30 Q14 22 20 16 M62 30 Q66 22 60 16" stroke="${N.mossLite}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
   return P({ defs, body: b });
 }
+// kiln badges: a sword for the Lance (melee) and a bow for the Flare (ranged), so the weapon reads at a glance
 const EMBLEM = {
-  lance: '<path d="M-8 8 L6 -6 M2 -8 L9 -9 L8 -2" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
-  flare: '<g stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M0 -9 V-4 M0 4 V9 M-9 0 H-4 M4 0 H9 M-6 -6 l3 3 M6 6 l-3 -3 M6 -6 l-3 3 M-6 6 l3 -3"/></g><circle r="2.2" fill="#fff"/>',
+  lance: '<g stroke="#fff" stroke-linecap="round" fill="none"><path d="M-5 5 L9 -9" stroke-width="3.6"/><path d="M-8.5 1.5 L-1.5 8.5" stroke-width="3"/><path d="M-5 5 L-9.5 9.5" stroke-width="2.6"/></g><circle cx="-10.5" cy="10.5" r="2" fill="#fff"/>',
+  flare: '<g stroke="#fff" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M-5 -11 Q11 0 -5 11" stroke-width="3"/><path d="M-5 -11 L-5 11" stroke-width="1.3"/><path d="M-10 0 H9" stroke-width="2.2"/><path d="M5 -3.5 L9.5 0 L5 3.5" stroke-width="2.2"/><path d="M-10 0 l-2 -2.5 M-10 0 l-2 2.5" stroke-width="1.6"/></g>',
   gossamer: '<path d="M-8 6 Q-6 -8 8 -8 Q4 0 -2 2 Q4 2 6 6 Q-2 8 -8 6 Z" fill="#fff"/>',
 };
 function kiln(p, state, type) {
@@ -191,8 +192,8 @@ function kiln(p, state, type) {
   for (let y = 70; y < 118; y += 14) b += `<path d="M10 ${y} H90" stroke="${N.clay2}" stroke-width="1.2" opacity=".5"/>`;
   b += `<path d="M28 118 L28 76 Q28 54 50 52 Q72 54 72 76 L72 118 Z" fill="url(#${p}f)" stroke="${N.clay2}" stroke-width="3"/>`;
   if (!t) b += `<circle cx="44" cy="110" r="3" fill="#ff7a3c" opacity=".6"/><circle cx="56" cy="112" r="2" fill="#ff7a3c" opacity=".5"/>`;
-  b += `<circle cx="50" cy="33" r="14" fill="${t ? t.pri : '#6d625a'}" stroke="${t ? t.dark : N.clay2}" stroke-width="3"/>`;
-  b += `<g transform="translate(50 33)">${EMBLEM[type]}</g>`;
+  b += `<circle cx="50" cy="33" r="18" fill="${t ? t.pri : '#6d625a'}" stroke="${t ? t.dark : N.clay2}" stroke-width="3"/>`;
+  b += `<g transform="translate(50 33) scale(1.15)">${EMBLEM[type]}</g>`;
   return P({ defs, body: b });
 }
 function hearth(p, t, filled = 0) {

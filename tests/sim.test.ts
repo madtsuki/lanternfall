@@ -85,20 +85,33 @@ test('kiln upgrades stack: speed then weapon, or weapon then speed, a seed each 
   assert.equal(s.players[0].form, 'lance');
 });
 
-test('jumping off the beetle gets you off, even straight up, and walking back on boards again', () => {
+test('the beetle takes holding Down to board or tug; after hopping off there is a wait before boarding again', () => {
   for (const map of ['night_garden', 'hollow_oak', 'firefly_steps']) {
     const w = makeWorld(map);
     const s = createState(w, [{ team: 0, role: 'glimmer' }, { team: 1, role: 'glimmer' }] as any);
-    const p = s.players[0];
+    const p = s.players[0], q = s.players[1];
     p.x = s.beetle.x; p.y = FLOOR; p.vy = 0;
     for (let t = 0; t < 30; t++) step(s, [0, 0], w);
-    assert.ok(p.riding, `${map}: did not board`);
-    for (let t = 0; t < 90; t++) step(s, [t === 2 ? B.JUMP : 0, 0], w);
-    assert.ok(!p.riding, `${map}: jumped off but was back on the beetle`);
-    // walk away, then back onto it
-    for (let t = 0; t < 90; t++) step(s, [B.L, 0], w);
-    for (let t = 0; t < 200 && !p.riding; t++) step(s, [wdx(p.x, s.beetle.x) > 0 ? B.R : B.L, 0], w);
-    assert.ok(p.riding, `${map}: could not board again`);
+    assert.ok(!p.riding, `${map}: boarded just by touching it`);
+    for (let t = 0; t < 3; t++) step(s, [B.D, 0], w);
+    assert.ok(p.riding, `${map}: did not board holding Down`);
+    for (let t = 0; t < 30; t++) step(s, [t === 2 ? B.JUMP : 0, 0], w);
+    assert.ok(!p.riding, `${map}: could not jump off`);
+    // holding Down on it straight away does nothing until the remount wait is over
+    let back = -1;
+    for (let t = 0; t < w.tun.beetleRemount + 60 && back < 0; t++) {
+      p.x = s.beetle.x; p.y = FLOOR; p.vx = 0; p.vy = 0; // (jumping off can land on a ledge over it)
+      step(s, [B.D, 0], w);
+      if (p.riding) back = t;
+    }
+    assert.ok(back >= w.tun.beetleRemount - 30, `${map}: boarded again after ${back} ticks`);
+    // an enemy touching the rider does nothing; holding Down starts the tug
+    q.shield = 0; q.x = s.beetle.x; q.y = FLOOR; q.vy = 0;
+    const ev = [];
+    for (let t = 0; t < 10; t++) { q.x = s.beetle.x; ev.push(...step(s, [0, 0], w)); }
+    assert.ok(!ev.some((e) => e.e === 'tug'), `${map}: tug started by touch`);
+    for (let t = 0; t < 3; t++) { q.x = s.beetle.x; ev.push(...step(s, [0, B.D], w)); }
+    assert.ok(ev.some((e) => e.e === 'tug' && e.slot === q.slot), `${map}: holding Down did not start a tug`);
   }
 });
 
@@ -298,7 +311,9 @@ test('Embers carry seeds: pick up, deposit, re-forge at a kiln, ride the beetle'
   // a Glimmer carrying a seed can board too, and keeps the seed
   e.x = 200 * 256; e.y = 200 * 256;
   g.carrying = true; g.x = s.beetle.x; g.y = FLOOR; g.vy = 0;
-  assert.ok(run(2, () => 0).some((x) => x.e === 'beetle_mount' && x.slot === g.slot), 'a carrier could not board');
+  assert.ok(run(2, () => 0).every((x) => x.e !== 'beetle_mount'), 'a carrier boarded by touch');
+  g.x = s.beetle.x; g.y = FLOOR; g.vy = 0;
+  assert.ok(run(2, () => 0, () => B.D).some((x) => x.e === 'beetle_mount' && x.slot === g.slot), 'a carrier could not board');
   assert.ok(g.carrying, 'the carrier lost the seed on boarding');
 });
 
@@ -565,4 +580,21 @@ test('aim bits pick the attack direction, so a Flare can shoot behind itself whi
   assert.ok(s.players[me].vx > 0, 'aiming changed the movement');
   const b = s.bolts.find((x) => x.owner === me)!;
   assert.ok(b.vx < 0 && b.vy < 0, 'bolt went the wrong way');
+});
+
+test('no kiln, moonstone or pod sits on a surface only one exact jump reaches (people need slack, bots do not)', async () => {
+  const { MAPS, fp } = await import('../src/sim/world');
+  const { buildNav, nodeNear } = await import('../src/ai/nav');
+  for (const id of Object.keys(MAPS)) {
+    const w = makeWorld(id), nav = buildNav(w, 'carry');
+    for (const o of w.map.objects.filter((x) => ['kiln', 'moonstone', 'seedpod'].includes(x.type))) {
+      const to = nodeNear(nav, fp(o.x), fp(o.y));
+      assert.ok(to >= 0, `${id}: ${o.id} is not on a surface`);
+      // its surface: the run of standable tiles on its row
+      const seg = new Set<number>([to]), t = nav.nodes[to];
+      for (const dir of [-1, 1]) for (let c = t.col + dir; Math.abs(c - t.col) < 48; c += dir) { const n = nav.index.get(t.row * 1000 + ((c + 48) % 48)); if (n === undefined) break; seg.add(n); }
+      const ways = nav.nodes.filter((n) => !seg.has(n.id)).reduce((k, n) => k + n.edges.filter((e) => seg.has(e.to)).length, 0);
+      assert.ok(ways >= (o.type === 'kiln' ? 4 : 2), `${id}: only ${ways} way(s) onto the surface of ${o.id}`);
+    }
+  }
 });

@@ -25,6 +25,9 @@
 
 @layer base {
   [hidden] { display: none !important; }
+  /* iOS Safari ignores user-scalable=no: this is what stops a double tap from zooming (touch-none utilities still win) */
+  *, *::before, *::after { touch-action: manipulation; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   #stage { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
 }
 

@@ -19,7 +19,8 @@ const url = `ws://127.0.0.1:${relay.port}/ws`;
 
 const until = async (f: () => boolean, ms = 5000) => { const t0 = Date.now(); while (!f()) { if (Date.now() - t0 > ms) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 5)); } };
 const yieldNow = () => new Promise((r) => setImmediate(r));
-function fuzzer(seed: number) { let a = seed, m = 0, left = 0; const r = () => ((a = (Math.imul(a, 1103515245) + 12345) >>> 0) / 4294967296); return () => { if (--left <= 0) { m = Math.floor(r() * 64) & ~3 | [0, 1, 2][Math.floor(r() * 3)]; left = 4 + Math.floor(r() * 30); } return m; }; }
+// fuzzed masks include aim bits: the relay must pass every bit, or its copy of the match drifts from the screens'
+function fuzzer(seed: number) { let a = seed, m = 0, left = 0; const r = () => ((a = (Math.imul(a, 1103515245) + 12345) >>> 0) / 4294967296); return () => { if (--left <= 0) { m = Math.floor(r() * 64) & ~3 | [0, 1, 2][Math.floor(r() * 3)] | [0, 0, B.AL, B.AR, B.AU, B.AD][Math.floor(r() * 6)]; left = 4 + Math.floor(r() * 30); } return m; }; }
 const lines = (text: string) => text.split('\n').filter(Boolean).map((l) => JSON.parse(l) as LogLine);
 const upTo = (text: string, tick: number) => lines(text).filter((l) => (l.t !== 'marker' || l.kind === 'takeover' || l.kind === 'release') && (l.t === 'header' || l.tick <= tick)).map((l) => JSON.stringify(l)).join('\n');
 const newestMatchLog = (n: number) => { const f = readdirSync(join(dir, 'matches')).sort(); assert.ok(f.length >= n, `expected ${n} saved matches, found ${f.length}`); return readFileSync(join(dir, 'matches', f[n - 1]), 'utf8'); };
@@ -288,4 +289,21 @@ test('PadInbox keeps only the newest button state from each phone', async () => 
   assert.ok(!box.accept(5, 2), 'late arrival dropped'); assert.ok(!box.accept(5, 3), 'duplicate dropped');
   assert.ok(box.accept(6, 1), 'phones are independent');
   assert.ok(box.accept(undefined, undefined) && box.accept(5, undefined), 'unnumbered messages pass');
+});
+
+test('hosting again keeps the last room code if it is free, and gets a new one if it is taken', async () => {
+  const a = new NetClient(url);
+  a.create('Ada', 2);
+  await until(() => !!a.room);
+  const code = a.room!.code;
+  a.close();
+  const b = new NetClient(url);
+  b.create('Ada', 2, code);
+  await until(() => !!b.room);
+  assert.equal(b.room!.code, code, 'the free code was not kept');
+  const c = new NetClient(url);
+  c.create('Bo', 2, code);
+  await until(() => !!c.room);
+  assert.notEqual(c.room!.code, code, 'two rooms got the same code');
+  b.close(); c.close();
 });

@@ -1,7 +1,7 @@
 // Bot players. A bot reads the State (filtered by visibleTo, unless cheatVision) and returns an input mask,
 // exactly like a human controller. Personality = what it wants; skill tier = how fast and precisely it acts.
 import botsJson from '../../data/bots.json';
-import { World, TILE, FP, fp, fdiv, tileAt, isSolid, wdx, wdy, FLOOR, boxHit, boxHitY } from '../sim/world';
+import { World, TILE, FP, fp, fdiv, tileAt, isSolid, wdx, wdy, wrapX, FLOOR, boxHit, boxHitY } from '../sim/world';
 import { B, State, Player, dims, isWalker, visibleTo, progress, onPlatform, lanceBoxOf, boltClear } from '../sim/sim';
 import { Nav, Navs, navsFor, nodeFor, nodeNear, route, actMask, Edge, simulateFrom } from './nav';
 import { flyWaypoint } from './flynav';
@@ -87,6 +87,12 @@ export class Bot {
     if (me.riding) return isWalker(me.form) || this.goal.k === 'ride' || me.prev & B.JUMP ? 0 : B.JUMP;
     let m = isWalker(me.form) ? this.walkTo(s, w, me, navs) : me.form === 'matriarch' ? this.matriarchAct(s, w, me) : this.emberAct(s, w, me);
     if (isWalker(me.form) && this.goal.k === 'kiln' && me.carrying) m |= B.U;
+    // boarding takes holding Down on the beetle (its zone: 80 px each side, 90 px tall); no jump meanwhile, or a walker on a branch would drop through it.
+    // Holding Down a little before reaching it also keeps a floor mushroom beside it from throwing us over it.
+    if (isWalker(me.form) && this.goal.k === 'beetle' && me.y > FLOOR - fp(90) && me.y <= FLOOR) {
+      const adx = Math.abs(wdx(me.x, s.beetle.x));
+      if (adx < fp(88)) m = (m & ~B.JUMP) | B.D; else if (adx < fp(190) && me.y === FLOOR) m |= B.D;
+    }
     return m | this.maybePing(s, w, me);
   }
 
@@ -363,9 +369,14 @@ export class Bot {
       const ty = q.y + this.noise[1];
       let m = this.fly(w, me, q.x - side * fp(30) + this.noise[0], ty);
       if (me.cd === 0 && !(me.prev & B.ACT)) {
-        const ax = Math.abs(dx) > fp(10) ? side : 0, ay = Math.abs(dyc) > fp(18) ? Math.sign(dyc) : 0;
+        // judge the thrust like a player would: on where the target was a reaction-time ago, plus aim noise, so a
+        // dodging target makes it whiff (it used to test the target's exact position and never missed)
+        const o = this.hist[Math.max(0, this.hist.length - 1 - this.lag)]?.[q.slot] ?? q;
+        const ox = wrapX(o.x + this.noise[0]), oy = o.y + this.noise[1];
+        const odx = wdx(me.x, ox), ody = wdy(w.map, me.y - (h >> 1), oy - (qh >> 1)), oside = odx >= 0 ? 1 : -1;
+        const ax = Math.abs(odx) > fp(10) ? oside : 0, ay = Math.abs(ody) > fp(18) ? Math.sign(ody) : 0;
         const [lx, ly, lw, lh] = lanceBoxOf(w, me.form, me.x, me.y, ax || (ay ? 0 : me.facing), ay);
-        if ((w.map.wrapY ? boxHitY : boxHit)(lx, ly, lw, lh, q.x, q.y, qhw, qh)) m = (m & ~(B.L | B.R | B.U | B.D | B.JUMP)) | aimMask(ax, ay) | B.ACT;
+        if ((w.map.wrapY ? boxHitY : boxHit)(lx, ly, lw, lh, ox, oy, qhw, qh)) m = (m & ~(B.L | B.R | B.U | B.D | B.JUMP)) | aimMask(ax, ay) | B.ACT;
       }
       return m;
     }

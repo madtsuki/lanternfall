@@ -2,8 +2,9 @@
 // move stick. Touch anywhere in its zone: the stick appears under the thumb. Push it out and the firefly attacks that
 // way at once (8 directions); swing it to a new direction and it attacks that way straight away; keep it pushed and it
 // attacks again whenever the attack is ready. While pushed, the aim bits are held, so the big screen draws the arrow.
-// A tap without pushing attacks the way the firefly faces. Forms that don't aim (Glimmers) get a plain button: Action
-// held while touching.
+// A tap without pushing attacks the way the firefly faces, and so does a thumb resting on it without pushing (after
+// HOLD_MS, then again whenever ready), so nobody has to discover that letting go is what attacks. Forms that don't aim
+// (Glimmers) get a plain button: Action held while touching.
 import { B } from '../sim/bits';
 
 const DEAD = 22;          // px of push before it aims
@@ -12,6 +13,7 @@ const RIM = 52;           // the base follows a thumb that pushes past this, so 
 const KEEP = (30 * Math.PI) / 180; // stay in the current direction until the thumb is this far from its centre line
 const PULSE_MS = 34;      // the attack bit stays down about two ticks, so no tick misses it
 const REPEAT_MS = 84;     // held: press again this often (cooldowns decide when it actually attacks)
+const HOLD_MS = 180;      // a thumb resting without pushing this long attacks ahead (a push to aim comes sooner than this)
 const AIMS = [B.AR, B.AR | B.AD, B.AD, B.AL | B.AD, B.AL, B.AL | B.AU, B.AU, B.AR | B.AU]; // by 45° sector, clockwise from right
 
 /** the 8-way aim bits for a push of (dx, dy) screen px, or 0 inside the dead zone; `cur` keeps the current direction near a sector edge */
@@ -39,14 +41,14 @@ export interface AttackStickOpts {
 
 export function attachAttackStick(zone: HTMLElement, o: AttackStickOpts) {
   let id = -1, ox = 0, oy = 0, aim = 0, aimed = false, plain = false, act = false;
-  let pulse: ReturnType<typeof setTimeout> | undefined, repeat: ReturnType<typeof setInterval> | undefined;
+  let pulse: ReturnType<typeof setTimeout> | undefined, repeat: ReturnType<typeof setInterval> | undefined, hold: ReturnType<typeof setTimeout> | undefined;
   const send = () => o.onMask(plain ? (id >= 0 ? B.ACT : 0) : aim | (act ? B.ACT : 0));
   const fire = () => {
     if (act) return; // still down from the last press: the sim already saw it
     act = true; o.onFire?.(); send();
     pulse = setTimeout(() => { pulse = undefined; act = false; send(); }, PULSE_MS);
   };
-  const stopRepeat = () => { clearInterval(repeat); repeat = undefined; };
+  const stopRepeat = () => { clearInterval(repeat); repeat = undefined; clearTimeout(hold); hold = undefined; };
   const place = (x: number, y: number) => { if (o.base) { o.base.style.left = `${x}px`; o.base.style.top = `${y}px`; } };
   const knobAt = (dx: number, dy: number) => {
     if (!o.knob) return;
@@ -63,6 +65,8 @@ export function attachAttackStick(zone: HTMLElement, o: AttackStickOpts) {
     zone.dataset.on = '';
     place(ox, oy); knobAt(0, 0); if (o.base) o.base.style.opacity = '1';
     send();
+    // resting without pushing: attack ahead, and keep attacking while it rests
+    if (!plain) hold = setTimeout(() => { hold = undefined; if (id < 0 || aim) return; aimed = true; fire(); repeat = setInterval(fire, REPEAT_MS); }, HOLD_MS);
   });
   zone.addEventListener('pointermove', (e) => {
     if (e.pointerId !== id || plain) return;
