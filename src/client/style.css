@@ -63,6 +63,13 @@
 @utility panel {
   @apply rounded-2xl border border-white/12 bg-[#08121a]/90 backdrop-blur-md shadow-2xl;
 }
+/* a menu's call to action: pinned to the bottom of the screen while the menu scrolls, so it is never below the
+   fold. Sticky (not fixed), so it sits in place once scrolled to; its containing block must start near the top of
+   the scroller, so wrappers between it and the panel may need `contents` on phones. --dlg-bg is what it covers. */
+@utility dlg-actions {
+  @apply sticky bottom-0 z-10 -mx-2 flex flex-col gap-2 bg-linear-to-t from-(--dlg-bg,#08121a) from-70% to-transparent px-2 pt-5 pb-[max(.75rem,env(safe-area-inset-bottom))];
+  &:not(:has(> :not([hidden]))) { @apply hidden; }
+}
 
 /* the menu's live preview: the game frame itself, moved into the menu's preview card (src/client/main.ts syncFrame) */
 #frame.in-preview { width: 100% !important; aspect-ratio: 16 / 9 !important; border-radius: 0; box-shadow: none; }
