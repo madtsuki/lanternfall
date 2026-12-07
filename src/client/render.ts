@@ -2,7 +2,7 @@
 import { Application, Assets, Container, Sprite, Graphics, Texture, Text } from 'pixi.js';
 import { State, Player, Ev, TEAM, isDark, visibleTo, dims, lanceBoxOf, depositTicksOf, aimOf, beetleAction, socketsFor, holdFor, regrowFor } from '../sim/sim';
 import { AIM } from '../sim/bits';
-import { World, FP, TILE, WIDTH, wdx, isSolid, tileAt } from '../sim/world';
+import { World, FP, TILE, WIDTH, HEIGHT, wdx, wdy, isSolid, tileAt } from '../sim/world';
 import { options, teamCol } from './options';
 
 export interface Asset { id: string; path: string; kind: string; w?: number; h?: number; pivot?: [number, number]; worldScale?: number; group?: string; desc?: string; team?: string }
@@ -428,20 +428,24 @@ export class Renderer {
       }
       const q = s.players.find((x) => x.team === p.team && x.form === 'matriarch');
       if (!q?.alive) continue;
-      // dashes flow from her toward the caller
-      // the short way round through a side edge only where that edge is open; through a walled edge it goes
-      // straight across the map instead
-      const qx = px(q.x), qy = px(q.y) - 15, wrapEx = qx + wdx(q.x, p.x) / FP;
-      let ex = cx;
-      if (Math.abs(wrapEx - cx) > 1) {
-        const edge = wrapEx < qx ? 0 : WIDTH / FP, yCross = qy + (cy - qy) * ((edge - qx) / (wrapEx - qx));
+      // dashes flow from her toward the caller, the short way round: across a wrapping edge the thread leaves one side
+      // of the screen and comes back in on the other, so it is drawn again one map width (or height) over. A side
+      // edge counts only where it is open: through a walled edge the thread goes straight across the map instead
+      const qx = px(q.x), qy = px(q.y) - 15;
+      let ex = qx + wdx(q.x, p.x) / FP;
+      let ey = qy + wdy(w.map, q.y, p.y) / FP + (cy - px(p.y)) + 15;
+      if (Math.abs(ex - cx) > 1) {
+        const edge = ex < qx ? 0 : WIDTH / FP, yCross = qy + (ey - qy) * ((edge - qx) / (ex - qx));
         const row = Math.floor(yCross / (TILE / FP)), m = w.map;
-        if (!isSolid(tileAt(m, 0, row)) && !isSolid(tileAt(m, m.width - 1, row))) ex = wrapEx;
+        if (isSolid(tileAt(m, 0, row)) || isSolid(tileAt(m, m.width - 1, row))) { ex = cx; ey = cy; }
       }
-      const len = Math.hypot(ex - qx, cy - qy);
+      const len = Math.hypot(ex - qx, ey - qy);
       if (len < 60) continue;
-      const ux = (ex - qx) / len, uy = (cy - qy) / len, off = (s.tick * 1.5) % 22;
-      for (let d = 24 + off; d < len - 24; d += 22) g.moveTo(qx + ux * d, qy + uy * d).lineTo(qx + ux * Math.min(d + 12, len - 24), qy + uy * Math.min(d + 12, len - 24)).stroke({ width: 3.5, color: PING_COL, alpha: 0.65 * Math.max(0.5, fade), cap: 'round' });
+      const ux = (ex - qx) / len, uy = (ey - qy) / len, off = (s.tick * 1.5) % 22, W = WIDTH / FP, H = HEIGHT / FP;
+      const shx = [0, ...(ex < 0 ? [W] : ex > W ? [-W] : [])], shy = [0, ...(ey < 0 ? [H] : ey > H ? [-H] : [])];
+      for (const ox of shx) for (const oy of shy) {
+        for (let d = 24 + off; d < len - 24; d += 22) g.moveTo(ox + qx + ux * d, oy + qy + uy * d).lineTo(ox + qx + ux * Math.min(d + 12, len - 24), oy + qy + uy * Math.min(d + 12, len - 24)).stroke({ width: 3.5, color: PING_COL, alpha: 0.65 * Math.max(0.5, fade), cap: 'round' });
+      }
     }
 
     // players

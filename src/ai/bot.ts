@@ -7,14 +7,14 @@ import { Nav, Navs, navsFor, nodeFor, nodeNear, route, actMask, Edge, simulateFr
 import { flyWaypoint } from './flynav';
 
 type Obj = { snuff: number; harvest: number; procession: number; constellation: number };
-export interface Personality { id: string; name: string; aggression: number; greed: number; risk: number; focus: number; teamwork: number; objectives: Obj; adaptive: boolean; policy?: string }
+export interface Personality { id: string; name: string; aggression: number; greed: number; risk: number; focus: number; teamwork: number; caution: number; vengeful: number; objectives: Obj; adaptive: boolean; policy?: string }
 export interface Skill { reactionMs: number; aimNoisePx: number; apm: number }
 export type Tier = 'bronze' | 'silver' | 'gold';
 
 const raw = botsJson as unknown as { personalities: (Personality & { aggression: number | null; objectives: Obj | null; skillOverride?: Skill })[]; skillTiers: Record<Tier, Skill> };
 export const SKILLS = raw.skillTiers;
 export const PERSONALITIES: Personality[] = raw.personalities.map((p) => p.objectives ? p as Personality : {
-  ...p, aggression: 0.5, greed: 0.5, risk: 0.5, focus: 0.3, teamwork: 0.6, adaptive: true,
+  ...p, aggression: 0.5, greed: 0.5, risk: 0.5, focus: 0.3, teamwork: 0.6, caution: 0.5, vengeful: 0.5, adaptive: true,
   objectives: { snuff: 0.25, harvest: 0.25, procession: 0.25, constellation: 0.25 }, // Mirror falls back to Opportunist until trained
 });
 export const personality = (id: string) => PERSONALITIES.find((p) => p.id === id) ?? PERSONALITIES[0];
@@ -40,7 +40,8 @@ export class Bot {
   private think = 0;
   private edge: Edge | null = null; private from = -1; private k = 0; private aligned = false; private edgeNav: Nav | null = null;
   private stuck = 0; private lastX = 0;
-  private noise = [0, 0];
+  /** aim error, refreshed each think: [x, y] for aiming, [x, y] for judging a dive's distance (a player misjudges it) */
+  private noise = [0, 0, 0, 0];
   /** recent player positions: reflexes see the world `lag` ticks late, like a human */
   private hist: { x: number; y: number; dive: number; diveCd: number; alive: boolean }[][] = [];
   private dodge = 0; private dodgeMask = 0; private calm = 0;
@@ -52,6 +53,10 @@ export class Bot {
   private favor = -1; private favorT = 0;
   /** standoff with the rival Matriarch: ticks spent held off by her reach; past a limit we commit to the goal anyway */
   private held = 0; private commit = 0;
+  /** Matriarch grudge: the enemy who just took out a teammate, and ticks left to go after them */
+  private grudge = -1; private grudgeT = 0;
+  /** after a dive, a pause before the next one at the same target: a player takes a moment to line up again */
+  private redive = 0;
   private get lag() { return Math.max(3, Math.round(this.skill.reactionMs / 16.7)); }
   constructor(readonly slot: number, personalityId: string, tier: Tier, seed: number, readonly cheatVision = false) {
     this.p = personality(personalityId);
@@ -62,11 +67,11 @@ export class Bot {
   /** Everything act() mutates, so rollback netcode can rewind a bot with the state (AGENTS.md §3). */
   save(): BotMem {
     return { goal: { ...this.goal }, intent: this.intent, rs: this.rs, think: this.think, edge: this.edge, from: this.from, k: this.k, aligned: this.aligned, edgeNav: this.edgeNav,
-      stuck: this.stuck, lastX: this.lastX, noise: [this.noise[0], this.noise[1]], hist: this.hist.slice(), dodge: this.dodge, dodgeMask: this.dodgeMask, calm: this.calm, duel: this.duel, bored: this.bored, boredOf: this.boredOf, wary: this.wary, pingCd: this.pingCd, favor: this.favor, favorT: this.favorT, held: this.held, commit: this.commit };
+      stuck: this.stuck, lastX: this.lastX, noise: this.noise.slice(), hist: this.hist.slice(), dodge: this.dodge, dodgeMask: this.dodgeMask, calm: this.calm, duel: this.duel, bored: this.bored, boredOf: this.boredOf, wary: this.wary, pingCd: this.pingCd, favor: this.favor, favorT: this.favorT, held: this.held, commit: this.commit, grudge: this.grudge, grudgeT: this.grudgeT, redive: this.redive };
   }
   load(m: BotMem) {
     Object.assign(this, m);
-    this.goal = { ...m.goal }; this.noise = [m.noise[0], m.noise[1]]; this.hist = m.hist.slice() as Bot["hist"];
+    this.goal = { ...m.goal }; this.noise = m.noise.slice(); this.hist = m.hist.slice() as Bot["hist"];
   }
 
   act(s: State, w: World): number {
@@ -79,8 +84,9 @@ export class Bot {
       this.think = Math.max(4, Math.round(this.skill.reactionMs / 16.7 * (0.7 + this.rng() * 0.6)));
       this.decide(s, w, me);
       const n = this.skill.aimNoisePx;
-      this.noise = [fp((this.rng() * 2 - 1) * n), fp((this.rng() * 2 - 1) * n * 0.5)];
+      this.noise = [fp((this.rng() * 2 - 1) * n), fp((this.rng() * 2 - 1) * n * 0.5), fp((this.rng() * 2 - 1) * (n * 2 + 14)), fp((this.rng() * 2 - 1) * (n * 1.5 + 10))];
     }
+    if (me.form === 'matriarch') this.feud(s, w, me);
     this.hist.push(s.players.map((q) => ({ x: q.x, y: q.y, dive: q.dive, diveCd: q.diveCd, alive: q.alive })));
     if (this.hist.length > 40) this.hist.shift();
     // walkers ride the beetle home; an Ember rides while that's still its best plan, and hops off when it isn't
@@ -97,6 +103,40 @@ export class Bot {
   }
 
   /**
+   * A teammate went down since last tick: hold a grudge against whoever did it (the nearest armed enemy we can see by
+   * where they fell), for about 8-10 s. Vengeful Matriarchs drop what they were doing to go after them.
+   */
+  private feud(s: State, w: World, me: Player) {
+    if (this.grudgeT > 0 && --this.grudgeT === 0) this.grudge = -1;
+    const prev = this.hist[this.hist.length - 1];
+    if (!prev) return;
+    for (const c of s.players) {
+      if (c.team !== me.team || c.slot === me.slot || c.alive || !prev[c.slot]?.alive) continue;
+      const at = prev[c.slot];
+      let by: Player | null = null, bd = fp(260);
+      for (const q of s.players) {
+        if (q.team === me.team || !q.alive || !(q.form === 'lance' || q.form === 'flare' || q.form === 'matriarch')) continue;
+        if (!this.cheatVision && !visibleTo(s, w, me.team, q)) continue;
+        const d = Math.abs(wdx(at.x, q.x)) + Math.abs(at.y - q.y);
+        if (d < bd) { bd = d; by = q; }
+      }
+      if (by && this.rng() < 0.3 + this.p.vengeful * 0.7) { this.grudge = by.slot; this.grudgeT = 480 + Math.floor(this.p.vengeful * 120); }
+    }
+  }
+
+  /**
+   * How safely a Matriarch plays, 0 (pressing) to 1 (careful): careful on her last wicks or when snuff is the enemy's
+   * closest race, pressing when she has more wicks left than her rival.
+   */
+  private mood(s: State, w: World, me: Player): { careful: number; ahead: boolean } {
+    const mine = s.wicks[me.team], theirs = s.wicks[1 - me.team];
+    const pr = progress(s, w)[1 - me.team];
+    const snuffClosest = pr.snuff >= 0.5 && pr.snuff >= Math.max(pr.harvest, pr.procession, pr.constellation);
+    const low = mine <= 1 ? 1 : mine <= 2 ? 0.8 : mine <= 3 ? 0.4 : 0;
+    return { careful: Math.min(1, Math.max(low, snuffClosest ? 0.6 : 0) * (0.3 + this.p.caution)), ahead: mine > theirs };
+  }
+
+  /**
    * Call the Matriarch over when she would help: an armed enemy closing on us while we carry a seed or hold a
    * moonstone, or we bring a seed to a kiln our team doesn't own (she flips it by touch). Team players ping more.
    */
@@ -107,7 +147,7 @@ export class Bot {
     if (!q || !q.alive || Math.abs(wdx(me.x, q.x)) + Math.abs(me.y - q.y) < fp(350)) return 0;
     const near = (x: Player | { x: number; y: number }, r: number) => Math.abs(wdx(me.x, x.x)) < fp(r) && Math.abs(me.y - x.y) < fp(r);
     const onStone = s.stones.some((st) => near(st, 40));
-    const threat = s.players.some((x) => x.team !== me.team && x.alive && (x.form === 'lance' || x.form === 'flare' || x.form === 'matriarch') && near(x, 260) && (this.cheatVision || visibleTo(s, w, me.team, x)));
+    const threat = s.players.some((x) => x.team !== me.team && x.alive && (x.form === 'lance' || x.form === 'flare' || x.form === 'matriarch') && near(x, 380) && (this.cheatVision || visibleTo(s, w, me.team, x)));
     const kilnNeed = me.carrying && !s.kilns.some((k) => k.owner === me.team) && s.kilns.some((k) => near(k, 120));
     if (!((threat && (me.carrying || onStone)) || kilnNeed)) { this.pingCd = 15; return 0; }
     if (this.rng() > 0.25 + this.p.teamwork * 0.6) { this.pingCd = 120; return 0; }
@@ -145,6 +185,11 @@ export class Bot {
     const lightingThird = enemyStones === 2 && s.stones.some((st) => st.owner !== enemyTeam && st.progTeam === enemyTeam && st.prog > 0);
     const danger = s.cTeam === enemyTeam ? 3 : lightingThird ? 2.5 : 0;
     const holding = s.cTeam === me.team;
+    const queen = me.form === 'matriarch';
+    const { careful, ahead } = queen ? this.mood(s, w, me) : { careful: 0, ahead: false };
+    // teammates worth guarding: carrying a seed, holding a moonstone, or sitting in a kiln (they can't move)
+    const precious = s.players.filter((c) => c.team === me.team && c.slot !== me.slot && c.alive && c.form !== 'matriarch'
+      && (c.carrying || c.kiln >= 0 || s.stones.some((st) => Math.abs(wdx(c.x, st.x)) < fp(40) && Math.abs(c.y - st.y) < fp(30))));
     const hot = (st: State['stones'][number]) => st.owner === enemyTeam || (lightingThird && st.progTeam === enemyTeam);
     const stoneRush = (mul = 1) => s.stones.forEach((st, i) => {
       if (st.owner === me.team) return;
@@ -188,7 +233,11 @@ export class Bot {
       // flee armed threats
       if (!me.riding) {
         const threat = enemies.find((q) => (q.form === 'lance' || q.form === 'flare' || q.form === 'matriarch') && Math.abs(wdx(me.x, q.x)) < fp(110) && Math.abs(me.y - q.y) < fp(90));
-        if (threat && this.rng() > this.p.risk + (danger >= 2.5 ? 0.45 : 0)) opts.push({ k: 'flee', x: me.x - Math.sign(wdx(me.x, threat.x) || 1) * fp(200), y: me.y, target: threat.slot, score: 2 });
+        // on a moonstone, only a real threat moves us off it: a Matriarch who can dive right now, or an Ember on top of us
+        // (leaving at every armed shape in range handed the stone over; the ping has already called for help)
+        const onStone = s.stones.some((st) => Math.abs(wdx(me.x, st.x)) < fp(40) && Math.abs(me.y - st.y) < fp(30));
+        const real = threat && (!onStone || (threat.form === 'matriarch' ? threat.dive === 0 && threat.diveCd <= this.lag : Math.abs(wdx(me.x, threat.x)) < fp(100) && Math.abs(me.y - threat.y) < fp(70)));
+        if (real && this.rng() > this.p.risk + (danger >= 2.5 ? 0.45 : 0)) opts.push({ k: 'flee', x: me.x - Math.sign(wdx(me.x, threat.x) || 1) * fp(200), y: me.y, target: threat.slot, score: 2 });
       }
     } else {
       // armed: Ember or Matriarch
@@ -225,6 +274,23 @@ export class Bot {
         else if (q.form === 'lance' || q.form === 'flare') v = 0.5 * this.p.aggression;
         // answering a ping means dealing with whoever threatens the caller
         if (me.form === 'matriarch' && s.players.some((c) => c.team === me.team && c.ping > 0 && Math.abs(wdx(c.x, q.x)) < fp(260) && Math.abs(c.y - q.y) < fp(260))) v = Math.max(v, 3);
+        // escort without being asked: an armed enemy closing on teammates who are busy with something precious, the more
+        // of them it threatens the better (the Matriarch reads the whole field; an Ember helps the ones near it)
+        if (q.form === 'lance' || q.form === 'flare' || q.form === 'matriarch') {
+          const n = precious.filter((c) => Math.abs(wdx(c.x, q.x)) < fp(300) && Math.abs(c.y - q.y) < fp(220)).length;
+          // (the rival Matriarch is not a fight to pick for someone else: she wins it unless we're the one she isn't watching)
+          if (n && !(queen && q.form === 'matriarch')) v = Math.max(v, (queen ? 0.9 : 0.5) * (0.4 + this.p.teamwork) * (1 + 0.5 * (n - 1))
+            // a flare shoots back at range: a Matriarch takes that fight on her own terms, and not on her last wicks
+            * (queen ? (q.form === 'flare' ? 0.6 : 1) * (1 - 0.7 * careful) : 1));
+        }
+        if (queen) {
+          // revenge: whoever just took out a teammate
+          if (this.grudgeT > 0 && this.grudge === q.slot) if (q.form !== 'matriarch') v = Math.max(v, 0.8 + 1.6 * this.p.vengeful);
+          // her own wicks: careful when low (or when snuff is their best race), pressing when she has more than her rival
+          if (q.form === 'matriarch') v *= (1 - 0.8 * careful) * (ahead ? 1.2 : 1);
+          // armed or guarded: an Ember (the target or one beside it) fights back, so diving in there costs her a wick as often as not
+          else if (q.form === 'lance' || q.form === 'flare' || enemies.some((e) => e.slot !== q.slot && (e.form === 'lance' || e.form === 'flare') && Math.abs(wdx(e.x, q.x)) < fp(220) && Math.abs(e.y - q.y) < fp(160))) v *= 0.55 * (1 - 0.5 * careful);
+        }
         if (me.carrying && me.form !== 'matriarch') v *= dist(q.x, q.y) < 220 ? 0.8 : 0.3;
         opts.push({ k: 'hunt', x: q.x, y: q.y, target: q.slot, score: v * near(dist(q.x, q.y)) });
       }
@@ -233,7 +299,7 @@ export class Bot {
         for (const c of s.players) {
           if (c.team !== me.team || c.ping <= 0 || !c.alive) continue;
           const needy = c.carrying || c.riding || s.stones.some((st) => Math.abs(wdx(c.x, st.x)) < fp(40) && Math.abs(c.y - st.y) < fp(30)) ? 1.3 : 1;
-          const score = (1.2 + this.p.teamwork) * 1.6 * needy * (danger >= 2.5 ? 0.5 : 1) / (1 + dist(c.x, c.y) / 1400);
+          const score = (1.2 + this.p.teamwork) * 1.6 * needy * (danger >= 2.5 ? 0.5 : 1) * (1 + 0.3 * careful) / (1 + dist(c.x, c.y) / 1400);
           // waiting by a kiln we don't own: they most likely want it lit, so go and touch the kiln (which also brings
           // her to them). Anyone threatening them still draws her through the hunt scores above.
           const ki = s.kilns.findIndex((k) => k.owner !== me.team && Math.abs(wdx(c.x, k.x)) < fp(150) && Math.abs(c.y - k.y) < fp(110));
@@ -270,6 +336,13 @@ export class Bot {
         });
         // nothing pressing: hang over a teammate carrying a seed home (the usual target), not over a kiln
         if (!rider || rider.team !== me.team) for (const c of mates) if (c.carrying) opts.push({ k: 'idle', x: c.x, y: c.y - fp(140), target: -1, score: 0.3 * (0.5 + this.p.teamwork) * near(dist(c.x, c.y)) });
+        // a teammate bringing a seed and no weapon kiln of ours: light the one nearest them before they get there
+        if (!ownKilns.some(({ k }) => k.type !== 'gossamer')) for (const c of s.players) {
+          if (c.team !== me.team || !c.alive || !c.carrying || c.form === 'matriarch' || c.ping > 0) continue;
+          let ki = -1, kd = Infinity;
+          s.kilns.forEach((k, i) => { if (k.owner !== me.team && k.type !== 'gossamer') { const d = Math.abs(wdx(c.x, k.x)) + Math.abs(c.y - k.y); if (d < kd) { kd = d; ki = i; } } });
+          if (ki >= 0) opts.push({ k: 'claim', x: s.kilns[ki].x, y: s.kilns[ki].y, target: ki, score: (0.5 + this.p.teamwork * 0.6) * (1 + 0.3 * careful) / (1 + dist(s.kilns[ki].x, s.kilns[ki].y) / 1400) });
+        }
         // constellation alarm: clear the way over the nearest stone they hold
         if (danger >= 2.5) for (const st of s.stones) if (hot(st)) opts.push({ k: 'idle', x: st.x, y: st.y - fp(120), target: -1, score: 0.5 * danger / (1 + dist(st.x, st.y) / 2200) });
         // escort: hover over own rider
@@ -385,48 +458,67 @@ export class Bot {
   private emberAct(s: State, w: World, me: Player): number {
     const g = this.goal;
     const close = (x: number, y: number) => Math.abs(wdx(me.x, x)) < fp(24) && Math.abs(me.y - y) < fp(40);
-    if (g.k === 'seed' || g.k === 'deposit') return this.fly(w, me, g.x, g.y - fp(10));
-    if (g.k === 'stone') return this.fly(w, me, g.x, g.y - fp(4)); // hover low over it while it lights
+    let m: number;
+    if (g.k === 'seed' || g.k === 'deposit') m = this.fly(w, me, g.x, g.y - fp(10));
+    else if (g.k === 'stone') m = this.fly(w, me, g.x, g.y - fp(4)); // hover low over it while it lights
     // press Up anywhere inside the kiln's zone (100 px tall): hovering bobs, and a narrower window was rarely hit
-    if (g.k === 'kiln') return this.fly(w, me, g.x, g.y - fp(20)) | (Math.abs(wdx(me.x, g.x)) < fp(26) && me.y > g.y - fp(95) && me.y < g.y + fp(20) ? B.U : 0);
-    if (g.k === 'beetle') { const x = s.beetle.x; return close(x, FLOOR) ? B.D : this.fly(w, me, x, FLOOR - fp(10)); }
-    if (g.k !== 'hunt' || g.target < 0) return this.fly(w, me, w.hearths[me.team].x, fp(500));
-    const q = s.players[g.target];
-    if (!q.alive) { this.think = 0; return 0; }
-    const dx = wdx(me.x, q.x), side = dx >= 0 ? 1 : -1;
+    else if (g.k === 'kiln') m = this.fly(w, me, g.x, g.y - fp(20)) | (Math.abs(wdx(me.x, g.x)) < fp(26) && me.y > g.y - fp(95) && me.y < g.y + fp(20) ? B.U : 0);
+    else if (g.k === 'beetle') { const x = s.beetle.x; m = close(x, FLOOR) ? B.D : this.fly(w, me, x, FLOOR - fp(10)); }
+    else if (g.k !== 'hunt' || g.target < 0) m = this.fly(w, me, w.hearths[me.team].x, fp(500));
+    else {
+      const q = s.players[g.target];
+      if (!q.alive) { this.think = 0; return 0; }
+      const dx = wdx(me.x, q.x), side = dx >= 0 ? 1 : -1;
+      // lance: close in beside the target; flare: line up at range, horizontally by preference
+      if (me.form === 'lance') m = this.fly(w, me, q.x - side * fp(30) + this.noise[0], q.y + this.noise[1]);
+      else m = this.fly(w, me, (Math.abs(dx) < fp(160) ? q.x - side * fp(260) : q.x - side * fp(220)) + this.noise[0], q.y - fp(8) + this.noise[1]);
+      return this.strike(s, w, me, q, m);
+    }
+    // Fight back. Whatever the errand (a stone, a seed, a kiln, the beetle), an enemy that wanders into our thrust or
+    // firing line gets hit without changing goal: a firefly guarding a moonstone used to sit there and take it.
+    if (!this.ready(me)) return m;
+    const seen = this.hist[Math.max(0, this.hist.length - 1 - this.lag)];
+    let best: Player | null = null, bd = Infinity;
+    for (const q of s.players) {
+      if (q.team === me.team || !q.alive || !seen?.[q.slot]?.alive) continue;
+      if (!this.cheatVision && !visibleTo(s, w, me.team, q)) continue;
+      const d = Math.abs(wdx(me.x, q.x)) + Math.abs(wdy(w.map, me.y, q.y));
+      if (d < bd) { bd = d; best = q; }
+    }
+    // (a snap shot from a busy firefly: point blank for a lance, the nearer three quarters of a flare's range;
+    // a Matriarch only once she's close: far off she is someone else's problem, close in she is about to dive on us
+    const reach = me.form === 'lance' ? fp(140) : (w.tun.fSpeed * w.tun.fTtl) * (best?.form === 'matriarch' ? 1 : 3) / 4;
+    return best && bd < reach ? this.strike(s, w, me, best, m) : m;
+  }
+
+  private ready(me: Player) { return !(me.prev & B.ACT) && (me.form === 'lance' ? me.cd === 0 : me.recharge === 0); }
+
+  /** `m` with the attack swapped in when `q` (as seen a reaction-time ago, plus aim noise) sits on a line we can hit */
+  private strike(s: State, w: World, me: Player, q: Player, m: number): number {
+    if (!this.ready(me)) return m;
     const [, h] = dims(me.form), [qhw, qh] = dims(q.form);
     // attacks aim 8 ways: the held directions on the press tick pick the line
     const aimMask = (ax: number, ay: number) => (ax > 0 ? B.R : ax < 0 ? B.L : 0) | (ay > 0 ? B.D : ay < 0 ? B.U : 0);
-    const dyc = wdy(w.map, me.y - (h >> 1), q.y - (qh >> 1)); // centre to centre
+    const fire = (ax: number, ay: number) => (m & ~(B.L | B.R | B.U | B.D | B.JUMP)) | aimMask(ax, ay) | B.ACT;
+    // judge it like a player would: on where the target was a reaction-time ago, plus aim noise, so a dodging target
+    // makes it whiff (testing the exact position never missed)
+    const o = this.hist[Math.max(0, this.hist.length - 1 - this.lag)]?.[q.slot] ?? q;
+    const ox = wrapX(o.x + this.noise[0]), oy = o.y + this.noise[1];
+    const odx = wdx(me.x, ox), ody = wdy(w.map, me.y - (h >> 1), oy - (qh >> 1)), side = odx >= 0 ? 1 : -1; // centre to centre
     if (me.form === 'lance') {
-      const ty = q.y + this.noise[1];
-      let m = this.fly(w, me, q.x - side * fp(30) + this.noise[0], ty);
-      if (me.cd === 0 && !(me.prev & B.ACT)) {
-        // judge the thrust like a player would: on where the target was a reaction-time ago, plus aim noise, so a
-        // dodging target makes it whiff (it used to test the target's exact position and never missed)
-        const o = this.hist[Math.max(0, this.hist.length - 1 - this.lag)]?.[q.slot] ?? q;
-        const ox = wrapX(o.x + this.noise[0]), oy = o.y + this.noise[1];
-        const odx = wdx(me.x, ox), ody = wdy(w.map, me.y - (h >> 1), oy - (qh >> 1)), oside = odx >= 0 ? 1 : -1;
-        const ax = Math.abs(odx) > fp(10) ? oside : 0, ay = Math.abs(ody) > fp(18) ? Math.sign(ody) : 0;
-        const [lx, ly, lw, lh] = lanceBoxOf(w, me.form, me.x, me.y, ax || (ay ? 0 : me.facing), ay);
-        if ((w.map.wrapY ? boxHitY : boxHit)(lx, ly, lw, lh, ox, oy, qhw, qh)) m = (m & ~(B.L | B.R | B.U | B.D | B.JUMP)) | aimMask(ax, ay) | B.ACT;
-      }
-      return m;
+      const ax = Math.abs(odx) > fp(10) ? side : 0, ay = Math.abs(ody) > fp(18) ? Math.sign(ody) : 0;
+      const [lx, ly, lw, lh] = lanceBoxOf(w, me.form, me.x, me.y, ax || (ay ? 0 : me.facing), ay);
+      return (w.map.wrapY ? boxHitY : boxHit)(lx, ly, lw, lh, ox, oy, qhw, qh) ? fire(ax, ay) : m;
     }
-    // flare: line up at range, horizontally by preference; take a vertical or diagonal shot when one lines up
-    const want = Math.abs(dx) < fp(160) ? q.x - side * fp(260) : q.x - side * fp(220);
-    let m = this.fly(w, me, want + this.noise[0], q.y - fp(8) + this.noise[1]);
-    if (me.recharge === 0 && !(me.prev & B.ACT)) {
-      const range = w.tun.fSpeed * w.tun.fTtl - fp(20), adx = Math.abs(dx), ady = Math.abs(dyc), tol = fp(14);
-      let ax = 0, ay = 0;
-      if (ady < tol && adx < range) ax = side;
-      else if (adx < tol && ady < range) ay = Math.sign(dyc);
-      else if (Math.abs(adx - ady) < tol * 1.5 && adx < (range * 0.7071)) { ax = side; ay = Math.sign(dyc); }
-      // branches and stone stop bolts: don't waste the recharge on cover
-      const sp = ax && ay ? w.tun.fSpeedDiag : w.tun.fSpeed;
-      if ((ax || ay) && boltClear(w, me.x, me.y, ax, ay, Math.ceil((ax ? adx : ady) / sp))) m = (m & ~(B.L | B.R | B.U | B.D | B.JUMP)) | aimMask(ax, ay) | B.ACT;
-    }
-    return m;
+    // flare: take a horizontal, vertical or diagonal shot when one lines up
+    const range = w.tun.fSpeed * w.tun.fTtl - fp(20), adx = Math.abs(odx), ady = Math.abs(ody), tol = fp(14);
+    let ax = 0, ay = 0;
+    if (ady < tol && adx < range) ax = side;
+    else if (adx < tol && ady < range) ay = Math.sign(ody);
+    else if (Math.abs(adx - ady) < tol * 1.5 && adx < (range * 0.7071)) { ax = side; ay = Math.sign(ody); }
+    // branches and stone stop bolts: don't waste the recharge on cover
+    const sp = ax && ay ? w.tun.fSpeedDiag : w.tun.fSpeed;
+    return (ax || ay) && boltClear(w, me.x, me.y, ax, ay, Math.ceil((ax ? adx : ady) / sp)) ? fire(ax, ay) : m;
   }
 
   private rival(s: State, me: Player): Player | null {
@@ -441,7 +533,8 @@ export class Bot {
 
   private matriarchAct(s: State, w: World, me: Player): number {
     const g = this.goal;
-    if (me.dive > 0) return 0;
+    if (this.redive > 0) this.redive--;
+    if (me.dive > 0) { if (me.dive === w.tun.mDiveTicks) this.redive = this.lag * 3 + Math.floor(this.rng() * 60); return 0; }
     const seen = this.hist[Math.max(0, this.hist.length - 1 - this.lag)];
     const flapPulse = (me.prev & B.JUMP) ? 0 : B.JUMP;
     // a dodge, once chosen, is held for a while instead of being re-decided every frame
@@ -449,6 +542,7 @@ export class Bot {
     if (this.bored > 0) this.bored--;
     const CEIL = fp(200);
     if (this.dodge > 0) { this.dodge--; return (this.dodgeMask & ~B.JUMP) | (this.dodgeMask & B.JUMP ? flapPulse : 0); }
+    const { careful } = this.mood(s, w, me);
     for (const q of s.players) {
       if (q.team === me.team || !q.alive) continue;
       const o = seen[q.slot]; if (!o.alive) continue;
@@ -462,7 +556,7 @@ export class Bot {
       const flare = q.form === 'flare' && onLine && Math.max(dx, ady) < w.tun.fSpeed * w.tun.fTtl + fp(40);
       if ((lance || flare) && this.calm === 0) {
         // one roll per threat, then commit for a while: bold bots often stay and trade
-        if (this.rng() < 0.2 + this.p.risk * 0.4) { this.calm = this.lag * 3; continue; }
+        if (this.rng() < (0.2 + this.p.risk * 0.4) * (1 - careful)) { this.calm = this.lag * 3; continue; }
         this.calm = this.lag * 3;
         this.dodge = 10 + Math.floor(this.rng() * 12);
         // a flare line is dodged vertically: climb, or drop if already high
@@ -474,7 +568,7 @@ export class Bot {
     if (me.diveCd === 0) for (const q of s.players) {
       if (q.team === me.team || q.form !== 'matriarch' || !q.alive) continue;
       const o = seen[q.slot]; if (!o.alive || o.dive > 0) continue;
-      const pdx = wdx(me.x, o.x), pdy = o.y - me.y, ax = Math.abs(pdx), ay = Math.abs(pdy);
+      const pdx = wdx(me.x, o.x) + this.noise[2], pdy = o.y - me.y + this.noise[3], ax = Math.abs(pdx), ay = Math.abs(pdy);
       const reach = w.tun.mDive * w.tun.mDiveTicks, diag = w.tun.mDiveDiag * w.tun.mDiveTicks;
       const h = pdx >= 0 ? B.R : B.L, v = pdy >= 0 ? B.D : B.U, act = me.prev & B.ACT ? 0 : B.ACT;
       if (ax < fp(22) && ay < reach - fp(6)) return v | act;
@@ -493,7 +587,7 @@ export class Bot {
       // so after about 2 s of being held off she commits to her goal for a while and takes the risk.
       if (this.commit > 0) this.commit--;
       const inZone = this.rivalReady(o) && Math.abs(rdx) < D && Math.abs(rdy) < D && !(chasingHer && this.p.risk >= 0.95);
-      if (inZone && this.commit === 0 && ++this.held > 120) { this.held = 0; this.commit = 90; }
+      if (inZone && this.commit === 0 && ++this.held > 120 + 180 * careful) { this.held = 0; this.commit = 90; }
       else if (!inZone && this.held > 0 && s.tick % 4 === 0) this.held--;
       if (inZone && this.commit === 0) {
         const ax = rdx >= 0 ? 1 : -1;
@@ -522,17 +616,20 @@ export class Bot {
     // a miss leaves her without a dive to answer with, so with the rival Matriarch close she only dives at her or when bold enough
     const exposed = q.form !== 'matriarch' && s.players.some((r) => r.team !== me.team && r.form === 'matriarch' && seen[r.slot].alive
       && Math.abs(wdx(me.x, seen[r.slot].x)) < fp(220) && Math.abs(seen[r.slot].y - me.y) < fp(220));
-    if (exposed && this.wary < 0) this.wary = this.rng() < this.p.risk * 0.6 ? 0 : 1;
+    if (exposed && this.wary < 0) this.wary = this.rng() < this.p.risk * 0.6 * (1 - careful) ? 0 : 1;
     if (!exposed) this.wary = -1;
-    if (me.diveCd === 0 && this.wary !== 1) {
-      const ax = Math.abs(dx);
+    if (me.diveCd === 0 && this.wary !== 1 && this.redive === 0) {
+      // she judges the dive by eye: a misjudged distance (twice the aim error) makes her whiff like a player does.
+      // The dive's hit box is wide (~28 px each side of a straight drop), so aim noise alone never missed a still target.
+      const ddx = dx + this.noise[2], ddy = dy + this.noise[3], dside = ddx >= 0 ? 1 : -1;
+      const ax = Math.abs(ddx);
       const act = me.prev & B.ACT ? 0 : B.ACT;
       // fire only when the target sits inside the dive's real reach (speed x duration):
       // straight ~126 px, diagonal ~89 px on each axis
       const reach = w.tun.mDive * w.tun.mDiveTicks, diag = w.tun.mDiveDiag * w.tun.mDiveTicks;
-      if (ax < fp(22) && dy > fp(10) && dy < reach - fp(6)) return B.D | act;
-      if (dy > fp(16) && dy < diag && Math.abs(ax - dy) < fp(30)) return (side > 0 ? B.R : B.L) | B.D | act;
-      if (ax < reach - fp(10) && Math.abs(dy) < fp(18)) return (side > 0 ? B.R : B.L) | act;
+      if (ax < fp(22) && ddy > fp(10) && ddy < reach - fp(6)) return B.D | act;
+      if (ddy > fp(16) && ddy < diag && Math.abs(ax - ddy) < fp(30)) return (dside > 0 ? B.R : B.L) | B.D | act;
+      if (ax < reach - fp(10) && Math.abs(ddy) < fp(18)) return (dside > 0 ? B.R : B.L) | act;
     }
     // hover on the 45-degree line above the target, where a diagonal dive connects
     return this.fly(w, me, me.x + dx - side * fp(56), Math.max(fp(140), me.y + dy - fp(56)));

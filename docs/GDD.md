@@ -118,6 +118,19 @@ Tuning 0.16.0 (sim 0.26.0). Harvest ended only 8–15% of 5v5 bot matches across
 
 See `data/bots.json`. Bots judge every attack (dive, thrust, shot) on what they saw a reaction-time ago plus aim noise, so they miss moving targets like people do; `npx tsx tools/dev/probe-melee.ts` reports how often thrusts and dives connect. Personalities: Forager, Harrier, Usurper, Shepherd, Stargazer, Bulwark, Opportunist, Gambler, Novice, Chaos (fuzzer), Mirror (imitation learner, later). Each × skill tiers Bronze/Silver/Gold.
 
+- **Dives are judged by eye.** A dive's hit box is wide (about 28 px either side of a straight drop), so aim noise alone never missed a target standing still. A bot Matriarch also misjudges the dive's distance (about twice its aim error, plus 14 px) and pauses a moment after each dive before lining up the next one. Against a human walking back and forth, a silver bot lands 0.41 kills per dive (was 0.54); gold stays sharper. `npx tsx tools/dev/probe-dive.ts [games] [tier]` measures it.
+- **Embers fight back on any errand.** Holding a moonstone, carrying a seed, at a kiln or going for the beetle, an Ember whose attack is ready hits an enemy that comes onto its thrust or firing line, without changing goal. Busy Embers shoot only the nearer three quarters of a Flare's range, and at a Matriarch only once she is within half of it.
+- **Glimmers hold their stone.** On a moonstone, a bot Glimmer leaves only for a Matriarch who can dive right now or an Ember within about 100 px, and pings for help sooner (an armed enemy within 380 px, was 260).
+- **Matriarch mood** (traits `caution` and `vengeful` in `data/bots.json`):
+  - She plays safer from 3 wicks left, more on her last 2, and when snuff is the enemy's closest race: fewer duels with the rival Matriarch, and she holds back longer before committing into the rival's reach.
+  - She presses when she has more wicks left than her rival.
+  - For 8–10 s after a teammate is taken out, she goes after whoever did it, unless that was the rival Matriarch.
+- **Team awareness without pings.**
+  - Fireflies busy with something precious (carrying, on a moonstone, in a kiln) draw their Matriarch, and Embers near them, onto the armed enemies closing in. The more teammates an enemy threatens, the stronger the pull.
+  - She is slow to dive on a target an enemy Ember guards, or on an Ember, since they now shoot back.
+  - She lights a weapon kiln near a teammate bringing a seed before they ask.
+- **Probes.** `tools/dev/probe-bots.ts [games] [seed]` counts these behaviours and win shares. Across 2v2–5v5 on every map (80 games, two seed sets): snuff 25 / 25%, harvest 21 / 23%, procession 21 / 30%, constellation 33 / 23%. In the 4v4 `tools/tune-sweep.ts`: snuff 35%, harvest 34%, procession 21%, constellation 10% (constellation already missed there before these changes, at 14%). Median length is 186 s (was 219 s).
+
 ## 9. Audio, music and feel
 
 SFX in `assets/audio/sfx/` (procedurally generated placeholders, see `tools/gen-sfx.mjs`; new sounds go at the end of its list so older ones keep their samples). Every sim event a player would notice has a sound (dive, whiff, spawn, ping bell, dismount, deposit start, a takedown confirm for the striker, and an alert when a team is about to win); a Matriarch's death plays once (it used to double up). Sounds get small pitch and volume variation, pan by where they happened, cap at 3 voices each, and a deposit rings higher as that hearth fills. Buses: master → SFX, UI, music (`src/client/audio.ts`).

@@ -1,5 +1,28 @@
 # lanternfall
 
+## 0.6.0
+
+### Minor Changes
+
+- [#20](https://github.com/osbytes/lanternfall/pull/20) [`a0275a8`](https://github.com/osbytes/lanternfall/commit/a0275a86e0ab30074f5335ea32f7ab9492c6d056) Thanks [@dillonstreator](https://github.com/dillonstreator)! - Smarter, fairer bots, and the ping line wraps.
+  - Bot Matriarchs misjudge dives like a player does, and pause after each one, so they miss more.
+  - Bot Embers fight back while holding a moonstone, carrying a seed or heading for a kiln or the beetle.
+  - Bot Glimmers stay on their moonstone unless a real threat arrives, and call for help sooner.
+  - Bot Matriarchs:
+    - play safer on their last wicks and press when ahead
+    - go after whoever just took out a teammate
+    - guard teammates who carry seeds, hold stones or sit in kilns
+    - light a weapon kiln for a teammate bringing a seed
+  - A ping's dashed line now crosses the left and right edges of the screen (and the top and bottom on maps that wrap vertically) instead of stopping there.
+
+- [#18](https://github.com/osbytes/lanternfall/pull/18) [`cd7786e`](https://github.com/osbytes/lanternfall/commit/cd7786eb087d40dd5d928bacfe6270372cde31c8) Thanks [@dillonstreator](https://github.com/dillonstreator)! - Playtest fixes. The beetle now takes holding down on it to ride (or to pull an enemy rider off), so nobody boards by walking past it, and after hopping off there is a short wait before boarding again; the big screen and phones say "hold down to ride" when you're at it. Lit moonstones glow brightly in their team's colour with the team's moon or sun crest above them. Bot Lances no longer land every thrust: they miss a dodging target like a person would, and the Lance reaches a little further, so thrusts are easier to land. On the phone, resting your thumb on the attack stick now attacks ahead (no need to let go first), and the Matriarch's controller drops the Flap button since she climbs with the stick. You can set your name on the main menu.
+
+- [#18](https://github.com/osbytes/lanternfall/pull/18) [`cd7786e`](https://github.com/osbytes/lanternfall/commit/cd7786eb087d40dd5d928bacfe6270372cde31c8) Thanks [@dillonstreator](https://github.com/dillonstreator)! - More playtest fixes. Holding down on a mushroom keeps you on it, so a mushroom next to the beetle no longer throws you over it on the way to board (and the "hold down to ride" hint now shows a little before you reach the beetle). Kilns that only one exact jump could reach are easy to get to now: Rootfall's Lance kilns and Toadstool Ring's Flare kilns, plus Night Garden's high seed pod. Kilns show a sword (Lance, melee) and a bow (Flare, ranged). Pings stand out more: a brighter ring and sparks, and a stronger line from the Matriarch. The phone controller remembers the room code you typed: refreshing the page (or opening it without a code) fills it in again. Hosting a room again also gives the screen the same room code as last time, so phones can rejoin with the same link.
+
+### Patch Changes
+
+- [#18](https://github.com/osbytes/lanternfall/pull/18) [`cd7786e`](https://github.com/osbytes/lanternfall/commit/cd7786eb087d40dd5d928bacfe6270372cde31c8) Thanks [@dillonstreator](https://github.com/dillonstreator)! - Phone controller works on iPhones: touches can no longer be taken over by Safari's scrolling, pinch or double-tap zoom, the layout scales to every screen size and also works in portrait. Phones can now pick the map, swap or shuffle teams and start the rematch between matches. A screen warns when its relay runs a different build (which kept matches from ending, so rematches never started).
+
 ## 0.5.0
 
 ### Minor Changes
