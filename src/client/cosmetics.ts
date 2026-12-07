@@ -49,3 +49,30 @@ export function seasonalHat(date = new Date()): string {
 }
 /** the hat to draw for a choice: Seasonal resolves by date; an unknown id (an old save) is no hat */
 export const resolveHat = (choice: string, date = new Date()) => choice === SEASONAL ? seasonalHat(date) : byId.has(choice) ? choice : 'none';
+
+/**
+ * Where a hat sits in each character pose, in the art's own units (tools/gen-assets.mjs draws them facing right):
+ * the brim's centre, its tilt in radians and its scale. Each pose's body tilt and lift are applied as the art does.
+ * - Glimmer, Gossamer: on top of the head, between the antennae.
+ * - Carrying a seed: tipped back off the back of the head, so the seed held overhead stays clear.
+ * - Embers: perched on the back of the helmet, clear of the plume (the plume says "Ember").
+ * - Matriarch: tucked behind her crown, tipped back (the crown says "Matriarch").
+ */
+export function hatAnchor(id: string): { x: number; y: number; r: number; k: number } {
+  const pose = id.slice(id.lastIndexOf('_') + 1);
+  const rot = (x: number, y: number, deg: number, cx: number, cy: number) => {
+    const a = (deg * Math.PI) / 180, dx = x - cx, dy = y - cy;
+    return [cx + dx * Math.cos(a) - dy * Math.sin(a), cy + dx * Math.sin(a) + dy * Math.cos(a)];
+  };
+  if (id.includes('.matriarch_')) {
+    const body = pose === 'dive' ? 32 : 0;
+    const [x, y] = rot(55, 33, body, 50, 50);
+    return { x, y, r: -0.5 + (body * Math.PI) / 180, k: 0.8 };
+  }
+  const ember = id.includes('.ember_'), carry = pose === 'carry';
+  const tilt = ({ run: -8, jump: -12, fly: -10, strike: -4, shoot: -6 } as Record<string, number>)[pose] ?? 0;
+  const lift = pose === 'jump' || (ember && pose !== 'idle') ? -5 : 0;
+  const [bx, by, br, k] = ember ? [38, 21, -0.55, 0.62] : carry ? [37, 21, -0.6, 0.66] : [43, 19, -0.12, 0.72];
+  const [x, y] = rot(bx, by, tilt, 34, 36);
+  return { x, y: y + lift, r: br + (tilt * Math.PI) / 180, k };
+}

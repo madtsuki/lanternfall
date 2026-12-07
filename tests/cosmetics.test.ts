@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
-import { WEARABLES, seasonalHat, resolveHat, SEASONAL } from '../src/client/cosmetics';
+import { WEARABLES, seasonalHat, resolveHat, SEASONAL, hatAnchor } from '../src/client/cosmetics';
+import manifest from '../assets/manifest.json' with { type: 'json' };
 
 const d = (m: number, day: number) => new Date(2026, m - 1, day);
 
@@ -27,5 +28,16 @@ describe('wearables', () => {
     assert.equal(resolveHat(SEASONAL, d(12, 7)), 'santa');
     assert.equal(resolveHat('ghost'), 'ghost');
     assert.equal(resolveHat('tophat'), 'none');
+  });
+  it('every character pose has a hat spot on its head, above the body and inside the art', () => {
+    const poses = (manifest.assets as { id: string; w?: number; h?: number }[]).filter((a) => a.id.startsWith('characters.'));
+    assert.ok(poses.length >= 40);
+    for (const a of poses) {
+      const h = hatAnchor(a.id), big = a.id.includes('.matriarch_');
+      assert.ok(h.x > 0 && h.x < a.w! && h.y > 0 && h.y < a.h!, `${a.id} inside the art`);
+      // the head sits in the top part of the art: y 18-27 of 64 for fireflies, 31-41 of 96 for the Matriarch
+      assert.ok(h.y < (big ? 45 : 26), `${a.id}: hat at y ${h.y.toFixed(1)} is down on the body`);
+      assert.ok(h.k > 0.5 && h.k < 0.9, `${a.id}: hat sized to the head`);
+    }
   });
 });

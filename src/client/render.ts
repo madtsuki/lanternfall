@@ -4,6 +4,7 @@ import { State, Player, Ev, TEAM, isDark, visibleTo, dims, lanceBoxOf, depositTi
 import { AIM } from '../sim/bits';
 import { World, FP, TILE, WIDTH, HEIGHT, wdx, wdy, isSolid, tileAt } from '../sim/world';
 import { options, teamCol } from './options';
+import { hatAnchor } from './cosmetics';
 
 export interface Asset { id: string; path: string; kind: string; w?: number; h?: number; pivot?: [number, number]; worldScale?: number; group?: string; desc?: string; team?: string }
 
@@ -252,29 +253,29 @@ export class Renderer {
   }
 
   /** a wardrobe hat at (x, y) = where it sits on the head, scale k, tilt r radians */
-  private hat(g: Graphics, id: string, x: number, y: number, k: number, r: number) {
-    const P = (pts: number[]) => { const out: number[] = []; for (let i = 0; i < pts.length; i += 2) { const dx = pts[i] * k, dy = pts[i + 1] * k; out.push(x + dx * Math.cos(r) - dy * Math.sin(r), y + dx * Math.sin(r) + dy * Math.cos(r)); } return out; };
-    const C = (dx: number, dy: number) => [x + (dx * Math.cos(r) - dy * Math.sin(r)) * k, y + (dx * Math.sin(r) + dy * Math.cos(r)) * k] as const;
-    const ink = { width: 2.5, color: 0x02060c };
-    if (id === 'leaf') { g.poly(P([-2, 0, -12, -10, -4, -22, 6, -16, 4, -4])).fill({ color: 0x5fcf6a }).stroke(ink); g.moveTo(...C(0, -2)).lineTo(...C(-2, -16)).stroke({ width: 2, color: 0x2f7a3a }); }
+  hat(g: Graphics, id: string, x: number, y: number, k: number, r: number, flip = 1) {
+    const P = (pts: number[]) => { const out: number[] = []; for (let i = 0; i < pts.length; i += 2) { const dx = pts[i] * k * flip, dy = pts[i + 1] * k; out.push(x + dx * Math.cos(r) - dy * Math.sin(r), y + dx * Math.sin(r) + dy * Math.cos(r)); } return out; };
+    const C = (ax: number, dy: number) => { const dx = ax * flip; return [x + (dx * Math.cos(r) - dy * Math.sin(r)) * k, y + (dx * Math.sin(r) + dy * Math.cos(r)) * k] as const; };
+    const ink = { width: 2.5 * k, color: 0x02060c };
+    if (id === 'leaf') { g.poly(P([-2, 0, -12, -10, -4, -22, 6, -16, 4, -4])).fill({ color: 0x3f9a52 }).stroke(ink); g.moveTo(...C(0, -2)).lineTo(...C(-2, -16)).stroke({ width: 2 * k, color: 0x1f5530 }); }
     else if (id === 'acorn') { g.poly(P([-11, 0, -10, -7, -5, -11, 5, -11, 10, -7, 11, 0])).fill({ color: 0x8a5a2b }).stroke(ink); g.rect(...C(-1.5, -16), 3 * k, 6 * k).fill({ color: 0x5a3d2b }); }
     else if (id === 'mushroom') { g.poly(P([-13, 0, -11, -8, -5, -13, 5, -13, 11, -8, 13, 0])).fill({ color: 0xe5484d }).stroke(ink); for (const [dx, dy] of [[-5, -7], [4, -9], [8, -3]]) g.circle(...C(dx, dy), 2 * k).fill({ color: 0xffffff }); }
-    else if (id === 'flower') { for (let a = 0; a < 5; a++) { const an = a * Math.PI * 2 / 5; g.circle(...C(Math.cos(an) * 6, -8 + Math.sin(an) * 6), 4.2 * k).fill({ color: 0xff9ad5 }).stroke({ width: 1.5, color: 0x02060c }); } g.circle(...C(0, -8), 3.4 * k).fill({ color: 0xffd54a }); }
+    else if (id === 'flower') { for (let a = 0; a < 5; a++) { const an = a * Math.PI * 2 / 5; g.circle(...C(Math.cos(an) * 6, -8 + Math.sin(an) * 6), 4.2 * k).fill({ color: 0xff9ad5 }).stroke({ width: 1.5 * k, color: 0x02060c }); } g.circle(...C(0, -8), 3.4 * k).fill({ color: 0xffd54a }); }
     else if (id === 'crown') g.poly(P([-11, 0, -12, -13, -6, -6, 0, -15, 6, -6, 12, -13, 11, 0])).fill({ color: 0xffd23f }).stroke(ink);
     else if (id === 'star') { const pts: number[] = []; for (let a = 0; a < 10; a++) { const an = -Math.PI / 2 + a * Math.PI / 5, rr = a % 2 ? 5 : 11; pts.push(Math.cos(an) * rr, -11 + Math.sin(an) * rr); } g.poly(P(pts)).fill({ color: 0xfff27a }).stroke(ink); }
     // holiday hats: muted colours, dark outlines, nothing in team violet/orange, swift cyan or seed lime
-    else if (id === 'santa') { g.poly(P([-10, -2, 10, -2, 5, -11, -4, -17, -11, -16])).fill({ color: 0xb3242c }).stroke(ink); g.poly(P([-12, 1, 12, 1, 12, -4, -12, -4])).fill({ color: 0xf2efe6 }).stroke(ink); g.circle(...C(-12, -15), 3.4 * k).fill({ color: 0xf2efe6 }).stroke({ width: 1.5, color: 0x02060c }); }
+    else if (id === 'santa') { g.poly(P([-10, -2, 10, -2, 5, -11, -4, -17, -11, -16])).fill({ color: 0xb3242c }).stroke(ink); g.poly(P([-12, 1, 12, 1, 12, -4, -12, -4])).fill({ color: 0xf2efe6 }).stroke(ink); g.circle(...C(-12, -15), 3.4 * k).fill({ color: 0xf2efe6 }).stroke({ width: 1.5 * k, color: 0x02060c }); }
     else if (id === 'antlers') {
       const lines = [[-4, 0, -8, -15], [-6.5, -9, -12, -11], [-7.5, -13, -5, -18], [4, 0, 8, -15], [6.5, -9, 12, -11], [7.5, -13, 5, -18]];
       for (const [w, c] of [[5, 0x02060c], [2.6, 0x9a7650]] as const) for (const [x0, y0, x1, y1] of lines) g.moveTo(...C(x0, y0)).lineTo(...C(x1, y1)).stroke({ width: w * k, color: c, cap: 'round' });
     }
-    else if (id === 'beanie') { g.poly(P([-11, 0, -10, -8, -5, -12, 5, -12, 10, -8, 11, 0])).fill({ color: 0xe8ecf2 }).stroke(ink); g.poly(P([-11, 1, 11, 1, 11, -3.5, -11, -3.5])).fill({ color: 0x6b84a8 }).stroke({ width: 1.5, color: 0x02060c }); g.circle(...C(0, -14), 3.4 * k).fill({ color: 0xe8ecf2 }).stroke({ width: 1.5, color: 0x02060c }); }
-    else if (id === 'party') { g.poly(P([-8, 0, 8, 0, 1, -19])).fill({ color: 0xc8558f }).stroke(ink); for (const [dx, dy] of [[-3, -4], [3, -7], [0, -12]]) g.circle(...C(dx, dy), 1.6 * k).fill({ color: 0xfff3c4 }); g.circle(...C(1, -20), 2.6 * k).fill({ color: 0xfff3c4 }).stroke({ width: 1.5, color: 0x02060c }); }
+    else if (id === 'beanie') { g.poly(P([-11, 0, -10, -8, -5, -12, 5, -12, 10, -8, 11, 0])).fill({ color: 0xe8ecf2 }).stroke(ink); g.poly(P([-11, 1, 11, 1, 11, -3.5, -11, -3.5])).fill({ color: 0x6b84a8 }).stroke({ width: 1.5 * k, color: 0x02060c }); g.circle(...C(0, -14), 3.4 * k).fill({ color: 0xe8ecf2 }).stroke({ width: 1.5 * k, color: 0x02060c }); }
+    else if (id === 'party') { g.poly(P([-8, 0, 8, 0, 1, -19])).fill({ color: 0xc8558f }).stroke(ink); for (const [dx, dy] of [[-3, -4], [3, -7], [0, -12]]) g.circle(...C(dx, dy), 1.6 * k).fill({ color: 0xfff3c4 }); g.circle(...C(1, -20), 2.6 * k).fill({ color: 0xfff3c4 }).stroke({ width: 1.5 * k, color: 0x02060c }); }
     else if (id === 'lantern') {
       g.moveTo(...C(0, -2)).lineTo(...C(0, -4)).stroke({ width: 2 * k, color: 0x02060c });
       g.ellipse(...C(0, -10), 8 * k, 6.5 * k).fill({ color: 0xc8302f }).stroke(ink);
       g.moveTo(...C(0, -16.5)).lineTo(...C(0, -3.5)).stroke({ width: 1.2 * k, color: 0x7d1a1a });
-      for (const dy of [-17.5, -3.5]) g.poly(P([-4, dy - 1.3, 4, dy - 1.3, 4, dy + 1.3, -4, dy + 1.3])).fill({ color: 0xd9a441 }).stroke({ width: 1.2, color: 0x02060c });
+      for (const dy of [-17.5, -3.5]) g.poly(P([-4, dy - 1.3, 4, dy - 1.3, 4, dy + 1.3, -4, dy + 1.3])).fill({ color: 0xd9a441 }).stroke({ width: 1.2 * k, color: 0x02060c });
     }
     else if (id === 'heart') {
       for (const sx of [-1, 1]) {
@@ -284,7 +285,7 @@ export class Renderer {
         g.poly(P([hx - 4.6, hy + 0.6, hx + 4.6, hy + 0.6, hx, hy + 5.5])).fill({ color: 0xe0607e });
       }
     }
-    else if (id === 'shamrock') { g.moveTo(...C(0, 0)).lineTo(...C(2, -7)).stroke({ width: 2 * k, color: 0x1f5e3a }); for (const an of [-Math.PI / 2, Math.PI / 6, Math.PI * 5 / 6]) g.circle(...C(Math.cos(an) * 4.2, -11 + Math.sin(an) * 4.2), 4 * k).fill({ color: 0x2e8b57 }).stroke({ width: 1.5, color: 0x02060c }); }
+    else if (id === 'shamrock') { g.moveTo(...C(0, 0)).lineTo(...C(2, -7)).stroke({ width: 2 * k, color: 0x1f5e3a }); for (const an of [-Math.PI / 2, Math.PI / 6, Math.PI * 5 / 6]) g.circle(...C(Math.cos(an) * 4.2, -11 + Math.sin(an) * 4.2), 4 * k).fill({ color: 0x2e8b57 }).stroke({ width: 1.5 * k, color: 0x02060c }); }
     else if (id === 'bunny') {
       g.poly(P([-6, 0, -10, -9, -9, -21, -5, -21, -3, -9, -2, 0])).fill({ color: 0xeee6e0 }).stroke(ink);
       g.poly(P([4, 0, 5, -9, 10, -18, 13, -16, 9, -8, 7, 0])).fill({ color: 0xeee6e0 }).stroke(ink);
@@ -294,13 +295,13 @@ export class Renderer {
     else if (id === 'sparkler') {
       g.moveTo(...C(2, 0)).lineTo(...C(6, -13)).stroke({ width: 2 * k, color: 0x8a8f99 });
       const pts: number[] = []; for (let a = 0; a < 8; a++) { const an = a * Math.PI / 4, rr = a % 2 ? 1.8 : 5.5; pts.push(6.5 + Math.cos(an) * rr, -16 + Math.sin(an) * rr); }
-      g.poly(P(pts)).fill({ color: 0xfff3c4 }).stroke({ width: 1.2, color: 0x02060c });
+      g.poly(P(pts)).fill({ color: 0xfff3c4 }).stroke({ width: 1.2 * k, color: 0x02060c });
       for (const [dx, dy] of [[12, -19], [1, -21], [11, -11]]) g.circle(...C(dx, dy), 1 * k).fill({ color: 0xfff3c4 });
     }
     else if (id === 'straw') { g.ellipse(...C(0, -1), 15 * k, 3.4 * k).fill({ color: 0xd9b86a }).stroke(ink); g.poly(P([-7, -1, -6, -9, 6, -9, 7, -1])).fill({ color: 0xd9b86a }).stroke(ink); g.poly(P([-6.7, -3.5, 6.7, -3.5, 6.5, -5.5, -6.5, -5.5])).fill({ color: 0xa8423a }); }
     else if (id === 'witch') {
-      g.ellipse(...C(0, -1), 13 * k, 3 * k).fill({ color: 0x3a3150 }).stroke({ width: 1.6, color: 0x9a92b0 });
-      g.poly(P([-7, -1, 7, -1, 3, -12, 9, -20])).fill({ color: 0x3a3150 }).stroke({ width: 1.6, color: 0x9a92b0 });
+      g.ellipse(...C(0, -1), 13 * k, 3 * k).fill({ color: 0x33373f }).stroke({ width: 1.8 * k, color: 0xc9ced8 });
+      g.poly(P([-7, -1, 7, -1, 3, -12, 9, -20])).fill({ color: 0x33373f }).stroke({ width: 1.8 * k, color: 0xc9ced8 });
       g.poly(P([-6.4, -3, 6.4, -3, 5.6, -5.5, -5.6, -5.5])).fill({ color: 0xb08a3e });
     }
     else if (id === 'ghost') {
@@ -310,7 +311,7 @@ export class Renderer {
       for (const dx of [-2.5, 2.5]) g.circle(...C(dx, -10), 1.3 * k).fill({ color: 0x02060c });
     }
     else if (id === 'diya') {
-      g.poly(P([-0.5, -17, 2.8, -9.5, 0, -6, -2.8, -9.5])).fill({ color: 0xffd27a }).stroke({ width: 1.2, color: 0x02060c });
+      g.poly(P([-0.5, -17, 2.8, -9.5, 0, -6, -2.8, -9.5])).fill({ color: 0xffd27a }).stroke({ width: 1.2 * k, color: 0x02060c });
       g.poly(P([-10, -5, 10, -5, 12, -7, 6, 0, -6, 0])).fill({ color: 0x8e4a2e }).stroke(ink);
       g.poly(P([-6, -3, 6, -3, 5, -1.5, -5, -1.5])).fill({ color: 0xd9a441 });
     }
@@ -493,12 +494,18 @@ export class Renderer {
       halo.scale.set(p.carrying ? 0.6 : p.form === 'matriarch' ? 0.9 : 0.5);
       halo.tint = p.carrying ? SEED_COL : p.swift ? 0x5fe6ff : teamCol(p.team); // speed is cyan everywhere (wings, trails, halo)
     });
-    // hats from the wardrobe (this screen's players): drawn on the head, tilting a little with speed
+    // hats from the wardrobe (this screen's players): anchored to the head in the art of each pose (src/client/hats
+    // below), so they follow its tilt, lift, facing and squash, sized to the head, and kept clear of the cues that sit
+    // on a head: an Ember's plume, the Matriarch's crown and a carried seed
     s.players.forEach((p, i) => {
       const hat = this.cosmetics[i]?.hat, sp = this.players[i];
       if (!hat || hat === 'none' || !sp.visible) return;
-      const [, h] = dims(p.form);
-      this.hat(g, hat, sp.x + p.facing * (p.form === 'matriarch' ? 6 : 3), sp.y - px(h) * (p.form === 'matriarch' ? 0.95 : 0.92), p.form === 'matriarch' ? 1.3 : 1, calm ? 0 : Math.max(-0.25, Math.min(0.25, -p.vx / FP / 16)));
+      const id = this.pose(p, s), m = this.meta.get(id);
+      if (!m?.pivot) return;
+      const a = hatAnchor(id), lx = (a.x - m.pivot[0]) * sp.scale.x, ly = (a.y - m.pivot[1]) * sp.scale.y;
+      const c = Math.cos(sp.rotation), sn = Math.sin(sp.rotation);
+      const sway = calm ? 0 : Math.max(-0.15, Math.min(0.15, -p.vx / FP / 24));
+      this.hat(g, hat, sp.x + lx * c - ly * sn, sp.y + lx * sn + ly * c, a.k * Math.abs(sp.scale.y), sp.rotation + p.facing * a.r + sway, p.facing);
     });
     // team emblems ride on each firefly's back: moon for Dusk, sun for Dawn
     s.players.forEach((p, i) => {
