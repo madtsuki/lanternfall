@@ -142,14 +142,16 @@ export class RollbackSession {
   tick(local: (slot: number) => number): Ev[] {
     this.frames++;
     this.applyRollback();
+    // events a rollback revealed (a takedown a late input caused) come out with this frame's, so they are seen and heard
+    const late = this.late; this.late = [];
     if (this.frames % CLOCK_EVERY === 0) this.send({ t: 'clk', f: this.s.tick });
-    if (this.s.winner >= 0) { this.confirm(); return []; }
+    if (this.s.winner >= 0) { this.confirm(); return late; }
     const T = this.s.tick + 1;
-    if (T - this.confirmed() > this.maxRollback) { this.stats.stalls++; this.confirm(); return []; }
+    if (T - this.confirmed() > this.maxRollback) { this.stats.stalls++; this.confirm(); return late; }
     // time sync: if we run ahead of the remote side, give up a frame now and then so rollbacks stay shallow
     const adv = this.advantage();
     this.stats.advantage = adv;
-    if ((adv - this.remoteAdv) / 2 >= 1.5 && this.frames % 8 === 0) { this.stats.slowed++; this.confirm(); return []; }
+    if ((adv - this.remoteAdv) / 2 >= 1.5 && this.frames % 8 === 0) { this.stats.slowed++; this.confirm(); return late; }
     const t = T + this.delay;
     for (const slot of this.local) {
       if (!this.handovers.humanAt(slot, t) || this.next[slot] > t) continue;
@@ -162,8 +164,10 @@ export class RollbackSession {
     }
     const ev = this.simulate(T);
     this.confirm();
-    return ev;
+    return late.length ? [...late, ...ev] : ev;
   }
+  /** non-noisy events that re-simulation produced and the first run had not (see applyRollback) */
+  private late: Ev[] = [];
 
   /** true when the remote side runs well ahead of us (say after this tab was hidden): run an extra frame */
   catchUp(): boolean { return this.s.winner < 0 && (this.remoteAdv - this.advantage()) / 2 >= 2; }
@@ -215,8 +219,19 @@ export class RollbackSession {
     const from = this.rollTo, frontier = this.s.tick;
     this.rollTo = Infinity;
     if (from > frontier) return;
+    // what the predicted run already showed, as a multiset of event signatures (ticks may shift a frame, so not by tick)
+    // who and what only: a re-run may move a takedown a pixel or a tick, and that is the same takedown
+    const sig = (e: Ev) => `${e.e}|${e.slot ?? ''}|${e.victim ?? ''}|${e.by ?? ''}|${e.stone ?? ''}|${e.kiln ?? ''}|${e.team ?? ''}`;
+    const seen = new Map<string, number>();
+    for (let t = from; t <= frontier; t++) for (const e of this.evs.get(t) ?? []) if (!e.noisy) seen.set(sig(e), (seen.get(sig(e)) ?? 0) + 1);
     this.restore(from - 1);
-    for (let t = from; t <= frontier; t++) this.simulate(t);
+    for (let t = from; t <= frontier; t++) {
+      for (const e of this.simulate(t)) {
+        if (e.noisy) continue;
+        const k = sig(e), n = seen.get(k) ?? 0;
+        if (n > 0) seen.set(k, n - 1); else this.late.push(e);
+      }
+    }
     this.stats.rollbacks++;
     this.stats.maxDepth = Math.max(this.stats.maxDepth, frontier - from + 1);
   }

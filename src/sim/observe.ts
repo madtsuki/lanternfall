@@ -1,5 +1,5 @@
 // Compact text observation for LLM agents (AGENTS.md §5): one char per 40px tile, ~2 KB.
-import { State, TEAM, progress, isDark } from './sim';
+import { State, TEAM, progress, isDark, socketsFor, holdFor } from './sim';
 import { World, TILE, FP, fdiv } from './world';
 
 const FORM_CH: Record<string, string> = { matriarch: 'm', glimmer: 'g', gossamer: 's', lance: 'l', flare: 'f' };
@@ -26,7 +26,7 @@ export function observeAscii(s: State, w: World): string {
   const secs = Math.floor(s.tick / 60);
   const lines = [
     `tick ${s.tick} (${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')})${isDark(s, w) ? ' dark' : ''}${s.winner < 0 && s.tick >= w.tun.daybreak ? ' OVERTIME' : s.winner < 0 && s.tick >= w.tun.moonsetStart ? ' moonset' : ''}${s.winner >= 0 ? ` WINNER ${TEAM[s.winner]} by ${s.winBy}` : ''}`,
-    ...[0, 1].map((t) => `${TEAM[t].padEnd(4)} wicks ${s.wicks[t]} hearth ${s.hearth[t]}/${w.tun.sockets} stones ${s.stones.filter((x) => x.owner === t).length}/3 beetle ${(pr[t].procession * 100).toFixed(0)}%${s.cTeam === t ? ` constellation ${s.cT}/${w.tun.stoneHold}` : ''}`),
+    ...[0, 1].map((t) => `${TEAM[t].padEnd(4)} wicks ${s.wicks[t]} hearth ${s.hearth[t]}/${socketsFor(w, s.players, t)} stones ${s.stones.filter((x) => x.owner === t).length}/3 beetle ${(pr[t].procession * 100).toFixed(0)}%${s.cTeam === t ? ` constellation ${s.cT}/${holdFor(w, s.players, t)}` : ''}`),
     `beetle rider ${s.beetle.rider}${s.beetle.tugBy >= 0 ? ` tug by ${s.beetle.tugBy} (${s.beetle.tugT})` : ''}`,
     ...s.players.map((p) => `slot ${p.slot} ${TEAM[p.team]} ${p.form}${p.alive ? ` @${Math.round(p.x / FP)},${Math.round(p.y / FP)}` : ` dead(${p.respawn})`}${p.swift ? ' swift' : ''}${p.carrying ? ' carrying' : ''}${p.riding ? ' riding' : ''}${p.kiln >= 0 ? ' in-kiln' : ''}${p.ping > 0 ? ` pinging-matriarch(${p.ping})` : ''}`),
   ];

@@ -1,9 +1,11 @@
 // Batch sim worker: plays bot matches and prints one JSON line per match with outcome, timeline and sanity checks.
-//   npx tsx tools/dev/sim-batch.ts --size 4 --map night_garden --games 10 --seed 5000 [--tiers silver,silver] [--chaos]
+//   npx tsx tools/dev/sim-batch.ts --size 4 --map night_garden --games 10 --seed 5000 [--tiers silver,silver] [--chaos] [--set k=v,...] [--mapfile variant.json]
+// --mapfile plays a map JSON from disk (e.g. a gen-maps variant) instead of the built-in one with that id.
 // Checks every tick: no NaN / non-integer positions, nobody out of the world, no exception. Reports anything odd in `issues`.
 import tuningJson from '../../data/tuning.json';
 import { Match, lineup } from '../../src/net/match';
-import { makeWorld, TuningJson } from '../../src/sim/world';
+import fs from 'node:fs';
+import { makeWorld, TuningJson, GameMap } from '../../src/sim/world';
 import { SIM_VERSION } from '../../src/sim/sim';
 import { FP, wdx } from '../../src/sim/world';
 import { progress, isWalker } from '../../src/sim/sim';
@@ -26,7 +28,8 @@ function apply(base: TuningJson, spec: string): TuningJson {
   }
   return t as unknown as TuningJson;
 }
-const W = makeWorld(MAP, apply(tuningJson as TuningJson, SET));
+const MAPFILE = arg('mapfile', '');
+const W = makeWorld(MAPFILE ? JSON.parse(fs.readFileSync(MAPFILE, 'utf8')) as GameMap : MAP, apply(tuningJson as TuningJson, SET));
 
 for (let g = 0; g < GAMES; g++) {
   const seed = SEED + g;
@@ -40,6 +43,9 @@ for (let g = 0; g < GAMES; g++) {
   const lastPos = m.s.players.map((p) => [p.x, p.y]);
   const ride: Record<string, number> = {};
   let firstBlood = -1, leader120 = -1, prog120: number[][] = [];
+  // seed supply: ticks each team's half had no seed to pick up (pods and loose seeds; the centre pod counts for both)
+  const dry = [0, 0]; const mid = 960 * FP, dusk = m.w.hearths[0].x < mid ? -1 : 1;
+  const sideOf = (x: number) => x === mid ? 2 : (x < mid ? -1 : 1) === dusk ? 0 : 1;
   const t0 = Date.now();
   try {
     while (m.s.winner < 0 && m.s.tick < MAX) {
@@ -51,6 +57,10 @@ for (let g = 0; g < GAMES; g++) {
           if (firstBlood < 0 && typeof e.by === 'number' && e.by >= 0) firstBlood = m.s.players[e.by].team;
         }
       }
+      { const have = [0, 0];
+        for (const pd of m.s.pods) if (pd.seeds > 0) { const sd = sideOf(pd.x); if (sd === 2) have[0] = have[1] = 1; else have[sd] = 1; }
+        for (const sd of m.s.loose) { const k = sideOf(sd.x); if (k === 2) have[0] = have[1] = 1; else have[k] = 1; }
+        if (!have[0]) dry[0]++; if (!have[1]) dry[1]++; }
       if (m.s.beetle.rider >= 0) { const f = m.s.players[m.s.beetle.rider].form; ride[f] = (ride[f] ?? 0) + 1; }
       for (const p of m.s.players) {
         for (const k of ['x', 'y', 'vx', 'vy'] as const) if (!Number.isInteger(p[k])) { issues.push(`t${m.s.tick} p${p.slot} ${k}=${p[k]}`); }
@@ -72,7 +82,7 @@ for (let g = 0; g < GAMES; g++) {
   const fin = progress(m.s, m.w).map((p) => [p.snuff, p.harvest, p.procession, p.constellation].map((x) => +x.toFixed(2)));
   console.log(JSON.stringify({
     map: MAP, size: SIZE, seed, tiers, chaos: CHAOS, winner: m.s.winner, by: m.s.winner < 0 ? 'timeout' : m.s.winBy, sec: Math.round(m.s.tick / 60),
-    leader120, prog120, fin, firstBlood, wicks: m.s.wicks, hearth: m.s.hearth, kills, evc, ride, stuck: stuckBots,
+    leader120, prog120, fin, firstBlood, wicks: m.s.wicks, hearth: m.s.hearth, kills, evc, ride, stuck: stuckBots, dry: dry.map((d) => +(d / Math.max(1, m.s.tick)).toFixed(3)),
     bots: slots.map((s) => `${s.team}${s.role[0]}:${s.bot}`), issues, ms: Date.now() - t0,
   }));
 }

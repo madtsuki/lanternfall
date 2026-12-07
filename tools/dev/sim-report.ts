@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const files = process.argv.slice(2).flatMap((p) => fs.statSync(p).isDirectory() ? fs.readdirSync(p).filter((f) => f.endsWith('.ndjson')).map((f) => path.join(p, f)) : [p]);
-type R = { ride: Record<string, number>; map: string; size: number; chaos: boolean; winner: number; by: string; sec: number; leader120: number; firstBlood: number; kills: Record<string, number>; evc: Record<string, number>; stuck: { i: number; form: string; bot: string; s: number }[]; issues: string[]; seed: number; fin: number[][]; hearth: number[]; wicks: number[] };
+type R = { ride: Record<string, number>; map: string; size: number; chaos: boolean; winner: number; by: string; sec: number; leader120: number; firstBlood: number; kills: Record<string, number>; evc: Record<string, number>; stuck: { i: number; form: string; bot: string; s: number }[]; issues: string[]; dry?: number[]; seed: number; fin: number[][]; hearth: number[]; wicks: number[] };
 const rows: R[] = files.flatMap((f) => fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)));
 const median = (a: number[]) => { const b = [...a].sort((x, y) => x - y); return b.length ? b[b.length >> 1] : NaN; };
 const pct = (a: number, b: number) => b ? `${Math.round(100 * a / b)}%` : '-';
@@ -22,6 +22,8 @@ for (const size of [2, 3, 4, 5]) summary(`size ${size}`, normal.filter((r) => r.
 for (const map of [...new Set(rows.map((r) => r.map))]) summary(`map ${map}`, normal.filter((r) => r.map === map));
 for (const size of [2, 3, 4, 5]) for (const map of [...new Set(rows.map((r) => r.map))]) summary(`${size} ${map}`, normal.filter((r) => r.map === map && r.size === size));
 summary('chaos', chaos);
+{ const d = normal.filter((r) => r.dry);
+  if (d.length) console.log('time a team half has no seed: ' + [2, 3, 4, 5].map((z) => { const rs = d.filter((r) => r.size === z); return rs.length ? `${z}v${z} ${Math.round(100 * rs.reduce((a, r) => a + r.dry![0] + r.dry![1], 0) / (2 * rs.length))}%` : ''; }).filter(Boolean).join(', ')); }
 console.log('median seconds by win: ' + ['snuff', 'harvest', 'procession', 'constellation'].map((k) => `${k} ${median(normal.filter((r) => r.by === k).map((r) => r.sec))}`).join(', '));
 for (const size of [2, 3, 4, 5]) console.log(`  size ${size}: ` + ['snuff', 'harvest', 'procession', 'constellation'].map((k) => `${k} ${median(normal.filter((r) => r.size === size && r.by === k).map((r) => r.sec))}`).join(', '));
 

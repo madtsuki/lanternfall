@@ -1,5 +1,5 @@
 // tune sweep (AGENTS.md §5, §7): bot matches under tuning overrides, scored against data/balance-targets.json.
-//   npx tsx tools/tune-sweep.ts [--set "pod.regrowTicks=900,hearth.sockets=20"] [--games 8] [--maps all|a,b] [--size 4] [--seed 300]
+//   npx tsx tools/tune-sweep.ts [--set "pod.regrowTicks=900,hearth.socketsBase=12"] [--games 8] [--maps all|a,b] [--size 4] [--seed 300]
 // Each --set is one config (repeat --set to compare several; no --set = current tuning). Prints, per config:
 // win-condition shares, median match length, comeback rate at 120 s, first-blood -> win correlation, and which
 // targets miss. It proposes nothing on its own: a human picks the config and edits data/tuning.json.

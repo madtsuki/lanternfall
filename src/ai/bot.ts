@@ -2,7 +2,7 @@
 // exactly like a human controller. Personality = what it wants; skill tier = how fast and precisely it acts.
 import botsJson from '../../data/bots.json';
 import { World, TILE, FP, fp, fdiv, tileAt, isSolid, wdx, wdy, wrapX, FLOOR, boxHit, boxHitY } from '../sim/world';
-import { B, State, Player, dims, isWalker, visibleTo, progress, onPlatform, lanceBoxOf, boltClear } from '../sim/sim';
+import { B, State, Player, dims, isWalker, visibleTo, progress, onPlatform, lanceBoxOf, boltClear, socketsFor } from '../sim/sim';
 import { Nav, Navs, navsFor, nodeFor, nodeNear, route, actMask, Edge, simulateFrom } from './nav';
 import { flyWaypoint } from './flynav';
 
@@ -216,7 +216,7 @@ export class Bot {
           if (k.type === 'gossamer' && me.swift) continue;
           // speed is the runner's upgrade: it pays back in faster seed trips, so the greedy want it most, early
           // (worth about a deposit at the start; the deposit pulls ahead as the hearth fills)
-          const v = k.type === 'gossamer' ? (0.5 + this.p.greed) * (0.6 + W.harvest) * 1.15 * (s.hearth[me.team] < w.tun.sockets * 0.6 ? 1 : 0.3)
+          const v = k.type === 'gossamer' ? (0.5 + this.p.greed) * (0.6 + W.harvest) * 1.15 * (s.hearth[me.team] < socketsFor(w, s.players, me.team) * 0.6 ? 1 : 0.3)
             : (1 - this.p.greed * 0.7) * (0.4 + this.p.aggression) * 1.2 * arm;
           opts.push({ k: 'kiln', x: k.x, y: k.y, target: i, score: v * near(dist(k.x, k.y)) });
         }
@@ -311,11 +311,31 @@ export class Bot {
           const k = s.kilns[this.favor];
           opts.push({ k: 'claim', x: k.x, y: k.y, target: this.favor, score: (1.2 + this.p.teamwork) * 1.6 * (danger >= 2.5 ? 0.5 : 1) / (1 + dist(k.x, k.y) / 1400) });
         } else this.favor = -1;
+        // Kilns. A claim only pays when someone uses the kiln, so she flips one when a teammate with a seed is near it
+        // (or it is right beside her, a free touch), and denies one when an enemy carrier is closing on it. Flipping
+        // every kiln in reach had two bot Matriarchs trading the same kilns all match (2v2: ~50 claims, ~3 upgrades).
+        // Hysteresis: a claim she has started stays worth finishing out to a wider radius than it takes to start one.
         const owned = ownKilns.length;
+        const mdist = (a: { x: number; y: number }, b: { x: number; y: number }) => (Math.abs(wdx(a.x, b.x)) + Math.abs(a.y - b.y)) / FP;
+        const mates = s.players.filter((c) => c.team === me.team && c.alive && c.form !== 'matriarch');
+        const wants = (c: Player, k: State['kilns'][number]) => k.type === 'gossamer' ? !c.swift : k.type !== c.form;
+        // on our half of the map (the centre kiln is nobody's): each Matriarch keeps her own side, so they stop trading
+        const homeSide = (k: { x: number }) => Math.abs(wdx(k.x, w.hearths[me.team].x)) + fp(40) < Math.abs(wdx(k.x, w.hearths[enemyTeam].x));
         s.kilns.forEach((k, i) => {
           if (k.owner === me.team) return;
-          opts.push({ k: 'claim', x: k.x, y: k.y, target: i, score: (k.owner === enemyTeam ? 0.7 : 0.6) * Math.max(0.1, 1 - owned * 0.25) * (0.5 + this.p.teamwork * 0.5) * near(dist(k.x, k.y)) });
+          const on = this.goal.k === 'claim' && this.goal.target === i;
+          const R = on ? 560 : 380;
+          const d = dist(k.x, k.y);
+          let v = 0;
+          if (mates.some((c) => c.carrying && wants(c, k) && mdist(c, k) < R)) v = 0.9; // a teammate can use it now
+          else if (k.owner === enemyTeam && enemies.some((c) => c.carrying && c.form !== 'matriarch' && mdist(c, k) < R * 0.8)) v = 0.55; // deny it
+          else if (homeSide(k)) v = 0.45; // keep the kilns on our own half lit, so our carriers can always arm up there
+          else if (owned === 0 && mates.some((c) => c.carrying)) v = 0.3; // the team has nowhere to arm up at all
+          else if (d < (on ? 240 : 140)) v = 0.2; // on the way
+          if (v > 0) opts.push({ k: 'claim', x: k.x, y: k.y, target: i, score: v * (0.5 + this.p.teamwork * 0.5) * near(d) });
         });
+        // nothing pressing: hang over a teammate carrying a seed home (the usual target), not over a kiln
+        if (!rider || rider.team !== me.team) for (const c of mates) if (c.carrying) opts.push({ k: 'idle', x: c.x, y: c.y - fp(140), target: -1, score: 0.3 * (0.5 + this.p.teamwork) * near(dist(c.x, c.y)) });
         // a teammate bringing a seed and no weapon kiln of ours: light the one nearest them before they get there
         if (!ownKilns.some(({ k }) => k.type !== 'gossamer')) for (const c of s.players) {
           if (c.team !== me.team || !c.alive || !c.carrying || c.form === 'matriarch' || c.ping > 0) continue;
@@ -357,7 +377,7 @@ export class Bot {
       const e = this.edge;
       if (e.act.kind === 'walk') {
         if (me.onGround) {
-          const cur = nodeNear(nav, me.x, me.y);
+          const cur = nodeNear(nav, me.x, me.y, g.x);
           if (cur >= 0 && cur !== this.from) this.edge = null; else return actMask(e.act, 0);
         } else return actMask(e.act, 0);
       } else {
@@ -375,13 +395,17 @@ export class Bot {
       }
     }
     if (!me.onGround) return me.form === 'gossamer' && me.vy > 0 ? B.JUMP : 0;
-    const cur = nodeNear(nav, me.x, me.y);
+    const cur = nodeNear(nav, me.x, me.y, g.x);
     const goalNode = nodeFor(nav, g.x, g.y, me.x);
     if (cur < 0 || cur === goalNode) {
       const dx = wdx(me.x, g.x);
+      // no nav node here (e.g. the floor under a low branch, which has no jump room) and the goal is straight
+      // overhead: walking at it goes nowhere, so keep walking the way we face until we are back on the graph
+      if (cur < 0 && Math.abs(dx) <= fp(4)) return me.facing < 0 ? B.L : B.R;
       return Math.abs(dx) > fp(4) ? (dx > 0 ? B.R : B.L) : 0;
     }
-    const r = route(nav, cur, goalNode);
+    const gdx = wdx(me.x, g.x);
+    const r = route(nav, cur, goalNode, gdx < 0 || (gdx === 0 && me.facing < 0));
     if (!r.edge) { const dx = wdx(me.x, g.x); return dx > 0 ? B.R : B.L; }
     this.edge = r.edge; this.from = cur; this.k = 0; this.aligned = r.edge.act.kind === 'walk';
     return this.walkTo(s, w, me, navs);
@@ -391,7 +415,7 @@ export class Bot {
   private fly(w: World, me: Player, tx: number, ty: number): number {
     const [hw, h] = dims(me.form);
     // follow the flight grid around stone and under-branch ceilings; straight in once close
-    const wp = flyWaypoint(w, me.x, me.y - (h >> 1), tx, ty - (h >> 1), hw, h >> 1);
+    const wp = flyWaypoint(w, me.x, me.y - (h >> 1), tx, ty - (h >> 1), hw, h >> 1, me.facing);
     if (wp) { tx = wp.x; ty = wp.y + (h >> 1); }
     const dx = wdx(me.x, tx), dy = wdy(w.map, me.y, ty);
     let m = 0;
@@ -408,6 +432,15 @@ export class Bot {
       if (underLip && me.vy > fp(1.5) && !(me.prev & B.JUMP)) m |= B.JUMP; // hover while sliding out
       if (dy > fp(10)) m |= B.D;
       if (dy > fp(50) && me.onGround && onPlatform(w, me, hw)) m |= B.D | (me.prev & B.JUMP ? 0 : B.JUMP);
+      // Going sideways under the foot of a wall (Hollow Oak's twin walls end a row above the floor lane): when the
+      // column ahead is stone at head height but open at our feet, sink instead of flapping, or the hover bob keeps
+      // knocking the head into the wall's bottom corner.
+      if (Math.abs(dx) > fp(3) && Math.abs(dy) < fp(30)) {
+        const ahead = fdiv(me.x + (dx > 0 ? hw + fp(3) : -hw - fp(3)), TILE);
+        const stone = (y: number) => isSolid(tileAt(w.map, ahead, fdiv(y, TILE)));
+        // within a hover bob (~16 px) of the lip: no flap until we are past it
+        if (stone(me.y - h - fp(16)) && !stone(me.y - 1)) m = (m & ~B.JUMP) | (stone(me.y - h) ? B.D : 0);
+      }
       return m;
     }
     // close to the target (or no path): fly straight at it

@@ -115,6 +115,40 @@ test('the beetle takes holding Down to board or tug; after hopping off there is 
   }
 });
 
+test('each pod keeps its own clock, restarted by every pick', () => {
+  const w = makeWorld();
+  const s = createState(w, [{ team: 0, role: 'glimmer' }, { team: 1, role: 'glimmer' }] as any);
+  const [a, b] = s.players, pod = s.pods[0], other = s.pods[1];
+  b.alive = false; b.respawn = 99999; a.shield = 0;
+  pod.seeds = 1; pod.t = 500; other.seeds = 1; other.t = 500;
+  a.x = pod.x; a.y = pod.y; a.vx = a.vy = 0;
+  step(s, [0, 0], w);
+  assert.ok(a.carrying, 'picked the seed');
+  assert.equal(pod.seeds, 0);
+  assert.ok(pod.t <= 1, 'the pick restarted the clock of this pod');
+  assert.ok(other.t > 500, 'other pods keep counting');
+});
+
+test('a contested moonstone keeps its progress; it resets only when the lighting team steps off', () => {
+  const w = makeWorld();
+  const s = createState(w, [{ team: 0, role: 'glimmer' }, { team: 1, role: 'glimmer' }] as any);
+  const [a, b] = s.players, st = s.stones[0], half = w.tun.stoneLight >> 1;
+  a.shield = 0; b.shield = 0;
+  const away = () => { b.x = st.x + (400 << 8); b.y = st.y; };
+  const run = (n: number, bOn: boolean, aOn = true) => { for (let t = 0; t < n; t++) { if (aOn) { a.x = st.x; a.y = st.y; } else { a.x = st.x - (400 << 8); a.y = st.y; } if (bOn) { b.x = st.x; b.y = st.y; } else away(); a.vx = a.vy = b.vx = b.vy = 0; step(s, [0, 0], w); } };
+  run(half, false);
+  const p = st.prog;
+  assert.ok(p >= half - 1, 'Dusk lit half of it');
+  run(120, true);
+  assert.equal(st.prog, p, 'both teams on it: progress holds');
+  assert.equal(st.progTeam, 0);
+  run(w.tun.stoneLight - p + 2, false);
+  assert.equal(st.owner, 0, 'the challenger gone, Dusk finishes from where it was');
+  const s2 = st; s2.owner = -1; s2.prog = 0; s2.progTeam = -1;
+  run(half, false); run(1, false, false);
+  assert.equal(st.prog, 0, 'stepping off resets it');
+});
+
 test('every firefly but the Matriarch lights moonstones: Glimmer, Gossamer, Lance and Flare', () => {
   const w = makeWorld();
   for (const form of ['glimmer', 'gossamer', 'lance', 'flare', 'matriarch'] as const) {

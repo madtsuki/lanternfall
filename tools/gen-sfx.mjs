@@ -84,6 +84,16 @@ const SFX = {
   ui_select:       ['Menu select',               () => tone({ dur: 0.05, f0: 1500, vol: 0.3 })],
   ui_back:         ['Menu back',                 () => tone({ dur: 0.07, f0: 900, f1: 600, vol: 0.3 })],
   report_marker:   ['Bug-report marker saved',   () => mix(0.3, ...notes([C6, G5], 'sine', 0.3, 0.08))],
+  // added later: keep new sounds at the end, so the shared noise generator gives the older ones the same samples
+  dive:            ['Matriarch dive (swoop)',    () => mix(0.32, [whoosh({ dur: 0.3, fHi: 2600, fLo: 300, q: 2.4, vol: 0.7, peak: 0.15, body: 1.2, seed: 7 })], [tone({ dur: 0.22, f0: 520, f1: 140, wave: 'tri', vol: 0.18, curve: 0.6 }), 0.04])],
+  whiff:           ['Dive misses',               () => whoosh({ dur: 0.22, fHi: 900, fLo: 250, q: 1.2, vol: 0.4, peak: 0.2, body: 0.6, seed: 9 })],
+  spawn:           ['Firefly respawns',          () => mix(0.4, [tone({ dur: 0.35, f0: 300, f1: 900, wave: 'sine', vol: 0.22, curve: 0.5, a: 0.05 })], ...notes([G5, C6], 'sine', 0.16, 0.09).map(([b, t]) => [b, t + 0.12]))],
+  ping:            ['Ping: call the Matriarch',  () => mix(0.7, [tone({ dur: 0.6, f0: 1318.5, wave: 'sine', vol: 0.3, a: 0.002 })], [tone({ dur: 0.5, f0: 1975.5, wave: 'sine', vol: 0.12, a: 0.002 })], [tone({ dur: 0.55, f0: 1318.5 * 1.5, wave: 'sine', vol: 0.18, a: 0.002 }), 0.12])],
+  alert:           ['A team is about to win',    () => mix(0.9, ...notes([E5, C5, E5, C5], 'square', 0.13, 0.11), [tone({ dur: 0.8, f0: 110, wave: 'tri', vol: 0.3, a: 0.02 })])],
+  takedown:        ['You took someone out',      () => mix(0.3, [tone({ dur: 0.12, f0: 2200, f1: 1600, wave: 'sine', vol: 0.3, a: 0.001 })], [tone({ dur: 0.2, f0: 0, wave: 'noise', vol: 0.18, lp: 0.6 })])],
+  dismount:        ['Hop off the beetle',        () => tone({ dur: 0.12, f0: 500, f1: 300, wave: 'tri', vol: 0.25 })],
+  land:            ['Soft landing',              () => mix(0.1, [tone({ dur: 0.08, f0: 0, wave: 'noise', vol: 0.25, lp: 0.08 })], [tone({ dur: 0.07, f0: 140, f1: 70, vol: 0.3 })])],
+  deposit_start:   ['Pushing a seed in',         () => tone({ dur: 0.5, f0: 260, f1: 520, wave: 'tri', vol: 0.12, a: 0.08, lp: 0.4 })],
 };
 fs.mkdirSync(path.join(OUT, 'audio/sfx'), { recursive: true });
 const list = [];

@@ -33,15 +33,22 @@
       <div class="flex flex-col items-center">
         <div class="rounded-[1cqw] bg-[#040a10]/70 px-[1.2cqw] py-[.3cqw] text-center">
           <div id="clock" class="font-display text-[clamp(14px,2.2cqw,34px)] leading-none font-bold">0:00</div>
-          <div id="sub" class="min-h-[1.2em] text-[clamp(8px,.9cqw,14px)] text-mute"></div>
+          <div id="sub" class="min-h-[1.2em] text-[clamp(calc(9px*var(--ui,1)),calc(.95cqw*var(--ui,1)),calc(15px*var(--ui,1)))] text-mute"></div>
         </div>
       </div>
       <div class="side flex w-max items-center gap-[.7cqw] justify-self-end rounded-[1cqw] bg-[#040a10]/70 px-[.8cqw] py-[.4cqw]" data-team="1"><div class="races flex gap-[.8cqw]"></div><div class="wicks flex gap-[.15cqw]"></div><img class="size-[3cqw]" src="ui/crest_dawn.svg" alt="Dawn"></div>
     </div>
 
     <!-- activity feed: small, just under the HUD strip -->
-    <div id="toasts" aria-live="polite" class="pointer-events-none absolute top-[5.4cqw] left-1/2 z-30 flex w-[30cqw] -translate-x-1/2 flex-col items-center gap-[.25cqw]"></div>
+    <div id="toasts" aria-live="polite" class="pointer-events-none absolute top-[5.4cqw] left-1/2 z-30 flex w-[min(60cqw,calc(30cqw*var(--ui,1)))] -translate-x-1/2 flex-col items-center gap-[.25cqw]"></div>
     <div id="banner" aria-live="polite" class="pointer-events-none absolute inset-x-0 top-[34%] z-30 text-center font-display text-[clamp(28px,5cqw,90px)] leading-[1.05] font-bold opacity-0 transition-opacity duration-300 [text-shadow:0_.3cqw_1.5cqw_#000] motion-reduce:transition-none"></div>
+    <!-- First Night: one goal at a time (src/client/firstnight.ts) -->
+    <div id="guide" hidden role="status" aria-live="polite" class="pointer-events-none absolute top-[5.6cqw] left-[1cqw] z-30 flex w-[min(34cqw,calc(26cqw*var(--ui,1)))] flex-col gap-[.2cqw] rounded-[1cqw] border border-seed/50 bg-[#040a10]/85 px-[1cqw] py-[.6cqw] text-[clamp(calc(10px*var(--ui,1)),calc(1.05cqw*var(--ui,1)),calc(18px*var(--ui,1)))] leading-snug"></div>
+    <!-- in a room, the TV keeps a small join code up so anyone can scan in mid-match and take over a bot -->
+    <div id="tvQr" hidden class="pointer-events-none absolute right-[.8cqw] bottom-[.8cqw] z-30 flex flex-col items-center gap-[.2cqw] rounded-[.8cqw] bg-[#040a10]/75 p-[.5cqw] text-center">
+      <div id="tvQrCode" class="size-[7cqw] rounded-[.4cqw] bg-white p-[.25cqw]"></div>
+      <span class="font-display text-[clamp(8px,.85cqw,14px)] leading-tight font-semibold text-ink">Scan to join</span>
+    </div>
     <pre id="debug" hidden class="pointer-events-none absolute top-[6.5cqw] right-[.6cqw] z-40 m-0 max-h-[80%] overflow-auto rounded-lg bg-black/70 p-2 font-mono text-[11px]/tight text-[#bfe]"></pre>
 
     <section id="loading" class="absolute inset-0 z-50 grid place-content-center justify-items-center gap-4 bg-[#07101e] p-6">
@@ -53,95 +60,165 @@
   </div>
 
   <!-- menus are viewport overlays, so they stay usable on phones where the 16:9 frame is small -->
-  <!-- main menu. Narrow screens stack: brand, setup, Play, how to win, more. Wide (lg) and short (landscape phone) screens
-       put brand + how to win on the left and setup + Play on the right, so Play is on screen without scrolling. -->
-  <section id="menu" hidden class="fixed inset-0 z-50 overflow-y-auto bg-night/55 lg:bg-night/25">
-    <div class="flex min-h-full items-center justify-center p-4 lg:justify-start lg:pl-[4vw] short:p-2">
-      <div class="panel grid w-full max-w-lg grid-cols-1 content-start gap-4 p-5 [grid-template-areas:'brand'_'setup'_'play'_'wins'_'more'] sm:p-6
-                  lg:max-w-[60rem] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-x-8 lg:gap-y-4 lg:p-7 lg:[grid-template-areas:'brand_setup'_'wins_setup'_'wins_play'_'wins_more']
-                  short:max-w-4xl short:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] short:gap-x-5 short:gap-y-2 short:p-4 short:[grid-template-areas:'brand_setup'_'wins_setup'_'wins_play'_'wins_more']">
-        <header class="flex flex-col gap-2 [grid-area:brand] short:gap-1">
-          <div class="logo text-[clamp(2.25rem,11vw,3rem)] sm:text-6xl lg:justify-start lg:text-5xl short:justify-start short:text-3xl" role="img" aria-label="Lanternfall"><img src="ui/mark.svg" alt=""><span aria-hidden="true">Lanternfall</span></div>
-          <p class="m-0 text-center text-[15px] text-mute sm:text-base lg:text-left short:text-left short:text-sm">Dusk vs Dawn: two firefly colonies, four ways to win, one night.</p>
-          <p class="m-0 hidden text-center text-xs text-mute/80 portrait:max-sm:block">Tip: turn your phone sideways for a bigger view.</p>
-        </header>
-        <section aria-labelledby="winsTitle" class="flex flex-col gap-2 self-start [grid-area:wins] short:gap-1">
-          <h2 id="winsTitle" class="m-0 font-display text-sm font-semibold tracking-wider text-mute uppercase short:text-xs">First team to finish any one wins</h2>
-          <ul class="m-0 grid list-none grid-cols-1 gap-2 p-0 text-sm min-[440px]:grid-cols-2 lg:grid-cols-1 short:grid-cols-1 short:gap-1 short:text-xs">
-            <li class="flex items-start gap-2.5 rounded-xl bg-deep p-2.5 short:p-1.5"><img class="size-7 shrink-0 short:size-5" src="ui/icon_win_snuff.svg" alt=""><span><b class="block font-display text-ink">Snuff</b>Take out the rival Matriarch <span data-tun="wicks">4</span> times (<span data-tun="bigWicks">6</span> at <span data-tun="bigTeam">5v5</span>).</span></li>
-            <li class="flex items-start gap-2.5 rounded-xl bg-deep p-2.5 short:p-1.5"><img class="size-7 shrink-0 short:size-5" src="ui/icon_win_harvest.svg" alt=""><span><b class="block font-display text-ink">Harvest</b>Carry <span data-tun="sockets">28</span> glowseeds into your hearth.</span></li>
-            <li class="flex items-start gap-2.5 rounded-xl bg-deep p-2.5 short:p-1.5"><img class="size-7 shrink-0 short:size-5" src="ui/icon_win_procession.svg" alt=""><span><b class="block font-display text-ink">Procession</b>Ride the beetle all the way to your gate.</span></li>
-            <li class="flex items-start gap-2.5 rounded-xl bg-deep p-2.5 short:p-1.5"><img class="size-7 shrink-0 short:size-5" src="ui/icon_win_constellation.svg" alt=""><span><b class="block font-display text-ink">Constellation</b>Stand on each moonstone for <span data-tun="light">3.5</span> s to light it; hold all three for <span data-tun="hold">18</span> s.</span></li>
-          </ul>
-          <p class="m-0 text-xs text-mute">At <b class="text-ink">Moonset</b> (<span data-tun="moonset">5:00</span>) deposits count double and the beetle hurries. At <b class="text-ink">daybreak</b> (<span data-tun="daybreak">8:00</span>) the team furthest along its best race wins; if dead even, the first to pull ahead.</p>
-        </section>
-        <div class="grid grid-cols-1 items-center gap-x-4 gap-y-2 [grid-area:setup] sm:grid-cols-[auto_1fr] short:gap-y-1.5">
-          <label for="menuName" class="text-sm text-mute">Your name</label><input id="menuName" maxlength="16" autocomplete="nickname" placeholder="Shown over your firefly in rooms" class="min-h-10 w-full min-w-0 rounded-xl border border-white/15 bg-deep px-3 text-base text-ink focus-visible:outline-2 focus-visible:outline-seed short:min-h-8">
-          <label class="text-sm text-mute">Mode</label><div class="seg" data-k="mode"><button type="button" data-v="solo">Play vs bots</button><button type="button" data-v="couch">Couch 2P</button><button type="button" data-v="room">Room</button><button type="button" data-v="watch">Watch bots</button></div>
-          <label class="text-sm text-mute">Your team</label><div class="seg" data-k="team"><button type="button" data-v="0">Dusk</button><button type="button" data-v="1">Dawn</button></div>
-          <label class="text-sm text-mute">Your role</label><div class="seg" data-k="role"><button type="button" data-v="glimmer">Glimmer</button><button type="button" data-v="matriarch">Matriarch</button></div>
-          <label class="text-sm text-mute">Team size</label><div class="seg" data-k="size"><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button><button type="button" data-v="4">4</button><button type="button" data-v="5">5</button></div>
-          <label class="text-sm text-mute">Bot skill</label><div class="seg" data-k="tier"><button type="button" data-v="bronze">Bronze</button><button type="button" data-v="silver">Silver</button><button type="button" data-v="gold">Gold</button></div>
-          <label class="text-sm text-mute">Map</label><div class="seg" data-k="map"><button type="button" data-v="night_garden">Night Garden</button><button type="button" data-v="hollow_oak">Hollow Oak</button><button type="button" data-v="firefly_steps">Firefly Steps</button><button type="button" data-v="rootfall">Rootfall</button><button type="button" data-v="toadstool_ring">Toadstool Ring</button><button type="button" data-v="random">Random</button></div>
-        </div>
-        <div class="sticky bottom-3 z-10 flex flex-col gap-2 [grid-area:play] sm:static">
-          <button id="play" class="btn btn-primary shadow-[0_8px_24px_#000a] sm:shadow-none short:min-h-9 short:py-1.5" type="button">Play</button>
-        </div>
-        <div class="flex flex-col gap-3 [grid-area:more] short:gap-2">
-        <details class="text-sm text-mute">
-          <summary class="min-h-7 cursor-pointer font-bold text-ink">Controls and rules</summary>
-          <div class="overflow-x-auto">
-            <table class="my-2 w-full border-collapse text-left [&_td]:border-b [&_td]:border-white/12 [&_td]:px-1.5 [&_td]:py-1 [&_th]:border-b [&_th]:border-white/12 [&_th]:px-1.5 [&_th]:py-1">
-              <tr><th></th><th>Move</th><th>Jump / flap</th><th>Action</th><th>Ping Matriarch</th></tr>
-              <tr><td>Solo</td><td>WASD or arrows</td><td>J, Space, Z</td><td>K, F, X</td><td>Q or '</td></tr>
-              <tr><td>Couch P1</td><td>WASD</td><td>J or Space</td><td>K or F</td><td>Q</td></tr>
-              <tr><td>Couch P2</td><td>Arrows</td><td>. or Enter</td><td>/ or Right Shift</td><td>'</td></tr>
-              <tr><td>Gamepad</td><td>Stick or d-pad</td><td>A</td><td>X or B</td><td>Y or LB</td></tr>
-            </table>
+  <!-- main menu: one centred column of two cards. The live preview card (the game frame itself is moved into
+       #menuPreview while the menu is open: src/client/main.ts syncFrame) shows the chosen map being played; the play
+       card holds the setup. Wide screens put them side by side, phones stack them with Play pinned to the bottom.
+       Every row keeps its size in every mode (disabled, never hidden) and long text lives in dialogs, so nothing
+       moves around while you pick. -->
+  <section id="menu" hidden class="fixed inset-0 z-50 overflow-y-auto bg-[radial-gradient(ellipse_at_top,#12243a_0%,#060d16_55%,#03070c_100%)]">
+    <div class="mx-auto flex min-h-full w-full max-w-6xl flex-col justify-center gap-4 p-3 sm:p-6 short:gap-2 short:p-2">
+      <header class="flex flex-col items-center gap-1 text-center short:flex-row short:justify-center short:gap-3">
+        <div class="logo text-[clamp(2rem,9vw,3.25rem)] short:text-2xl" role="img" aria-label="Lanternfall"><img src="ui/mark.svg" alt=""><span aria-hidden="true">Lanternfall</span></div>
+        <p class="m-0 text-[15px] text-mute short:text-xs">Dusk vs Dawn: two firefly colonies, four ways to win, one night.</p>
+      </header>
+
+      <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] short:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] short:gap-2">
+        <!-- preview: the map, played live by bots -->
+        <section aria-labelledby="mapTitle" class="panel flex flex-col gap-3 p-3 sm:p-4 short:gap-1.5 short:p-2">
+          <div id="menuPreview" class="relative aspect-video w-full overflow-hidden rounded-xl bg-[#040a10] ring-1 ring-white/10"></div>
+          <div class="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2">
+            <button type="button" class="map-step grid size-10 place-items-center rounded-xl bg-deep text-xl text-ink hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-seed disabled:opacity-35 short:size-8" data-mapstep="-1" aria-label="Previous map">‹</button>
+            <div class="min-w-0 text-center">
+              <h2 id="mapTitle" class="m-0 truncate font-display text-xl font-semibold short:text-base">Night Garden</h2>
+              <p id="mapBlurb" class="m-0 h-5 truncate text-sm text-mute short:hidden"></p>
+            </div>
+            <button type="button" class="map-step grid size-10 place-items-center rounded-xl bg-deep text-xl text-ink hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-seed disabled:opacity-35 short:size-8" data-mapstep="1" aria-label="Next map">›</button>
+            <button type="button" id="mapRandom" class="min-h-10 rounded-xl bg-deep px-3 text-sm font-bold text-ink hover:bg-white/10 aria-pressed:bg-ink aria-pressed:text-deep focus-visible:outline-2 focus-visible:outline-seed disabled:opacity-35 short:min-h-8" aria-pressed="false">Random</button>
           </div>
-          <ul class="my-1 list-disc space-y-1 pl-5">
-            <li><b class="text-ink">Glimmer:</b> walk into pods to pick up a seed, walk into your hearth to deposit. Stand still (or hold <b>up</b>) at a kiln your Matriarch has claimed, while carrying a seed, to become a Lance or Flare Ember (fighters that fly) or a Gossamer (faster, still carries). Upgrades stack: speed keeps your weapon and a weapon keeps your speed. Embers pick up seeds too: deposit them, or spend one at a kiln for speed or the other weapon. Carrying, an Ember flies slower but still fights. When taken out you start over as a Glimmer. Hold down on the beetle to ride it to your gate; jump to get off (then wait a moment before boarding again); wait at a kiln your team doesn't own and your Matriarch is called over to claim it; hold down on the beetle under an enemy rider to tug them off. Stand on a moonstone for <span data-tun="light">3.5</span> s to light it for your team; hold all three for <span data-tun="hold">18</span> s to win. Down + jump drops through branches.</li>
-            <li><b class="text-ink">Matriarch:</b> flap to fly (hold to keep flying, tap to climb faster). Action dives the way you face; hold any direction while pressing action to dive that way: up, down or diagonally. A dive kills anything, the rival Matriarch included. The only defence is to dive straight back at her: two dives that meet head-on bounce apart, unless one comes from clearly above. Her dive out-reaches a lance and bats away Flare bolts that meet it head-on; an Ember beats her only with a thrust timed just as she arrives, or a shot from the side. Touch kilns to claim them.</li>
-            <li><b class="text-ink">Esc</b> pause · <b class="text-ink">F1</b> debug overlay · <b class="text-ink">F8</b> report a problem (saved with the replay) · <b class="text-ink">1/2/3</b> speed when watching</li>
+          <ul aria-label="First team to finish any one wins" class="m-0 grid list-none grid-cols-2 gap-2 p-0 text-[13px] leading-snug sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 short:hidden">
+            <li class="flex items-start gap-2 rounded-xl bg-deep p-2"><img class="size-6 shrink-0" src="ui/icon_win_snuff.svg" alt=""><span><b class="block font-display text-ink">Snuff</b><span class="text-mute">Take out their Matriarch <span data-tun="wicks">4</span>–<span data-tun="bigWicks">6</span> times</span></span></li>
+            <li class="flex items-start gap-2 rounded-xl bg-deep p-2"><img class="size-6 shrink-0" src="ui/icon_win_harvest.svg" alt=""><span><b class="block font-display text-ink">Harvest</b><span class="text-mute">Fill your hearth with <span data-tun="sockets">19–40</span> seeds</span></span></li>
+            <li class="flex items-start gap-2 rounded-xl bg-deep p-2"><img class="size-6 shrink-0" src="ui/icon_win_procession.svg" alt=""><span><b class="block font-display text-ink">Procession</b><span class="text-mute">Ride the beetle to your gate</span></span></li>
+            <li class="flex items-start gap-2 rounded-xl bg-deep p-2"><img class="size-6 shrink-0" src="ui/icon_win_constellation.svg" alt=""><span><b class="block font-display text-ink">Constellation</b><span class="text-mute">Light and hold all 3 moonstones</span></span></li>
           </ul>
-          <label class="mt-2 flex cursor-pointer items-start gap-2 text-ink"><input id="share" type="checkbox" class="mt-1 size-4 accent-seed"><span>Share my match logs to help balance the game. Logs hold inputs and a random player id, nothing personal.</span></label>
-        </details>
-        <p class="build-label m-0 text-center text-xs text-mute/70 select-all lg:text-right short:text-right"></p>
+        </section>
+
+        <!-- play: quick starts, then a custom match -->
+        <section aria-label="Play" class="panel flex flex-col gap-3 p-4 sm:p-5 short:gap-1.5 short:p-2.5">
+          <button id="firstNight" class="btn min-h-14 py-2 text-base leading-tight short:min-h-10 short:text-sm" data-act="firstNight" type="button">First Night</button>
+          <div class="flex items-center gap-3 text-xs font-bold tracking-wider text-mute uppercase"><span class="h-px flex-1 bg-white/10"></span>Custom match<span class="h-px flex-1 bg-white/10"></span></div>
+          <div class="seg" data-k="mode" role="group" aria-label="Mode">
+            <button type="button" data-v="solo"><b class="block">Vs bots</b><small>You + bots</small></button>
+            <button type="button" data-v="coop"><b class="block">Co-op</b><small>2 players, 1 team</small></button>
+            <button type="button" data-v="couch"><b class="block">Versus</b><small>2 players, rivals</small></button>
+            <button type="button" data-v="room"><b class="block">Room</b><small>Phones + online</small></button>
+            <button type="button" data-v="watch"><b class="block">Watch</b><small>Bots only</small></button>
+          </div>
+          <div class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 short:gap-y-1">
+            <label class="text-sm text-mute">Team</label><div class="seg" data-k="team"><button type="button" data-v="0">Dusk</button><button type="button" data-v="1">Dawn</button></div>
+            <label class="text-sm text-mute">Role</label><div class="seg" data-k="role"><button type="button" data-v="glimmer">Glimmer</button><button type="button" data-v="matriarch">Matriarch</button></div>
+            <label class="text-sm text-mute">Team size</label><div class="seg" data-k="size"><button type="button" data-v="2">2v2</button><button type="button" data-v="3">3v3</button><button type="button" data-v="4">4v4</button><button type="button" data-v="5">5v5</button></div>
+            <label class="text-sm text-mute" title="Handicap: give the side with newer players stronger bots">Dusk bots</label><div class="seg" data-k="tier"><button type="button" data-v="bronze">Bronze</button><button type="button" data-v="silver">Silver</button><button type="button" data-v="gold">Gold</button></div>
+            <label class="text-sm text-mute" title="Handicap: give the side with newer players stronger bots">Dawn bots</label><div class="seg" data-k="tier2"><button type="button" data-v="bronze">Bronze</button><button type="button" data-v="silver">Silver</button><button type="button" data-v="gold">Gold</button></div>
+            <label for="menuName" class="text-sm text-mute">Name</label><input id="menuName" maxlength="16" autocomplete="nickname" placeholder="Shown over your firefly" class="min-h-10 w-full min-w-0 rounded-xl border border-white/15 bg-deep px-3 text-base text-ink focus-visible:outline-2 focus-visible:outline-seed short:min-h-8 short:text-sm">
+          </div>
+          <!-- Play: stuck to the bottom of the screen on phones while the card is in view (sticky, not fixed: the
+               card's backdrop blur would trap a fixed bar), part of the card on big screens -->
+          <div class="sticky bottom-0 z-10 -mx-4 -mb-4 rounded-b-2xl border-t border-white/10 bg-[#08121a]/95 p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:-mx-5 sm:-mb-5 lg:static lg:m-0 lg:border-0 lg:bg-transparent lg:p-0 short:sticky short:-mx-2.5 short:-mb-2.5 short:border-t short:bg-[#08121a]/95 short:px-2.5 short:py-1.5">
+            <button id="play" class="btn btn-primary min-h-13 short:min-h-9 short:py-1" type="button">Play</button>
+          </div>
+        </section>
+      </div>
+
+      <nav aria-label="More" class="flex flex-wrap items-center justify-center gap-2 short:gap-1">
+        <button class="btn w-auto! min-h-10 px-4 py-1.5 text-base short:min-h-8 short:text-sm" data-act="options" type="button">Options</button>
+        <button class="btn w-auto! min-h-10 px-4 py-1.5 text-base short:min-h-8 short:text-sm" data-act="open:rules" type="button">How to play</button>
+        <button class="btn w-auto! min-h-10 px-4 py-1.5 text-base short:min-h-8 short:text-sm" data-act="open:wardrobeDlg" type="button">Wardrobe</button>
+        <span class="build-label w-full text-center text-xs text-mute/70 select-all sm:w-auto sm:pl-2"></span>
+      </nav>
+    </div>
+  </section>
+
+  <!-- how to play: controls and the full rules, out of the menu's way -->
+  <section id="rules" hidden role="dialog" aria-modal="true" aria-labelledby="rulesTitle" class="fixed inset-0 z-[60] overflow-y-auto bg-night/75">
+    <div class="flex min-h-full items-center justify-center p-4">
+      <div class="panel flex w-full max-w-3xl flex-col gap-3 p-5 text-sm text-mute sm:p-6">
+        <h2 id="rulesTitle" class="m-0 font-display text-3xl font-semibold text-ink">How to play</h2>
+        <p class="m-0">The first team to finish any one race wins: <b class="text-ink">Snuff</b> (take out the rival Matriarch <span data-tun="wicks">4</span> times; <span data-tun="midWicks">5</span> at <span data-tun="midTeam">4v4</span>, <span data-tun="bigWicks">6</span> at <span data-tun="bigTeam">5v5</span>), <b class="text-ink">Harvest</b> (carry <span data-tun="sockets">19–40</span> glowseeds into your hearth; more on bigger teams), <b class="text-ink">Procession</b> (ride the beetle all the way to your gate) or <b class="text-ink">Constellation</b> (stand on each moonstone for <span data-tun="light">3.5</span> s to light it; hold all three for <span data-tun="hold">13–22</span> s). At <b class="text-ink">Moonset</b> (<span data-tun="moonset">5:00</span>) deposits count double and the beetle hurries; at <b class="text-ink">daybreak</b> (<span data-tun="daybreak">8:00</span>) the team furthest along its best race wins.</p>
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse text-left [&_td]:border-b [&_td]:border-white/12 [&_td]:px-1.5 [&_td]:py-1 [&_th]:border-b [&_th]:border-white/12 [&_th]:px-1.5 [&_th]:py-1 [&_th]:text-ink">
+            <tr><th></th><th>Move</th><th>Jump / flap</th><th>Action</th><th>Ping Matriarch</th></tr>
+            <tr><td>Solo</td><td>WASD or arrows</td><td>J, Space, Z</td><td>K, F, X</td><td>Q or '</td></tr>
+            <tr><td>Player 1</td><td>WASD</td><td>J or Space</td><td>K or F</td><td>Q</td></tr>
+            <tr><td>Player 2</td><td>Arrows</td><td>. or Enter</td><td>/ or Right Shift</td><td>'</td></tr>
+            <tr><td>Gamepad</td><td>Stick or d-pad</td><td>A</td><td>X or B</td><td>Y or LB</td></tr>
+          </table>
         </div>
+        <p class="m-0">Change the keys, or make Jump and Down tap-to-toggle, in Options. Phones join from a Room.</p>
+        <ul class="m-0 list-disc space-y-1 pl-5">
+          <li><b class="text-ink">Glimmer:</b> walk into pods to pick up a seed, walk into your hearth to deposit. Stand still (or hold <b>up</b>) at a kiln your Matriarch has claimed, while carrying a seed, to become a Lance or Flare Ember (fighters that fly) or a Gossamer (faster, still carries). Upgrades stack. Taken out, you start over as a Glimmer. Hold down on the beetle to ride it to your gate; jump to get off. Hold down on the beetle under an enemy rider to tug them off. Down + jump drops through branches.</li>
+          <li><b class="text-ink">Matriarch:</b> flap to fly (hold to keep flying), let go to float. Action dives the way you face, or any of 8 directions you hold. A dive kills anything, the rival Matriarch included; two dives that meet head-on bounce apart unless one comes from clearly above. Touch kilns to claim them for your Glimmers.</li>
+          <li><b class="text-ink">Esc</b> pause · <b class="text-ink">F1</b> debug overlay · <b class="text-ink">F8</b> report a problem · <b class="text-ink">1/2/3</b> speed when watching</li>
+        </ul>
+        <button class="btn btn-primary" data-act="close:rules" type="button">Got it</button>
       </div>
     </div>
   </section>
 
-  <section id="pause" hidden class="fixed inset-0 z-50 overflow-y-auto bg-night/60">
+  <!-- wardrobe: a hat for this device's fireflies (src/client/cosmetics.ts) -->
+  <section id="wardrobeDlg" hidden role="dialog" aria-modal="true" aria-labelledby="wardrobeTitle" class="fixed inset-0 z-[60] overflow-y-auto bg-night/75">
+    <div class="flex min-h-full items-center justify-center p-4">
+      <div class="panel flex w-full max-w-2xl flex-col gap-3 p-6">
+        <h2 id="wardrobeTitle" class="m-0 font-display text-3xl font-semibold">Wardrobe</h2>
+        <p class="m-0 text-sm text-mute">A small hat for your firefly, just for fun: it never changes how a match plays. Seasonal wears the holiday that fits today.</p>
+        <div id="wardrobe" class="flex flex-col gap-2"></div>
+        <button class="btn btn-primary" data-act="close:wardrobeDlg" type="button">Done</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- options (src/client/options.ts): saved on this device, never part of a match or its log -->
+  <section id="options" hidden role="dialog" aria-modal="true" aria-labelledby="optionsTitle" class="fixed inset-0 z-[60] overflow-y-auto bg-night/70">
+    <div class="flex min-h-full items-center justify-center p-4">
+      <div class="panel flex w-full max-w-xl flex-col gap-4 p-6">
+        <h2 id="optionsTitle" class="m-0 font-display text-3xl font-semibold">Options</h2>
+        <div id="optionsForm" class="grid grid-cols-1 items-center gap-x-4 gap-y-2.5 sm:grid-cols-[auto_1fr]"></div>
+        <label class="flex cursor-pointer items-start gap-2 text-sm text-ink"><input id="share" type="checkbox" class="mt-1 size-4 accent-seed"><span>Share my match logs to help balance the game <small class="block text-xs text-mute">Logs hold inputs and a random player id, nothing personal.</small></span></label>
+        <details class="text-sm text-mute">
+          <summary class="min-h-7 cursor-pointer font-bold text-ink">Keyboard controls</summary>
+          <div id="keysForm" class="mt-2"></div>
+        </details>
+        <button class="btn btn-primary" data-act="optionsClose" type="button">Done</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="pause" hidden role="dialog" aria-modal="true" aria-label="Paused" class="fixed inset-0 z-50 overflow-y-auto bg-night/60">
     <div class="flex min-h-full items-center justify-center p-4">
       <div class="panel flex w-full max-w-sm flex-col gap-3 p-6 text-center">
         <h2 class="m-0 font-display text-4xl font-semibold">Paused</h2>
         <button class="btn btn-primary" data-act="resume" type="button">Resume</button>
         <button class="btn" data-act="restart" data-offline type="button">Restart</button>
         <button class="btn" data-act="roomOpen" data-online type="button">Room: change slot</button>
+        <button class="btn" data-act="options" type="button">Options</button>
         <button class="btn" data-act="report" type="button">Report a problem</button>
-        <button class="btn" data-act="copy" type="button">Copy match log</button>
-        <button class="btn" data-act="download" type="button">Download match log</button>
         <button class="btn" data-act="menu" type="button">Main menu</button>
-        <p class="m-0 text-[13px] text-mute">The log is the whole match: an agent can replay it to any tick.</p>
+        <div class="grid grid-cols-2 gap-2 border-t border-white/10 pt-3"><button class="btn min-h-9 px-2 py-1 text-sm" data-act="copy" type="button">Copy match log</button><button class="btn min-h-9 px-2 py-1 text-sm" data-act="download" type="button">Download log</button></div>
+        <p class="m-0 text-[13px] text-mute">The log is the whole match: it replays to any tick.</p>
         <p class="m-0 text-[13px] text-seed" data-online>Online matches keep running while this menu is open.</p>
       </div>
     </div>
   </section>
 
-  <section id="end" hidden class="fixed inset-0 z-50 overflow-y-auto bg-night/60">
+  <section id="end" hidden role="dialog" aria-modal="true" aria-labelledby="endTitle" class="fixed inset-0 z-50 overflow-y-auto bg-night/60">
     <div class="flex min-h-full items-center justify-center p-4">
-      <div class="panel flex w-full max-w-sm flex-col gap-3 p-6 text-center">
-        <img id="endCrest" alt="" class="mx-auto -mb-1 w-20">
-        <h2 id="endTitle" class="m-0 font-display text-3xl/tight font-semibold text-balance sm:text-4xl"></h2>
-        <p id="endSub" class="m-0 text-mute"></p>
-        <table id="endStats" class="mx-auto border-collapse text-sm [&_td]:px-3 [&_td]:py-0.5 [&_td]:text-right [&_th]:px-3 [&_th]:py-0.5 [&_th]:text-left [&_th]:font-normal [&_th]:text-mute"></table>
-        <button class="btn btn-primary" data-act="restart" type="button">Rematch</button>
-        <button class="btn" data-act="roomOpen" data-online type="button">Change map, size or positions</button>
-        <p id="endNote" class="m-0 text-[13px] text-mute"></p>
-        <button class="btn" data-act="copy" type="button">Copy match log</button>
-        <button class="btn" data-act="download" type="button">Download match log</button>
-        <button class="btn" data-act="menu" type="button">Main menu</button>
+      <!-- result and awards on the left, what next on the right; one column on phones -->
+      <div class="panel grid w-full max-w-sm gap-5 p-5 sm:max-w-3xl sm:grid-cols-[minmax(0,1fr)_minmax(0,17rem)] sm:p-6">
+        <div class="flex min-w-0 flex-col gap-3 text-center">
+          <img id="endCrest" alt="" class="mx-auto -mb-1 w-20">
+          <h2 id="endTitle" class="m-0 font-display text-3xl/tight font-semibold text-balance sm:text-4xl"></h2>
+          <p id="endSub" class="m-0 text-mute"></p>
+          <ul id="endAwards" aria-label="Awards" class="m-0 flex list-none flex-col gap-1.5 p-0 text-sm"></ul>
+        </div>
+        <div class="flex min-w-0 flex-col gap-2.5">
+          <table id="endStats" class="w-full border-collapse text-sm [&_td]:px-2 [&_td]:py-0.5 [&_td]:text-right [&_th]:px-2 [&_th]:py-0.5 [&_th]:text-left [&_th]:font-normal [&_th]:text-mute"></table>
+          <button class="btn btn-primary" data-act="restart" type="button">Rematch</button>
+          <div class="grid grid-cols-2 gap-2"><button class="btn min-h-10 px-2 py-1.5 text-base" data-act="replay" type="button">▶ Replay</button><button class="btn min-h-10 px-2 py-1.5 text-base" data-act="clip" type="button">🎬 Save clip</button></div>
+          <button class="btn min-h-10 py-1.5 text-base" data-act="roomOpen" data-online type="button">Change map, size or positions</button>
+          <button class="btn min-h-10 py-1.5 text-base" data-act="menu" type="button">Main menu</button>
+          <p id="endNote" role="status" class="m-0 min-h-5 text-[13px] text-mute"></p>
+          <div class="grid grid-cols-2 gap-2 border-t border-white/10 pt-2.5"><button class="btn min-h-9 px-2 py-1 text-sm" data-act="copy" type="button">Copy match log</button><button class="btn min-h-9 px-2 py-1 text-sm" data-act="download" type="button">Download log</button></div>
+        </div>
       </div>
     </div>
   </section>
@@ -225,6 +302,10 @@
     </div>
   </section>
 
+  <div id="replayBar" hidden class="fixed inset-x-0 bottom-4 z-50 flex items-center justify-center gap-3">
+    <span id="replayMsg" class="rounded-full bg-night/80 px-4 py-2 font-display text-ink"></span>
+    <button class="btn w-auto! min-h-10 px-4 py-1" data-act="replayStop" type="button">Skip (Esc)</button>
+  </div>
   <div id="touch" hidden class="pointer-events-none fixed inset-x-0 bottom-0 z-40 h-[38vh]"></div>
 </div>
 <script type="module" src="/src/client/main.ts"></script>

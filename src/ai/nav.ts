@@ -6,15 +6,18 @@ import { B, moveBody, walkerControl, dims, bounce } from '../sim/sim';
 export interface Act { kind: 'walk' | 'jump' | 'drop'; dir: -1 | 0 | 1; delay: number; hold: number; glide: boolean }
 export interface Edge { to: number; act: Act; cost: number }
 export interface NavNode { id: number; col: number; row: number; x: number; y: number; edges: Edge[] }
-export interface Nav { nodes: NavNode[]; index: Map<number, number>; kind: NavKind }
+export interface Nav { nodes: NavNode[]; index: Map<number, number>; kind: NavKind; /** each node's mirror image (the maps are mirror-symmetric), or null */ mirror: Int32Array | null }
 export type NavKind = 'glimmer' | 'carry' | 'gossamer';
 
 const key = (c: number, r: number) => r * 1000 + c;
+/** bots hold Jump through the rise (variable jump height cuts a released jump) and let go before the apex hang: the
+ *  same fixed arc every jump, so the graph stays what it was */
+const RISE = 20;
 
 export function actMask(a: Act, k: number): number {
   if (a.kind === 'walk') return a.dir < 0 ? B.L : B.R;
   let m = 0;
-  if (a.kind === 'jump') { if (k === 0 || a.glide) m |= B.JUMP; }
+  if (a.kind === 'jump') { if (k < RISE || a.glide) m |= B.JUMP; }
   else if (k === 0) m |= B.JUMP | B.D;
   if (a.dir && k >= a.delay && (a.hold < 0 || k < a.delay + a.hold)) m |= a.dir < 0 ? B.L : B.R;
   return m;
@@ -31,7 +34,9 @@ export function buildNav(w: World, kind: NavKind): Nav {
       nodes.push({ id: nodes.length, col: c, row: r, x: c * TILE + TILE / 2, y: r * TILE, edges: [] });
     }
   }
-  const nav: Nav = { nodes, index, kind };
+  const mirror = new Int32Array(nodes.length);
+  for (const n of nodes) mirror[n.id] = index.get(key(m.width - 1 - n.col, n.row)) ?? -1;
+  const nav: Nav = { nodes, index, kind, mirror: mirror.every((x) => x >= 0) ? mirror : null };
   const acts: Act[] = [];
   for (const dir of [-1, 1] as const) acts.push({ kind: 'walk', dir, delay: 0, hold: -1, glide: false });
   const glides = kind === 'gossamer' ? [false, true] : [false];
@@ -59,7 +64,7 @@ function simulate(w: World, nav: Nav, n: NavNode, a: Act): { to: number; cost: n
 export function simulateFrom(w: World, nav: Nav, x: number, y: number, a: Act): { to: number; cost: number } | null {
   const [hw, h] = dims('glimmer');
   const n = { x };
-  const p = { x, y, vx: 0, vy: 0, onGround: true, drop: 0, facing: 1 as 1 | -1, kb: 0, kvx: 0 };
+  const p = { x, y, vx: 0, vy: 0, onGround: true, drop: 0, facing: 1 as 1 | -1, kb: 0, kvx: 0, cy: 0, jb: 0, vj: 0 };
   let prev = 0;
   for (let k = 0; k < 360; k++) {
     const mk = actMask(a, k);
@@ -109,8 +114,15 @@ export function nodeFor(nav: Nav, x: number, y: number, fromX = x): number {
 }
 
 /** Dijkstra; returns first edge on the cheapest path and its total cost. */
-export function route(nav: Nav, from: number, goal: number): { edge: Edge | null; cost: number } {
+export function route(nav: Nav, from: number, goal: number, left = false): { edge: Edge | null; cost: number } {
   if (from === goal) return { edge: null, cost: 0 };
+  // Equal-cost paths are broken by node order, which runs left to right. A walker heading left plans in the mirror
+  // image instead, so Dusk and Dawn pick mirror-image paths in mirror-image spots (the maps are mirror-symmetric).
+  if (left && nav.mirror) {
+    const mr = nav.mirror, r = route(nav, mr[from], mr[goal]);
+    const e = r.edge && nav.nodes[from].edges.find((x) => x.to === mr[r.edge!.to]);
+    if (e || !r.edge) return { edge: e ?? null, cost: r.cost };
+  }
   const N = nav.nodes.length;
   const dist = new Float64Array(N).fill(Infinity);
   const first: (Edge | null)[] = new Array(N).fill(null);

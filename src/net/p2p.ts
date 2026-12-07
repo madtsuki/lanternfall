@@ -6,7 +6,7 @@
 import type { IceServer, PadView } from './protocol';
 
 /** what travels over the link: the phone's buttons (n: sequence number) or the screen's feedback */
-export type PadMsg = { t: 'p'; b: number; n: number } | { t: 'fb'; d: PadView; buzz?: number } | { t: 'hb' };
+export type PadMsg = { t: 'p'; b: number; n: number } | { t: 'fb'; d: PadView; buzz?: number; note?: string } | { t: 'hb' };
 /** `g`: which link of this phone it belongs to, so a late message for a link that was replaced is ignored */
 export type Sig = ({ sdp: RTCSessionDescriptionInit } | { ice: RTCIceCandidateInit | null }) & { g: number };
 

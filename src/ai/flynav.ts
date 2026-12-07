@@ -26,6 +26,8 @@ function canMove(w: World, c: number, r: number, dc: number, dr: number): boolea
 }
 
 const STEPS: [number, number, number][] = [[1, 0, 10], [-1, 0, 10], [0, 1, 10], [0, -1, 10], [1, 1, 14], [-1, 1, 14], [1, -1, 14], [-1, -1, 14]];
+/** STEPS mirrored: a flyer heading left breaks ties between equally short cells the mirror way, so neither side is favoured */
+const STEPS_L: [number, number, number][] = STEPS.map(([dc, dr, c]) => [-dc, dr, c]);
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 
 function field(w: World, goal: number): Field {
@@ -89,7 +91,7 @@ function lineClear(w: World, x: number, y: number, tx: number, ty: number, hw: n
  * `y` is the flyer's body centre. Coordinates are fixed point; the result is relative to (x, y), unwrapped, so
  * `result.x - x` is the way to go even across a screen edge.
  */
-export function flyWaypoint(w: World, x: number, y: number, tx: number, ty: number, hw = 17 * 256, hh = 15 * 256): { x: number; y: number } | null {
+export function flyWaypoint(w: World, x: number, y: number, tx: number, ty: number, hw = 17 * 256, hh = 15 * 256, facing = 1): { x: number; y: number } | null {
   const { W, H, wy } = dimsOf(w);
   const PW = W * TILE, PH = H * TILE;
   const rel = (cx: number, cy: number) => {
@@ -97,18 +99,20 @@ export function flyWaypoint(w: World, x: number, y: number, tx: number, ty: numb
     let dy = cy - (wy ? mod(y, PH) : y); if (wy) { if (dy > PH / 2) dy -= PH; else if (dy < -PH / 2) dy += PH; }
     return { x: x + dx, y: y + dy };
   };
-  const goal = cellOf(w, tx, ty), from = cellOf(w, x, y);
+  const t = rel(tx, ty), dx = t.x - x;
+  // a point exactly on a cell edge counts on the flyer's side of it (floor alone would always pick the right-hand cell)
+  const goal = cellOf(w, dx > 0 && mod(tx, PW) % TILE === 0 ? tx - 1 : tx, ty), from = cellOf(w, dx < 0 && mod(x, PW) % TILE === 0 ? x - 1 : x, y);
   if (goal === from) return null;
   const f = field(w, goal);
   if (f[from] >= 32767) return null;
-  const t = rel(tx, ty);
+  const steps = (t.x < x || (t.x === x && facing < 0)) ? STEPS_L : STEPS;
   if (f[from] <= 14 && lineClear(w, x, y, t.x, t.y, hw, hh)) return null;
   // walk down the field; keep the furthest cell we can still reach in a straight line
   let cur = from, pick = -1;
   for (let k = 0; k < 6 && f[cur] > 0; k++) {
     const cc = cur % W, cr = (cur / W) | 0;
     let best = cur, bd = f[cur];
-    for (const [dc, dr] of STEPS) {
+    for (const [dc, dr] of steps) {
       if (!canMove(w, cc, cr, dc, dr)) continue;
       const n = mod(cr + dr, H) * W + mod(cc + dc, W);
       if (f[n] < bd) { bd = f[n]; best = n; }

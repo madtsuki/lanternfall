@@ -4,9 +4,7 @@ import { attachAttackStick, aimBits } from '../pad/aim-drag';
 
 export type Device = 'kb1' | 'kb2' | 'kbAny' | 'pad0' | 'pad1' | 'pad2' | 'pad3' | 'touch';
 
-const KB1: Record<string, number> = { KeyA: B.L, KeyD: B.R, KeyW: B.U, KeyS: B.D, KeyJ: B.JUMP, KeyK: B.ACT, Space: B.JUMP, KeyF: B.ACT, KeyQ: B.PING };
-const KB2: Record<string, number> = { ArrowLeft: B.L, ArrowRight: B.R, ArrowUp: B.U, ArrowDown: B.D, Period: B.JUMP, Slash: B.ACT, Enter: B.JUMP, ShiftRight: B.ACT, Quote: B.PING };
-const SOLO: Record<string, number> = { ...KB1, ...KB2, KeyZ: B.JUMP, KeyX: B.ACT };
+import { maps } from './keys';
 
 export class Input {
   private keys = new Set<string>();
@@ -23,7 +21,7 @@ export class Input {
     addEventListener('keydown', (e) => {
       // typing in a text field (lobby name, report note) is not game input
       if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select')) { if (e.code === 'Escape') this.onKey(e.code); return; }
-      if (e.code in SOLO || e.code === 'F1' || e.code === 'F8') e.preventDefault();
+      if (e.code in maps.solo || e.code === 'F1' || e.code === 'F8') e.preventDefault();
       if (!e.repeat) this.onKey(e.code);
       this.keys.add(e.code); this.tapped.add(e.code);
     });
@@ -40,7 +38,7 @@ export class Input {
     for (const d of devs) {
       if (d === 'touch') m |= this.touch | this.touchAttack;
       else if (d.startsWith('pad')) m |= this.pad(Number(d.slice(3)));
-      else { const map = d === 'kb1' ? KB1 : d === 'kb2' ? KB2 : SOLO; for (const k of this.keys) m |= map[k] ?? 0; for (const k of this.tapped) m |= map[k] ?? 0; }
+      else { const map = d === 'kb1' ? maps.kb1 : d === 'kb2' ? maps.kb2 : maps.solo; for (const k of this.keys) m |= map[k] ?? 0; for (const k of this.tapped) m |= map[k] ?? 0; }
       const os = this.oneShot.get(d); if (os) { m |= os; this.oneShot.delete(d); }
     }
     if ((m & B.L) && (m & B.R)) m &= ~(B.L | B.R);
@@ -74,6 +72,23 @@ export class Input {
     this.rsNext.set(i, { aim, n: aim ? st.n + 1 : 0 }); // committed at endTick, so reading twice in a tick is harmless
     return m;
   }
+  /** per slot: Jump / Down latched on by a tap (Options: hold or toggle) */
+  private latch = new Map<number, { on: number; raw: number; air: number }>();
+  /**
+   * Hold-or-toggle assist: a tap on Jump or Down holds it until the next tap. A walker's latched Jump lets go once it
+   * lands (so a tap is one full jump, and the next tap jumps again); a flyer's keeps flying until tapped off.
+   */
+  toggle(slot: number, raw: number, walker: boolean, onGround: boolean): number {
+    const T = B.JUMP | B.D;
+    const st = this.latch.get(slot) ?? { on: 0, raw: 0, air: 0 };
+    const edge = raw & ~st.raw & T;
+    st.on ^= edge; st.raw = raw;
+    if (walker && (st.on & B.JUMP) && !(edge & B.JUMP)) { if (!onGround) st.air = 1; else if (st.air) { st.on &= ~B.JUMP; st.air = 0; } }
+    if (!(st.on & B.JUMP)) st.air = 0;
+    this.latch.set(slot, st);
+    return (raw & ~T) | st.on;
+  }
+  clearLatches() { this.latch.clear(); }
   padCount(): number { return [...(navigator.getGamepads?.() ?? [])].filter(Boolean).length; }
 }
 

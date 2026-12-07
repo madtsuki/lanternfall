@@ -10,11 +10,14 @@ export interface Nav { nodes: NavNode[]; index: Map<number, number>; kind: NavKi
 export type NavKind = 'glimmer' | 'carry' | 'gossamer';
 
 const key = (c: number, r: number) => r * 1000 + c;
+/** bots hold Jump through the rise (variable jump height cuts a released jump) and let go before the apex hang: the
+ *  same fixed arc every jump, so the graph stays what it was */
+const RISE = 20;
 
 export function actMask(a: Act, k: number): number {
   if (a.kind === 'walk') return a.dir < 0 ? B.L : B.R;
   let m = 0;
-  if (a.kind === 'jump') { if (k === 0 || a.glide) m |= B.JUMP; }
+  if (a.kind === 'jump') { if (k < RISE || a.glide) m |= B.JUMP; }
   else if (k === 0) m |= B.JUMP | B.D;
   if (a.dir && k >= a.delay && (a.hold < 0 || k < a.delay + a.hold)) m |= a.dir < 0 ? B.L : B.R;
   return m;
@@ -55,7 +58,7 @@ export function buildNav(w: World, kind: NavKind): Nav {
 
 function simulate(w: World, nav: Nav, n: NavNode, a: Act): { to: number; cost: number } | null {
   const [hw, h] = dims('glimmer');
-  const p = { x: n.x, y: n.y, vx: 0, vy: 0, onGround: true, drop: 0, facing: 1 as 1 | -1, kb: 0, kvx: 0 };
+  const p = { x: n.x, y: n.y, vx: 0, vy: 0, onGround: true, drop: 0, facing: 1 as 1 | -1, kb: 0, kvx: 0, cy: 0, jb: 0, vj: 0 };
   let prev = 0;
   for (let k = 0; k < 360; k++) {
     const mk = actMask(a, k);

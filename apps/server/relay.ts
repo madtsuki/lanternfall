@@ -196,7 +196,9 @@ function start(r: Room) {
     m, inp: slots.map(() => []), newest: slots.map(() => 0), auth: r.claims.map((k) => [{ from: 1, c: k?.display ?? null }]),
     clock: 0, hashes: new Map(), pending: new Map(), desynced: false, saved: false,
   };
-  for (const d of r.displays) send(d, { t: 'start', header: m.header, mine: r.claims.flatMap((k, i) => k?.display === d ? [i] : []), delay: DEFAULT_DELAY });
+  // one screen (a TV with phones, or a laptop alone): nobody to roll back against, so input delay only adds latency
+  const delay = r.displays.length === 1 ? 0 : DEFAULT_DELAY;
+  for (const d of r.displays) send(d, { t: 'start', header: m.header, mine: r.claims.flatMap((k, i) => k?.display === d ? [i] : []), delay });
   r.broadcastLobby();
 }
 
@@ -283,7 +285,7 @@ function onMessage(c: Client, raw: string) {
     }
     case 'join': {
       const room = rooms.get(String(m.room ?? '').toUpperCase().trim());
-      if (!room) return err(c, 'No room with that code.');
+      if (!room) return err(c, 'No room with that code. Check the 4 letters on the big screen (the room may have closed).');
       const key = m.as === 'phone' && typeof m.key === 'string' && m.key.length >= 16 && m.key.length <= 64 ? m.key : undefined;
       const back = key && !c.room ? room.members.find((x) => x.kind === 'phone' && x.key === key) : undefined;
       if (back) { // the same phone, on a new connection: it keeps its slot, its screen and its pid (and so its direct link)
@@ -293,7 +295,7 @@ function onMessage(c: Client, raw: string) {
         room.broadcastLobby(); return;
       }
       const kind: Kind = m.as === 'phone' ? 'phone' : 'display';
-      if (room.members.length >= 16) return err(c, 'That room is full.');
+      if (room.members.length >= 16) return err(c, 'That room is full (16 screens and phones). Ask someone to leave, or host a new room.');
       leave(c); c.name = cleanName(m.name); c.kind = kind; c.key = key;
       if (kind === 'display') { c.id = room.nextId++; c.attach = null; }
       else { c.id = 0; c.attach = room.displays.find((d) => d.id === m.display) ?? room.host; }
@@ -362,7 +364,7 @@ function onMessage(c: Client, raw: string) {
       if (p) send(p, { t: 'sig', from: 0, d: m.d });
       return;
     }
-    case 'fb': { if (!r || !display) return; const k = r.claims[m.s | 0]; if (k && k.display === c && k.by.kind === 'phone') send(k.by, { t: 'fb', d: m.d, buzz: typeof m.buzz === 'number' ? m.buzz : undefined }); return; }
+    case 'fb': { if (!r || !display) return; const k = r.claims[m.s | 0]; if (k && k.display === c && k.by.kind === 'phone') send(k.by, { t: 'fb', d: m.d, buzz: typeof m.buzz === 'number' ? m.buzz : undefined, ...(typeof m.note === 'string' && m.note ? { note: m.note.slice(0, 280) } : {}) }); return; }
     case 'leave': leave(c); return;
   }
 }

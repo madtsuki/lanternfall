@@ -128,15 +128,15 @@
    "id": "kiln_flare_l",
    "type": "kiln",
    "kiln": "flare",
-   "x": 360,
-   "y": 800
+   "x": 380,
+   "y": 1040
   },
   {
    "id": "kiln_flare_r",
    "type": "kiln",
    "kiln": "flare",
-   "x": 1560,
-   "y": 800
+   "x": 1540,
+   "y": 1040
   },
   {
    "id": "moonstone_l",
@@ -153,14 +153,14 @@
   {
    "id": "pod_floor_l",
    "type": "seedpod",
-   "x": 380,
-   "y": 1040
+   "x": 360,
+   "y": 800
   },
   {
    "id": "pod_floor_r",
    "type": "seedpod",
-   "x": 1540,
-   "y": 1040
+   "x": 1560,
+   "y": 800
   },
   {
    "id": "pod_mid_l",

@@ -51,7 +51,13 @@ function show(id: 'desktop' | 'join' | 'lobby' | 'pad' | 'gone') {
 }
 
 // ------------------------------------------------------------------ join
-$<HTMLInputElement>('#name').value = (() => { try { return String(JSON.parse(store.get('name') || '""')); } catch { return ''; } })(); // the game stores it as JSON
+$<HTMLInputElement>('#name').value = (() => { try { return String(JSON.parse(store.get('name') || '""')); } catch { return ''; } })() || friendlyName(); // the game stores it as JSON
+/** a first-timer's name, so scanning and tapping Join is all it takes (they can change it) */
+function friendlyName(): string {
+  const a = ['Brave', 'Sleepy', 'Swift', 'Lucky', 'Sunny', 'Mossy', 'Glowy', 'Tiny', 'Bold', 'Merry'], b = ['Moth', 'Beetle', 'Firefly', 'Cricket', 'Snail', 'Acorn', 'Fern', 'Toad', 'Wisp', 'Spark'];
+  const r = crypto.getRandomValues(new Uint8Array(2));
+  return `${a[r[0] % a.length]} ${b[r[1] % b.length]}`;
+}
 // the scanned link's code, else the last code typed here (a refresh or a link without one brings it back)
 $<HTMLInputElement>('#code').value = (qs.get('room') ?? store.get('room')).toUpperCase().slice(0, 4);
 $('#joinForm').addEventListener('submit', (e) => {
@@ -59,7 +65,7 @@ $('#joinForm').addEventListener('submit', (e) => {
   const name = $<HTMLInputElement>('#name').value.trim().slice(0, 16);
   const code = $<HTMLInputElement>('#code').value.trim().toUpperCase();
   if (!name) { $('#joinMsg').textContent = 'Pick a name first.'; return; }
-  if (code.length !== 4) { $('#joinMsg').textContent = 'Room codes are 4 letters (on the big screen).'; return; }
+  if (code.length !== 4) { $('#joinMsg').textContent = 'The room code is the 4 letters on the big screen.'; return; }
   store.set('name', JSON.stringify(name));
   store.set('room', code);
   // a typed code replaces the link's, so a refresh reopens this room; the link's screen (?d=) belonged to the old one
@@ -71,6 +77,12 @@ $('#joinForm').addEventListener('submit', (e) => {
   connect(code, name);
 });
 if (qs.get('room') && $<HTMLInputElement>('#name').value) $<HTMLInputElement>('#code').blur();
+// scanned from the big screen: the code is known, so the form is just a name (already filled in) and Join
+if (qs.get('room')?.length === 4) {
+  $('#roomKnown').hidden = false; $('#codeRow').hidden = true;
+  $('#roomKnownCode').textContent = qs.get('room')!.toUpperCase();
+}
+$('#roomChange').addEventListener('click', () => { $('#roomKnown').hidden = true; $('#codeRow').hidden = false; $<HTMLInputElement>('#code').focus(); });
 
 function connect(code: string, name: string, resume = false) {
   if (!resume) { net?.close(); key = newKey(); lostAt = 0; }
@@ -79,10 +91,20 @@ function connect(code: string, name: string, resume = false) {
   if (!resume) $('#joinMsg').textContent = 'Connecting…';
   // attach to the screen whose code was scanned (?d=), or the room's host screen
   c.join(code, name, 'phone', Number(qs.get('d')) || undefined, key);
+  let seatAsked = resume;
   c.onRoom = (r) => {
     if (net !== c) return;
     lostAt = 0; lostTries = 0;
     mySlot = r.slots.findIndex((s) => s.mine);
+    // two taps from scan to playing: seat this phone in a bot's slot right away (the team with fewer people, a Glimmer
+    // first); the room view still lets them pick another
+    if (!seatAsked && mySlot < 0) {
+      seatAsked = true;
+      const people = [0, 1].map((t) => r.slots.filter((x) => x.team === t && x.owner).length);
+      const team = people[0] <= people[1] ? 0 : 1;
+      const free = r.slots.map((sl, i) => ({ sl, i })).filter(({ sl }) => !sl.owner).sort((x, y) => (x.sl.team === team ? 0 : 2) + (x.sl.role === 'glimmer' ? 0 : 1) - (y.sl.team === team ? 0 : 2) - (y.sl.role === 'glimmer' ? 0 : 1))[0];
+      if (free) { c.claim(free.i); wantsLobby = !r.playing; }
+    }
     if (!r.playing || mySlot < 0) wantsLobby = false;
     if (playing && !r.playing) { if (view?.won !== undefined) lastWon = view.won; view = null; played = true; } // match over: back to the room, where any phone can start the rematch
     if (!playing && r.playing) { view = null; rematchWanted = false; wantsLobby = false; } // a new match: straight to the controller
@@ -95,7 +117,7 @@ function connect(code: string, name: string, resume = false) {
     renderLobby();
     sync();
   };
-  c.onFb = (d, buzz) => { if (net === c) feedback(d, buzz); };
+  c.onFb = (d, buzz, note) => { if (net === c) feedback(d, buzz, note); };
   c.onSig = (_from, d) => { if (net === c) link?.receive(d as Sig); };
   c.onError = (msg) => {
     if (net !== c) return;
@@ -107,7 +129,7 @@ function connect(code: string, name: string, resume = false) {
   c.onClose = () => {
     if (net !== c) return;
     if (c.room || lostAt) { reconnect(code, name); return; }
-    gone(`Can't reach the relay at ${RELAY}.`);
+    gone(`Can't reach the game. Check that this phone is on the internet (or the same Wi-Fi as the big screen) and try again.`);
   };
 }
 
@@ -120,10 +142,23 @@ function reconnect(code: string, name: string) {
   setTimeout(() => { if (lostAt) connect(code, name, true); }, wait);
 }
 
-function feedback(d: PadView, buzz?: number) {
+function feedback(d: PadView, buzz?: number, note?: string) {
   view = d;
   if (buzz) haptic(buzz);
+  if (note) showNote(note);
   renderPad();
+}
+
+/** a tip or message from the big screen for this player: a card across the top of the controller that fades on its own
+ *  (longer ones stay longer), so a phone player learns the game the way a keyboard player does from the screen's tips */
+let noteTimer: ReturnType<typeof setTimeout> | undefined;
+function showNote(text: string) {
+  const el = $('#note');
+  el.textContent = text;
+  el.hidden = false;
+  el.classList.remove('note-in'); void el.offsetWidth; el.classList.add('note-in');
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => { el.hidden = true; }, Math.min(9000, 2500 + text.length * 45));
 }
 
 /** open a direct link to this phone's screen if there is none (the phone offers, the screen answers) */
@@ -135,7 +170,7 @@ function ensureLink() {
   const l = new PadLink(true, r.ice, ++linkGen, (d) => net?.sig(d));
   link = l;
   l.onOpen = () => { if (link !== l) return; linkTries = 0; l.send({ t: 'p', b: mask, n: seq }); renderScreen(); };
-  l.onMessage = (m: PadMsg) => { if (link === l && m.t === 'fb') feedback(m.d, m.buzz); };
+  l.onMessage = (m: PadMsg) => { if (link === l && m.t === 'fb') feedback(m.d, m.buzz, m.note); };
   l.onClose = () => {
     if (link !== l) return;
     link = null; renderScreen();
@@ -295,8 +330,10 @@ attachAttackStick(atkZone, {
     const arrow = $('#actArrow'); arrow.hidden = !a;
     if (a) { arrow.style.transform = `rotate(${ARROW_DEG[a]}deg)`; haptic(4); }
   },
-  onFire: () => haptic(10),
+  // buzz once per press, not on every 84 ms repeat while held (the screen buzzes the attacks that really happen)
+  onFire: () => { const n = performance.now(); if (n - lastFire > 300) haptic(10); lastFire = n; },
 });
+let lastFire = 0;
 addEventListener('resize', parkAttack);
 parkAttack();
 
@@ -321,12 +358,27 @@ zone.addEventListener('pointermove', (e) => {
   if (d > R * 1.6) { const k = (d - R * 1.6) / d; ox += dx * k; oy += dy * k; base.style.left = `${ox}px`; base.style.top = `${oy}px`; dx -= dx * k; dy -= dy * k; }
   const kd = Math.min(R, Math.hypot(dx, dy)), a = Math.atan2(dy, dx);
   knob.style.transform = `translate(calc(-50% + ${Math.cos(a) * kd}px), calc(-50% + ${Math.sin(a) * kd}px))`;
-  let m = 0;
-  const ax = Math.abs(dx), ay = Math.abs(dy), dead = R * 0.3;
-  if (ax > dead && ax > ay * 0.45) m |= dx < 0 ? B.L : B.R;
-  if (ay > dead && ay > ax * 0.45) m |= dy < 0 ? B.U : B.D;
-  if (m !== stick) { stick = m; update(); if (m) haptic(4); }
+  const m = stickBits(dx, dy, stick);
+  if (m !== stick) { const was = stick; stick = m; update(); if (m && !was) haptic(4); }
 });
+/**
+ * Stick angle -> direction bits, with hysteresis so a thumb resting near a sector edge doesn't flicker. Up and Down need
+ * a steeper push for walkers (Down + Jump on a branch drops through it, Down holds you on a mushroom, Up enters a kiln):
+ * a run with the thumb a little low must stay a run. Flyers climb and dive on Up/Down, so they get them sooner.
+ */
+function stickBits(dx: number, dy: number, cur: number): number {
+  const ax = Math.abs(dx), ay = Math.abs(dy);
+  if (Math.hypot(dx, dy) < R * (cur ? 0.24 : 0.3)) return 0;
+  const flyer = ['matriarch', 'lance', 'flare'].includes(view?.form ?? net?.room?.slots[mySlot]?.role ?? 'glimmer');
+  const deg = (Math.atan2(ay, ax) * 180) / Math.PI; // 0 = sideways, 90 = straight up or down
+  const vOn = flyer ? 30 : 48, vOff = flyer ? 22 : 38;   // up/down sector, entering vs keeping
+  const hOn = 66, hOff = 72;                              // left/right sector
+  let m = 0;
+  const hadH = cur & (B.L | B.R), hadV = cur & (B.U | B.D);
+  if (deg < (hadH ? hOff : hOn)) m |= dx < 0 ? B.L : B.R;
+  if (deg > (hadV ? vOff : vOn)) m |= dy < 0 ? B.U : B.D;
+  return m;
+}
 const stickUp = (e: PointerEvent) => { if (e.pointerId !== stickId) return; stickId = -1; stick = 0; update(); parkStick(); };
 zone.addEventListener('pointerup', stickUp); zone.addEventListener('pointercancel', stickUp);
 addEventListener('resize', parkStick);
