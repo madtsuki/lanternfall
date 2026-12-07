@@ -1,5 +1,7 @@
 # Lanternfall
 
+![A purple Matriarch dives through the Night Garden while orange Embers fight back](docs/media/gameplay.gif)
+
 A deterministic TypeScript arcade game. How every game here is built: [AGENTS.md](AGENTS.md). This game's design: [docs/GDD.md](docs/GDD.md).
 
 ## Develop
