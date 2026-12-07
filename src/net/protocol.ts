@@ -29,6 +29,9 @@ export interface LobbySlot {
   mine?: boolean;
   /** the phone playing it (its relay id), so its screen can match a direct WebRTC link to the slot */
   pid?: number;
+  /** the wardrobe hat its player wears (src/client/cosmetics.ts), chosen on the device that claimed it: cosmetic only,
+   *  never in the sim or a match log */
+  hat?: string;
 }
 /** a STUN or TURN server for WebRTC, as RTCIceServer */
 export interface IceServer { urls: string | string[]; username?: string; credential?: string }
@@ -50,6 +53,7 @@ export type C2S =
   | { t: 'p'; b: number; n?: number }                                 // phone: the buttons held right now, on every change (n: sequence number)
   | { t: 'sig'; d: unknown; to?: number }                             // WebRTC signaling: a phone to its screen, or a screen to phone `to`
   | { t: 'fb'; s: number; d: PadView; buzz?: number; note?: string } // display -> the phone playing slot s (`note`: a tip or message for that player)
+  | { t: 'hat'; hat: string }                                         // the wardrobe hat for this device's players (a phone's, or a screen's own)
   | { t: 'leave' };
 
 /** server -> client */

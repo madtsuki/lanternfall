@@ -182,6 +182,7 @@ function bindMenu() {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-hat]'); if (!b) return;
     setOption('hat', b.dataset.hat!); renderWardrobe(); $<HTMLElement>(`[data-hat="${options.hat}"]`).focus();
     if (match) ren.cosmetics = hats(match.header.slots.length);
+    net?.hat(resolveHat(options.hat)); // a room's other screens show it too
   });
   // menu clicks: a soft tick forward, a lower one back
   document.addEventListener('click', (e) => {
@@ -270,8 +271,16 @@ function renderWardrobe() {
   $('#wardrobe').innerHTML = `<div class="grid grid-cols-2 gap-2 sm:grid-cols-3">${btn(SEASONAL, '📅', 'Seasonal', today.id === 'none' ? 'Nothing today' : `Today: ${today.name}`)}</div>`
     + groups.map((g) => `<h3 class="m-0 mt-1 text-xs font-bold tracking-wider text-mute uppercase">${g}</h3><div class="grid grid-cols-2 gap-2 sm:grid-cols-3">${WEARABLES.filter((w) => w.group === g).map((w) => btn(w.id, w.icon, w.name, w.note ?? '')).join('')}</div>`).join('');
 }
-/** this device's hat on each of its players (other screens and bots wear none) */
-const hats = (n: number) => { const hat = resolveHat(options.hat); return Array.from({ length: n }, (_, i) => locals.some((l) => l.slot === i) ? { hat, trail: 0 } : null); };
+/** each player's hat: this device's on its own players; in a room, every phone's and screen's players wear the hat
+ *  their device picked (the relay passes it along with the slots); bots wear none */
+const hats = (n: number) => {
+  const mine = resolveHat(options.hat), room = isOnline() ? net?.room : undefined;
+  return Array.from({ length: n }, (_, i) => {
+    const sl = room?.slots[i];
+    const hat = locals.some((l) => l.slot === i) ? mine : sl?.owner && sl.hat ? resolveHat(sl.hat) : null;
+    return hat ? { hat, trail: 0 } : null;
+  });
+};
 function showMenu() { syncFirstNight(); renderWardrobe(); $('#menu').hidden = false; $('#pause').hidden = true; $('#end').hidden = true; $('#hud').hidden = true; $('#lobby').hidden = true; syncMenu(); syncFrame(); }
 
 function act(a: string, btn?: HTMLButtonElement) {
@@ -302,13 +311,13 @@ function act(a: string, btn?: HTMLButtonElement) {
   if (a === 'firstNight') { ensureAudio(); startMatch('first'); }
   if (a === 'replay' || a === 'clip') startReplay(a === 'clip');
   if (a === 'replayStop') stopReplay();
-  if (a === 'host') { const n = netName(); if (n) connect().create(n, netSize, store.get('roomCode', '')); } // the relay keeps the last code if it is free
+  if (a === 'host') { const n = netName(); if (n) { const c = connect(); c.create(n, netSize, store.get('roomCode', '')); c.hat(resolveHat(options.hat)); } } // the relay keeps the last code if it is free
   if (a === 'join') {
     const n = netName(); const code = $<HTMLInputElement>('#netCode').value.trim().toUpperCase();
     if (!n) return; if (code.length !== 4) { netMsg('Room codes are 4 letters.'); return; }
     // a phone joins as a controller unless asked to be a screen of its own
     if (HANDHELD && !$<HTMLInputElement>('#netAsScreen').checked) { location.href = padLink(code); return; }
-    connect().join(code, n);
+    const c = connect(); c.join(code, n); c.hat(resolveHat(options.hat));
   }
   if (a === 'addPlayer') { const r = net?.room; seatName = `Player ${(r ? r.slots.filter((x) => x.mine && !x.phone).length : 0) + 1}`; renderRoom(); }
   if (a === 'watchOnly' && net?.room) { net.room.slots.forEach((x, i) => { if (x.mine) net!.claim(i); }); }
@@ -391,7 +400,7 @@ function begin(m: Game, cd: number) {
   ren.locals = locals.map((l) => l.slot);
   $('#toasts').innerHTML = '';
   tipsShown.clear(); padNote.clear(); stakesSeen.clear(); input.clearLatches();
-  // this device's hat goes on its players (the wardrobe is per device; phones and other screens show none)
+  // hats: this device's on its players, and in a room each phone's and screen's own (the wardrobe is per device)
   ren.cosmetics = hats(m.header.slots.length);
   guide?.close(); guide = null; ren.guide = null;
   if (!attract && locals.length && lastKind !== 'first') tip('role', roleTip(m, locals[0].slot)); // First Night's guide teaches instead
@@ -525,8 +534,11 @@ function hud() {
   $('#clock').textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
   const clockOf = (ticks: number) => `${Math.floor(ticks / 3600)}:${String(Math.floor(ticks / 60) % 60).padStart(2, '0')}`;
   const sub = s.tick >= w.tun.daybreak ? 'Overtime: the first team to pull ahead wins'
-    : s.tick >= w.tun.moonsetStart ? `Moonset: deposits count double · at ${clockOf(w.tun.daybreak)} the team furthest ahead wins` : isOnline() ? `Room ${net!.room?.code ?? ''} · phones can join any time` : watchingBots() && !filming ? `Watching · speed ×${speed}` : '';
-  $('#sub').textContent = s.cTeam >= 0 ? `${TEAM[s.cTeam] === 'dusk' ? 'Dusk' : 'Dawn'} constellation ${Math.ceil((holdFor(w, s.players, s.cTeam) - s.cT) / 60)}s` : sub;
+    : s.tick >= w.tun.moonsetStart ? `Moonset: deposits count double · at ${clockOf(w.tun.daybreak)} the team furthest ahead wins` : watchingBots() && !filming ? `Watching · speed ×${speed}` : '';
+  const subText = s.cTeam >= 0 ? `${TEAM[s.cTeam] === 'dusk' ? 'Dusk' : 'Dawn'} constellation ${Math.ceil((holdFor(w, s.players, s.cTeam) - s.cT) / 60)}s` : sub;
+  // in a room the code is always up there, as a badge: phones can join (and take over a bot) at any time
+  const code = isOnline() && !filming ? net!.room?.code : undefined;
+  $('#sub').innerHTML = (code ? `<span class="whitespace-nowrap">Join with code <b class="rounded-[.3cqw] bg-seed px-[.4cqw] font-display tracking-[.15em] text-deep">${esc(code)}</b></span>${subText ? ' · ' : ''}` : '') + esc(subText);
   document.querySelectorAll<HTMLElement>('#hud .side').forEach((el) => {
     const t = Number(el.dataset.team);
     el.querySelector('.wicks')!.innerHTML = Array.from({ length: wicksFor(w, s.players, t) }, (_, i) => `<img class="h-[1.95cqw] w-[1.3cqw]" src="ui/${i < s.wicks[t] ? 'wick_lit' : 'wick_out'}.svg" alt="">`).join('');
@@ -538,22 +550,12 @@ function hud() {
       race('constellation', p.constellation, `${s.stones.filter((x) => x.owner === t).length}/3`),
     ].join('');
   });
-  tvQr();
   if (ren.debug) {
     const ns = isOnline() ? session().stats : null;
     $('#debug').textContent = `v${BUILD_LABEL} · tick ${s.tick} hash ${hashState(s)}\n` + (ns ? `net: confirmed ${ns.confirmed} · rollbacks ${ns.rollbacks} (max ${ns.maxDepth}) · stalls ${ns.stalls} · ahead ${ns.advantage}\n` : '') + m.bots.map((b, i) => `${i} ${TEAM[s.players[i].team]} ${s.players[i].form} ${b ? `${b.p.id}: ${b.intent}` : 'HUMAN'}`).join('\n');
   }
 }
 
-/** a room's TV shows a small join code while any slot is still a bot, so people can scan in and take one over */
-function tvQr() {
-  const r = net?.room, el = $('#tvQr');
-  const show = isOnline() && !!r && r.slots.some((x) => !x.owner) && !filming;
-  el.hidden = !show;
-  if (!show) return;
-  const url = padLink(r!.code, r!.me.display, r!.lan), box = $('#tvQrCode');
-  if (box.dataset.url !== url) { box.innerHTML = renderSVG(url, { border: 0 }); box.dataset.url = url; box.querySelector('svg')?.setAttribute('class', 'size-full'); }
-}
 let bannerTimer = 0;
 function banner(text: string, ms = 0, small = '') {
   if (filming) return; // the film draws its own titles
@@ -880,6 +882,7 @@ function connect(): NetClient {
     if (!rematchWanted) netMsg('');
     if (r.host) store.set('roomCode', r.code); // host again later (or after the relay restarts) and the room gets this code back
     if (isOnline() && !session().ended) { roomPlayers(r); if (!$('#lobby').hidden) renderRoom(); } else renderRoom();
+    if (isOnline()) ren.cosmetics = hats(match!.header.slots.length); // a phone picked a hat, or someone took over a slot
     tryRematch();
   };
   c.onStart = (s, _mine, late) => {

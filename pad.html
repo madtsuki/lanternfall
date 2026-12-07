@@ -62,6 +62,12 @@
         <button type="button" data-arrange="shuffle" class="min-h-11 rounded-xl bg-white/10 px-3 text-sm font-bold disabled:opacity-45">Shuffle players</button>
       </div>
     </div>
+    <!-- wardrobe: a hat for this phone's firefly, shown on every screen in the room (src/pad/main.ts renderHats) -->
+    <details id="hatBox" class="rounded-xl bg-deep px-3 py-2">
+      <summary class="flex min-h-9 cursor-pointer list-none items-center gap-2 text-sm"><span class="text-mute">Your hat</span><span id="hatNow" class="min-w-0 flex-1 truncate font-bold"></span><span class="text-mute" aria-hidden="true">▾</span></summary>
+      <p class="m-0 mt-1 text-xs text-mute">Just for fun: it never changes how a match plays. Seasonal wears the holiday that fits today.</p>
+      <div id="hats" class="mt-2 flex flex-col gap-2"></div>
+    </details>
     <div class="dlg-actions [--dlg-bg:var(--color-night)]"><button id="start" class="btn btn-primary disabled:opacity-45" type="button">Start match</button></div>
     <p id="lobbyMsg" role="status" class="m-0 min-h-5 text-sm text-dawn"></p>
   </div>

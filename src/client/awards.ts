@@ -38,8 +38,23 @@ export function playerStats(log: LogLine[], slots: SlotSpec[]): PlayerStats[] {
     }
   }
   for (const s of riding.keys()) off(s, end);
-  for (const s of st) s.score = s.takedowns * 2 + s.queenTakedowns * 5 + s.deposits * 3 + s.stones * 4 + Math.floor(s.rideTicks / 300) + s.tugs * 2 + s.upgrades;
+  for (const s of st) s.score = scoreParts(s).reduce((a, p) => a + p.pts, 0);
   return st;
+}
+
+/** what the MVP score is made of, biggest first (zeros left out): the end screen spells it out so "points" means something */
+export function scoreParts(s: PlayerStats): { what: string; pts: number }[] {
+  const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+  const ride = Math.floor(s.rideTicks / 300); // a point per 5 s riding the beetle
+  return [
+    { what: n(s.takedowns, 'takedown', 'takedowns'), pts: s.takedowns * 2 },
+    { what: n(s.queenTakedowns, 'Matriarch snuffed', 'Matriarchs snuffed'), pts: s.queenTakedowns * 5 },
+    { what: n(s.deposits, 'seed home', 'seeds home'), pts: s.deposits * 3 },
+    { what: n(s.stones, 'moonstone lit', 'moonstones lit'), pts: s.stones * 4 },
+    { what: `${ride * 5} s riding`, pts: ride },
+    { what: n(s.tugs, 'rider tugged off', 'riders tugged off'), pts: s.tugs * 2 },
+    { what: n(s.upgrades, 'upgrade', 'upgrades'), pts: s.upgrades },
+  ].filter((p) => p.pts > 0).sort((a, b) => b.pts - a.pts);
 }
 
 /** awards for the end screen: the winning team's MVP first, then one fun award per player where they earned it */
@@ -47,13 +62,13 @@ export function awards(log: LogLine[], slots: SlotSpec[], winner: number): Award
   const st = playerStats(log, slots);
   const out: Award[] = [];
   const taken = new Set<number>();
-  const give = (title: string, icon: string, pool: PlayerStats[], val: (s: PlayerStats) => number, min: number, why: (v: number) => string) => {
+  const give = (title: string, icon: string, pool: PlayerStats[], val: (s: PlayerStats) => number, min: number, why: (v: number, s: PlayerStats) => string) => {
     const best = pool.filter((s) => !taken.has(s.slot) && val(s) >= min).sort((a, b) => val(b) - val(a) || a.slot - b.slot)[0];
     if (!best) return;
-    taken.add(best.slot); out.push({ slot: best.slot, title, icon, why: why(val(best)) });
+    taken.add(best.slot); out.push({ slot: best.slot, title, icon, why: why(val(best), best) });
   };
   const winners = st.filter((s) => s.team === winner);
-  give('MVP', '⭐', winners.length ? winners : st, (s) => s.score, 1, (v) => `${v} points`);
+  give('MVP', '⭐', winners.length ? winners : st, (s) => s.score, 1, (v, s) => `${v} points: ${scoreParts(s).map((p) => `${p.what} +${p.pts}`).join(' · ')}`);
   give('Giant Slayer', '⚔️', st.filter((s) => slots[s.slot].role !== 'matriarch'), (s) => s.queenTakedowns, 1, (v) => `snuffed ${v} wick${v === 1 ? '' : 's'}`);
   give('Seed Courier', '🌱', st, (s) => s.deposits, 3, (v) => `${v} seeds home`);
   give('Lamplighter', '🌙', st, (s) => s.stones, 2, (v) => `lit ${v} moonstones`);

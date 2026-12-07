@@ -11,6 +11,7 @@ import { isHandheld } from '../client/device';
 import { BUILD_LABEL, GIT_COMMIT } from '../version';
 import { haptic } from './haptics';
 import { attachAttackStick } from './aim-drag';
+import { WEARABLES, SEASONAL, resolveHat, wearable } from '../client/cosmetics';
 
 for (const el of document.querySelectorAll<HTMLElement>('.build-label')) { el.textContent = `v${BUILD_LABEL}`; el.title = `commit ${GIT_COMMIT}`; }
 
@@ -91,6 +92,7 @@ function connect(code: string, name: string, resume = false) {
   if (!resume) $('#joinMsg').textContent = 'Connecting…';
   // attach to the screen whose code was scanned (?d=), or the room's host screen
   c.join(code, name, 'phone', Number(qs.get('d')) || undefined, key);
+  c.hat(resolveHat(hatChoice()));
   let seatAsked = resume;
   c.onRoom = (r) => {
     if (net !== c) return;
@@ -237,6 +239,28 @@ $('#start').addEventListener('click', () => {
   goFullscreen();
   if (playing) { wantsLobby = false; sync(); } else net?.start();
 });
+
+// ------------------------------------------------------------------ wardrobe
+// the same hats as the game's wardrobe, saved in the same place (the game's options), so a phone that also plays the
+// game wears one hat everywhere. The relay passes it to every screen in the room with this phone's slot.
+const readOptions = (): Record<string, unknown> => { try { return JSON.parse(store.get('options') || '{}') as Record<string, unknown>; } catch { return {}; } };
+const hatChoice = () => { const h = readOptions().hat; return typeof h === 'string' ? h : SEASONAL; };
+function renderHats() {
+  const choice = hatChoice(), today = wearable(resolveHat(SEASONAL))!;
+  const now = choice === SEASONAL ? `Seasonal${today.id === 'none' ? '' : ` · ${today.icon} ${today.name}`}` : `${wearable(choice)?.icon ?? ''} ${wearable(choice)?.name ?? 'No hat'}`;
+  $('#hatNow').textContent = now;
+  const btn = (id: string, icon: string, label: string, sub: string) => `<button type="button" data-hat="${id}" aria-pressed="${choice === id}" class="flex min-h-12 items-center gap-2 rounded-xl border border-white/12 bg-night px-2 py-1 text-left text-sm font-bold leading-tight aria-pressed:border-seed aria-pressed:bg-seed/15"><span class="w-6 shrink-0 text-center text-xl" aria-hidden="true">${icon}</span><span class="min-w-0">${label}<small class="block truncate text-[11px] font-normal text-mute">${sub}</small></span></button>`;
+  const groups = [...new Set(WEARABLES.map((w) => w.group))];
+  $('#hats').innerHTML = `<div class="grid grid-cols-2 gap-2 sm:grid-cols-3">${btn(SEASONAL, '📅', 'Seasonal', today.id === 'none' ? 'Nothing today' : `Today: ${today.name}`)}</div>`
+    + groups.map((g) => `<b class="text-xs tracking-wider text-mute uppercase">${g}</b><div class="grid grid-cols-2 gap-2 sm:grid-cols-3">${WEARABLES.filter((w) => w.group === g).map((w) => btn(w.id, w.icon, w.name, w.note ?? '')).join('')}</div>`).join('');
+}
+$('#hats').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-hat]'); if (!b) return;
+  store.set('options', JSON.stringify({ ...readOptions(), hat: b.dataset.hat }));
+  renderHats(); haptic(8);
+  net?.hat(resolveHat(hatChoice()));
+});
+renderHats();
 
 // ------------------------------------------------------------------ controller
 const FORM: Record<string, [string, string, string]> = { // name, jump label, action label
