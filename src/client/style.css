@@ -52,10 +52,11 @@
     @variant short { @apply min-h-7 px-2.5 py-1 text-xs; }
   }
   & button[aria-pressed="true"] { @apply bg-ink text-deep; }
-  /* the mode picker always fits its card: a grid that wraps to as many rows as the width needs */
-  &[data-k="mode"], &[data-k="map"] { @apply grid w-full grid-cols-[repeat(auto-fit,minmax(7rem,1fr))]; }
-  &[data-k="map"] { @variant short { @apply grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))]; } }
-  &[data-k="mode"] button, &[data-k="map"] button { @apply leading-tight; }
+  /* the mode picker: five equal tiles (two lines each, so every tile is the same height whatever it says) */
+  &[data-k="mode"] { @apply grid w-full grid-cols-2 min-[440px]:grid-cols-3 sm:grid-cols-5 lg:grid-cols-3 xl:grid-cols-5; }
+  &[data-k="mode"] button { @apply flex min-h-14 flex-col items-center justify-center px-1.5 leading-tight; @variant short { @apply min-h-10; } }
+  &[data-k="mode"] button small { @apply block text-[11px] font-normal opacity-75; @variant short { @apply hidden; } }
+  &[data-k="mode"] button:last-child { @apply max-[439px]:col-span-2; }
   &[data-k="team"] button[data-v="0"][aria-pressed="true"] { @apply bg-dusk text-[#120a33]; }
   &[data-k="team"] button[data-v="1"][aria-pressed="true"] { @apply bg-dawn text-[#2a1300]; }
 }
@@ -63,6 +64,15 @@
   @apply rounded-2xl border border-white/12 bg-[#08121a]/90 backdrop-blur-md shadow-2xl;
 }
 
+/* the menu's live preview: the game frame itself, moved into the menu's preview card (src/client/main.ts syncFrame) */
+#frame.in-preview { width: 100% !important; aspect-ratio: 16 / 9 !important; border-radius: 0; box-shadow: none; }
+
+/* a tip card on the phone controller (src/pad/main.ts showNote) */
+.note-in { animation: note-in .25s ease-out; }
+@keyframes note-in { from { opacity: 0; transform: translate(-50%, -6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-toast { animation: none; }
+  .animate-toast, .note-in { animation: none; }
 }
+/* Options → Reduce motion (src/client/options.ts) does the same as the OS setting */
+:root.reduce-motion .animate-toast, :root.reduce-motion .note-in { animation: none; }

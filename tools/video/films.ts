@@ -8,7 +8,7 @@ import tuningJson from '../../data/tuning.json';
 
 const TUN = compileTuning(tuningJson);
 const secs = (ticks: number) => String(Math.round(ticks / 30) / 2);
-const N = { wicks: TUN.wicks, sockets: TUN.sockets, light: secs(TUN.stoneLight), hold: secs(TUN.stoneHold) };
+const N = { wicks: TUN.wicks, sockets: `${Math.round(TUN.socketsBase + TUN.socketsPer)}–${Math.round(TUN.socketsBase + 4 * TUN.socketsPer)}`, light: secs(TUN.stoneLight), hold: secs(TUN.stoneHold) }; // at 3v3; it scales with team size (holdFor)
 const URL = 'lanternfall.osbytes.io';
 const TEAM = ['Dusk', 'Dawn'], CLS = ['dusk', 'dawn'];
 

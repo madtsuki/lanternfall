@@ -4,13 +4,19 @@ import './style.css';
 import { Renderer, Asset } from './render';
 import { Input, Device, mountTouch } from './input';
 import { Sfx } from './audio';
+import { options, mountOptions, setOption } from './options';
+import { mountKeys } from './keys';
+import { FirstNight } from './firstnight';
+import { WEARABLES, SEASONAL, resolveHat, wearable } from './cosmetics';
+import { parseLog, Replayer } from '../net/replay';
+import { awards } from './awards';
 import { Match, lineup, SlotSpec, simBuild } from '../net/match';
 import { RollbackSession } from '../net/rollback';
 import { NetClient, uploadLog, RoomMsg } from '../net/online';
 import { PadLink, PadInbox, p2pSupported, type Sig } from '../net/p2p';
 /** a phone that has sent nothing for this long (it resends every 100 ms over its link, every 500 ms through the relay) is let go of: no stuck buttons */
 const PAD_SILENT_MS = 1500;
-import { B, TEAM, Ev, progress, hashState, Team, wicksFor, beetleAction } from '../sim/sim';
+import { B, TEAM, Ev, progress, hashState, Team, wicksFor, beetleAction, isDark, socketsFor, holdFor } from '../sim/sim';
 import { observeAscii } from '../sim/observe';
 import { renderSVG } from 'uqr';
 import type { PadView } from '../net/protocol';
@@ -24,13 +30,19 @@ const BASE = import.meta.env.BASE_URL;
 for (const el of document.querySelectorAll<HTMLElement>('.build-label')) { el.textContent = `v${BUILD_LABEL}`; el.title = `commit ${GIT_COMMIT}`; }
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 /** on-screen buttons only while a human is playing, never over menus */
-const syncTouch = () => { $('#touch').hidden = !(TOUCH && !attract && settings.mode !== 'watch' && $('#menu').hidden && $('#pause').hidden && $('#end').hidden && $('#lobby').hidden); };
+const syncTouch = () => { $('#touch').hidden = !(TOUCH && !attract && !watchingBots() && $('#menu').hidden && $('#pause').hidden && $('#end').hidden && $('#lobby').hidden); };
+type Kind = 'normal' | 'first';
+/** what the last match was, so Rematch repeats it */
+let lastKind: Kind = 'normal';
+/** a bots-only match from the Watch mode (First Night is always played, whatever the menu says) */
+const watchingBots = () => settings.mode === 'watch' && lastKind === 'normal' && !isOnline();
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T;
 const TICK_MS = 1000 / 60;
 const COUNTDOWN = 180;
 
-type Mode = 'solo' | 'couch' | 'room' | 'watch';
-interface Settings { mode: Mode; team: Team; role: 'glimmer' | 'matriarch'; size: number; tier: Tier; map: string; share: boolean }
+type Mode = 'solo' | 'couch' | 'coop' | 'room' | 'watch';
+/** `tier`: Dusk's bots, `tier2`: Dawn's (a handicap: give the side with the newer players stronger bots) */
+interface Settings { mode: Mode; team: Team; role: 'glimmer' | 'matriarch'; size: number; tier: Tier; tier2: Tier; map: string; share: boolean }
 const MAP_IDS = Object.keys(MAPS);
 /** the chosen map, or a seeded pick when the menu says Random */
 const mapFor = (choice: string, seed: number) => MAPS[choice] ? choice : MAP_IDS[seed % MAP_IDS.length];
@@ -43,7 +55,7 @@ const store = {
   set(k: string, v: unknown) { try { localStorage.setItem('lanternfall.' + k, JSON.stringify(v)); } catch { /* storage unavailable */ } },
 };
 
-const settings: Settings = { mode: 'solo', team: 0, role: 'glimmer', size: 4, tier: 'silver', map: DEFAULT_MAP, share: false, ...store.get<Partial<Settings>>('settings', {}) };
+const settings: Settings = { mode: 'solo', team: 0, role: 'glimmer', size: 4, tier: 'silver', tier2: 'silver', map: DEFAULT_MAP, share: false, ...store.get<Partial<Settings>>('settings', {}) };
 if ((settings.mode as string) === 'online' || (settings.mode as string) === 'party') settings.mode = 'room'; // older saves
 /** phones and tablets join rooms as controllers (pad.html) unless asked to be a screen */
 const HANDHELD = isHandheld();
@@ -77,6 +89,8 @@ let locals: Local[] = [];
 let phoneSlots = new Set<number>();
 const padHeld = new Map<number, number>(), padTap = new Map<number, number>();
 const padSent = new Map<number, string>(), padBuzz = new Map<number, number>();
+/** slot -> a tip or personal message waiting to go to that slot's phone with its next feedback */
+const padNote = new Map<number, string>();
 /** slot -> tick until which its phone shows 'Matriarch busy' after a ping she couldn't answer */
 const padBusy = new Map<number, number>();
 /** direct WebRTC links from phones attached to this screen, by the phone's relay id (src/net/p2p.ts); the relay is the fallback */
@@ -102,6 +116,8 @@ let audioReady = false;
 let sfxIds: string[] = [];
 /** dev only: tools/video drives the match one frame at a time (window.__film), so the wall clock and its timers stay out of it */
 let filming = false;
+/** First Night, the guided first match (src/client/firstnight.ts), while it runs */
+let guide: FirstNight | null = null;
 let filmEv: Ev[] = [];
 
 // ------------------------------------------------------------------ boot
@@ -121,20 +137,29 @@ async function boot() {
 function ensureAudio() {
   if (audioReady) { sfx.resume(); return; }
   audioReady = true;
-  void sfx.init(BASE, sfxIds);
+  void sfx.init(BASE, sfxIds).then(() => { if (!endShown) sfx.music?.start(); });
 }
 
 // ------------------------------------------------------------------ menus
 function bindMenu() {
-  document.querySelectorAll<HTMLElement>('.seg').forEach((seg) => {
+  document.querySelectorAll<HTMLElement>('.seg[data-k]').forEach((seg) => {
     const k = seg.dataset.k as keyof Settings;
     seg.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('button'); if (!b || b.disabled) return;
       const v = b.dataset.v!;
       (settings as unknown as Record<string, unknown>)[k] = k === 'size' || k === 'team' ? Number(v) : v;
       store.set('settings', settings); syncMenu();
-      if (k === 'map' && MAPS[v as string]) previewMap(v as string);
     });
+  });
+  // the map picker: step through the maps (the preview follows), or Random
+  document.querySelectorAll<HTMLButtonElement>('[data-mapstep]').forEach((b) => b.addEventListener('click', () => {
+    const cur = MAPS[settings.map] ? settings.map : match?.header.map ?? MAP_IDS[0];
+    settings.map = MAP_IDS[(MAP_IDS.indexOf(cur) + Number(b.dataset.mapstep) + MAP_IDS.length) % MAP_IDS.length];
+    store.set('settings', settings); previewMap(settings.map); syncMenu();
+  }));
+  $('#mapRandom').addEventListener('click', () => {
+    settings.map = MAPS[settings.map] ? 'random' : match?.header.map ?? MAP_IDS[0];
+    store.set('settings', settings); syncMenu();
   });
   $('#play').addEventListener('click', play);
   const share = $<HTMLInputElement>('#share');
@@ -151,13 +176,28 @@ function bindMenu() {
   });
   roomName.addEventListener('input', () => { menuName.value = roomName.value; });
   document.querySelectorAll<HTMLButtonElement>('[data-act]').forEach((b) => b.addEventListener('click', () => act(b.dataset.act!, b)));
+  mountOptions($('#optionsForm'));
+  mountKeys($('#keysForm'));
+  $('#wardrobe').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-hat]'); if (!b) return;
+    setOption('hat', b.dataset.hat!); renderWardrobe(); $<HTMLElement>(`[data-hat="${options.hat}"]`).focus();
+    if (match) ren.cosmetics = hats(match.header.slots.length);
+  });
+  // menu clicks: a soft tick forward, a lower one back
+  document.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button'); if (!b || b.disabled || !audioReady) return;
+    sfx.ui(['menu', 'lobbyBack', 'optionsClose', 'reportCancel', 'resume'].includes(b.dataset.act ?? '') ? 'ui_back' : 'ui_select');
+  });
   input.onKey = (code) => {
+    if (code === 'Escape' && rp) { stopReplay(); return; }
     if (code === 'Escape' && !$('#report').hidden) { closeReport(); return; }
+    if (code === 'Escape' && !$('#options').hidden) { act('optionsClose'); return; }
+    for (const id of ['rules', 'wardrobeDlg']) if (code === 'Escape' && !$('#' + id).hidden) { act(`close:${id}`); return; }
     if (code === 'Escape' && !$('#lobby').hidden && isOnline() && !session().ended) { act('resumeMatch'); return; }
     if (code === 'Escape' && match && !attract) { if (endShown) return; paused ? act('resume') : pause(); }
     if (code === 'F1') { ren.debug = !ren.debug; $('#debug').hidden = !ren.debug; }
     if (code === 'F8' && match && !attract && locals[0]) openReport();
-    if (settings.mode === 'watch' && !attract && ['Digit1', 'Digit2', 'Digit3'].includes(code)) { speed = [1, 2, 4][Number(code.slice(5)) - 1]; toast(`Speed ×${speed}`); }
+    if (watchingBots() && !attract && ['Digit1', 'Digit2', 'Digit3'].includes(code)) { speed = [1, 2, 4][Number(code.slice(5)) - 1]; toast(`Speed ×${speed}`); }
     if ((code === 'Enter' || code === 'Space') && !$('#menu').hidden && document.activeElement === document.body) play();
   };
   syncMenu();
@@ -166,7 +206,7 @@ function bindMenu() {
 function play() { ensureAudio(); settings.mode === 'room' ? openLobby() : startMatch(); }
 
 function syncMenu() {
-  document.querySelectorAll<HTMLElement>('.seg').forEach((seg) => {
+  document.querySelectorAll<HTMLElement>('.seg[data-k]').forEach((seg) => {
     const k = seg.dataset.k as keyof Settings;
     seg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(String(settings[k]) === b.dataset.v)));
   });
@@ -177,15 +217,36 @@ function syncMenu() {
     role: watch || settings.mode === 'room',
     size: settings.mode === 'room',
     tier: settings.mode === 'room',           // room bots are always silver
-    map: settings.mode === 'room',            // rooms pick their map in the lobby
+    tier2: settings.mode === 'room',
   };
   for (const k of Object.keys(off)) {
     const seg = $(`.seg[data-k=${k}]`);
     seg.querySelectorAll('button').forEach((b) => { b.disabled = off[k]; });
     seg.previousElementSibling?.classList.toggle('opacity-45', off[k]);
   }
-  $('#play').textContent = watch ? 'Watch' : settings.mode === 'couch' ? 'Play couch match' : settings.mode === 'room' ? 'Host or join a room' : 'Play';
-  onlineUi(settings.mode === 'room');
+  // the map: rooms pick theirs in the lobby; Random shows whichever map the preview happens to be on
+  const room = settings.mode === 'room', random = !MAPS[settings.map];
+  document.querySelectorAll<HTMLButtonElement>('[data-mapstep], #mapRandom').forEach((b) => { b.disabled = room; });
+  $('#mapRandom').setAttribute('aria-pressed', String(random));
+  const shown = random ? match?.header.map ?? MAP_IDS[0] : settings.map;
+  $('#mapTitle').textContent = room ? 'Rooms pick a map in the lobby' : random ? `Random map` : MAPS[shown]?.name ?? shown;
+  $('#mapBlurb').textContent = room ? '' : random ? `A new map every match · showing ${MAPS[shown]?.name ?? shown}` : MAP_BLURB[shown] ?? '';
+  $('#play').textContent = watch ? 'Watch' : settings.mode === 'couch' ? 'Play versus' : settings.mode === 'coop' ? 'Play co-op' : room ? 'Host or join a room' : 'Play';
+  onlineUi(room);
+}
+/** one line on what makes each map itself, under its name in the menu */
+const MAP_BLURB: Record<string, string> = {
+  night_garden: 'The open sky: no walls, and the screen edge is a lane',
+  hollow_oak: 'Three lanes: cross the trunk at the top or the floor',
+  firefly_steps: 'Staggered walls up to a moonstone tower',
+  rootfall: 'Drop down the well; roots roof the beetle lane',
+  toadstool_ring: 'Bounce over the centre wall on mushrooms',
+};
+/** while the menu is open the game frame sits in its preview card (smaller, beside the setup); otherwise full screen */
+function syncFrame() {
+  const f = $('#frame'), slot = $('#menuPreview'), inMenu = !$('#menu').hidden;
+  if (inMenu && f.parentElement !== slot) { slot.append(f); f.classList.add('in-preview'); }
+  else if (!inMenu && f.parentElement === slot) { $('#app').prepend(f); f.classList.remove('in-preview'); }
 }
 
 /** show [data-online] and hide [data-offline] elements, or the reverse */
@@ -194,7 +255,24 @@ function onlineUi(on: boolean) {
   document.querySelectorAll<HTMLElement>('[data-online]').forEach((el) => { el.hidden = !on; });
 }
 
-function showMenu() { $('#menu').hidden = false; $('#pause').hidden = true; $('#end').hidden = true; $('#hud').hidden = true; $('#lobby').hidden = true; syncMenu(); }
+/** first visit: First Night is the big button; afterwards it stays in the menu, smaller */
+function syncFirstNight() {
+  const done = store.get('firstNightDone', false), b = $('#firstNight');
+  b.classList.toggle('btn-primary', !done);
+  $('#play').classList.toggle('btn-primary', done);
+  b.innerHTML = `First Night<small class="block font-sans text-xs font-normal opacity-80 short:hidden">${done ? 'Replay the guided match' : 'New here? A guided first match'}</small>`;
+}
+/** the wardrobe: every hat, free to wear, on shelves by season; Seasonal says what it wears today */
+function renderWardrobe() {
+  const today = wearable(resolveHat(SEASONAL))!;
+  const btn = (id: string, icon: string, name: string, sub: string) => `<button type="button" data-hat="${id}" aria-pressed="${options.hat === id}" class="flex min-h-14 items-center gap-2 rounded-xl border border-white/12 bg-deep px-2.5 py-1.5 text-left text-sm font-bold leading-tight text-ink hover:bg-white/5 aria-pressed:border-seed aria-pressed:bg-seed/15 focus-visible:outline-2 focus-visible:outline-seed"><span class="w-6 shrink-0 text-center text-xl" aria-hidden="true">${icon}</span><span class="min-w-0">${name}<small class="block truncate text-[11px] font-normal text-mute">${sub}</small></span></button>`;
+  const groups = [...new Set(WEARABLES.map((w) => w.group))];
+  $('#wardrobe').innerHTML = `<div class="grid grid-cols-2 gap-2 sm:grid-cols-3">${btn(SEASONAL, '📅', 'Seasonal', today.id === 'none' ? 'Nothing today' : `Today: ${today.name}`)}</div>`
+    + groups.map((g) => `<h3 class="m-0 mt-1 text-xs font-bold tracking-wider text-mute uppercase">${g}</h3><div class="grid grid-cols-2 gap-2 sm:grid-cols-3">${WEARABLES.filter((w) => w.group === g).map((w) => btn(w.id, w.icon, w.name, w.note ?? '')).join('')}</div>`).join('');
+}
+/** this device's hat on each of its players (other screens and bots wear none) */
+const hats = (n: number) => { const hat = resolveHat(options.hat); return Array.from({ length: n }, (_, i) => locals.some((l) => l.slot === i) ? { hat, trail: 0 } : null); };
+function showMenu() { syncFirstNight(); renderWardrobe(); $('#menu').hidden = false; $('#pause').hidden = true; $('#end').hidden = true; $('#hud').hidden = true; $('#lobby').hidden = true; syncMenu(); syncFrame(); }
 
 function act(a: string, btn?: HTMLButtonElement) {
   if (a === 'resume') { paused = false; $('#pause').hidden = true; last = performance.now(); }
@@ -203,7 +281,7 @@ function act(a: string, btn?: HTMLButtonElement) {
     if (net && match === net.session) { // same room, same slots, same map: anyone can start it
       paused = false; rematchWanted = true; startAttract(net.room?.map); openLobby(); netMsg('Starting the rematch…'); tryRematch();
     }
-    else startMatch();
+    else startMatch(lastKind);
   }
   if (a === 'roomOpen' && net) {
     $('#pause').hidden = true; $('#end').hidden = true; paused = false;
@@ -215,7 +293,15 @@ function act(a: string, btn?: HTMLButtonElement) {
   if (a === 'shuffle') net?.arrange('shuffle');
   if (a === 'menu') { $('#pause').hidden = true; $('#end').hidden = true; paused = false; net?.close(); net = null; startAttract(); showMenu(); }
   if (a === 'report') openReport();
+  if (a === 'options') { ensureAudio(); const d = $('#options'); d.hidden = false; d.querySelector<HTMLElement>('input,button')?.focus(); }
+  if (a === 'optionsClose') { $('#options').hidden = true; document.querySelector<HTMLElement>('[data-act=options]:not([hidden])')?.focus(); }
   if (a === 'reportCancel') closeReport();
+  // simple dialogs (How to play, Wardrobe): open one over the menu, close it back to the button that opened it
+  if (a.startsWith('open:')) { const d = $('#' + a.slice(5)); d.hidden = false; d.querySelector<HTMLElement>('button')?.focus(); }
+  if (a.startsWith('close:')) { const id = a.slice(6); $('#' + id).hidden = true; document.querySelector<HTMLElement>(`[data-act="open:${id}"]`)?.focus(); }
+  if (a === 'firstNight') { ensureAudio(); startMatch('first'); }
+  if (a === 'replay' || a === 'clip') startReplay(a === 'clip');
+  if (a === 'replayStop') stopReplay();
   if (a === 'host') { const n = netName(); if (n) connect().create(n, netSize, store.get('roomCode', '')); } // the relay keeps the last code if it is free
   if (a === 'join') {
     const n = netName(); const code = $<HTMLInputElement>('#netCode').value.trim().toUpperCase();
@@ -242,7 +328,7 @@ function act(a: string, btn?: HTMLButtonElement) {
   }
 }
 
-function pause() { paused = true; $('#pause').hidden = false; resetButtons(); }
+function pause() { paused = true; $('#pause').hidden = false; resetButtons(); $<HTMLButtonElement>('[data-act=resume]').focus(); }
 function resetButtons() { document.querySelectorAll<HTMLButtonElement>('[data-act=copy]').forEach((b) => (b.textContent = 'Copy match log')); }
 
 // ------------------------------------------------------------------ matches
@@ -254,11 +340,18 @@ function startAttract(map?: string) {
   const seed = newSeed();
   const id = map && MAPS[map] ? map : MAPS[settings.map] ? settings.map : mapFor('random', seed);
   begin(Match.create(seed, lineup(seed, 5, [], ['silver', 'silver']), 'web', id), 0);
+  if (!$('#menu').hidden) syncMenu(); // Random: the title says which map the preview landed on
 }
 /** switch the background preview to `map` if the menus are showing another one */
 function previewMap(map: string) { if (attract && MAPS[map] && match?.header.map !== map) startAttract(map); }
 
-function startMatch() {
+
+/**
+ * `first`: First Night, the guided first match: a Dusk Glimmer at 3v3 on Night Garden, with gentle rival bots.
+ */
+function startMatch(kind: Kind = 'normal') {
+  lastKind = kind;
+  const first = kind === 'first';
   ren.labels = [];
   attract = false; endShown = false; paused = false; speed = 1;
   $('#menu').hidden = true; $('#end').hidden = true; $('#pause').hidden = true; $('#hud').hidden = false;
@@ -269,32 +362,84 @@ function startMatch() {
     humans.push({ team: settings.team, role: settings.role, device: 'kb1|pad0' });
     humans.push({ team: (1 - settings.team) as Team, role: settings.role, device: 'kb2|pad1' });
   }
-  const slots: SlotSpec[] = lineup(seed, settings.size, humans, [settings.tier, settings.tier]);
+  if (settings.mode === 'coop') {
+    // two players on one team against bots: the second takes the other role at 2v2 (one Glimmer slot), else a Glimmer
+    humans.push({ team: settings.team, role: settings.role, device: 'kb1|pad0' });
+    humans.push({ team: settings.team, role: settings.role === 'glimmer' && settings.size === 2 ? 'matriarch' : 'glimmer', device: 'kb2|pad1' });
+  }
+  if (first) humans.splice(0, humans.length, { team: 0, role: 'glimmer', device: 'kbAny|pad0|touch' });
+  const slots: SlotSpec[] = first ? lineup(seed, 3, humans, ['silver', 'bronze'])
+    : lineup(seed, settings.size, humans, [settings.tier, settings.tier2]);
+  if (first) for (const sl of slots) if (sl.kind === 'bot' && sl.team === 1) sl.bot = 'novice'; // rivals who play like newcomers
   locals = slots.map((s, slot) => ({ s, slot })).filter(({ s }) => s.kind === 'human').map(({ s, slot }) => ({ slot, devs: (s.device ?? 'kbAny').split('|') as Device[] }));
-  viewerTeam = settings.mode === 'solo' ? settings.team : -1;
-  begin(Match.create(seed, slots, 'web', mapFor(settings.map, seed)), COUNTDOWN);
+  viewerTeam = first ? 0 : settings.mode === 'solo' || settings.mode === 'coop' ? settings.team : -1;
+  begin(Match.create(seed, slots, 'web', first ? 'night_garden' : mapFor(settings.map, seed)), COUNTDOWN);
+  if (first) {
+    guide = new FirstNight($('#guide'), locals[0].slot, (finished) => {
+      if (!finished) sfx.play('kiln_claim', 0.8);
+      if (finished || guide!.step >= 6) { store.set('firstNightDone', true); syncFirstNight(); }
+    });
+  }
   store.set('lastSeed', seed);
 }
 
 function begin(m: Game, cd: number) {
+  if (rp) { rp.rec?.stop(); rp.stopAudio?.(); rp = null; ren.setCaption(''); $('#replayBar').hidden = true; } // a rematch started over a replay
   match = m; countdown = cd; acc = 0; last = performance.now(); endPending = false;
   onlineUi(isOnline());
   ren.setup(m.w, m.s);
   ren.locals = locals.map((l) => l.slot);
   $('#toasts').innerHTML = '';
-  tipsShown.clear();
-  const myRole = locals[0] ? m.header.slots[locals[0].slot].role : settings.role;
-  if (!attract && locals.length) tip('role', myRole === 'matriarch'
-    ? `You are the Matriarch: hold up or flap to fly, let go to float, Down to drop; action dives (push the attack stick, or hold a direction, to aim it). Touch kilns to claim them for your Glimmers. Lose ${wicksFor(m.w, m.s.players, m.s.players[locals[0].slot].team)} wicks and your team loses.`
-    : 'You are a Glimmer: grab seeds from pods, deposit at your hearth, ride the beetle to your gate, or stand on moonstones to light them.');
+  tipsShown.clear(); padNote.clear(); stakesSeen.clear(); input.clearLatches();
+  // this device's hat goes on its players (the wardrobe is per device; phones and other screens show none)
+  ren.cosmetics = hats(m.header.slots.length);
+  guide?.close(); guide = null; ren.guide = null;
+  if (!attract && locals.length && lastKind !== 'first') tip('role', roleTip(m, locals[0].slot)); // First Night's guide teaches instead
   banner('');
+  if (sfx.music) { sfx.music.fast = false; if (audioReady) sfx.music.start(); }
+}
+
+// ------------------------------------------------------------------ gamepad menus
+/** the open overlay, topmost first: a couch with only gamepads can drive every menu */
+const OVERLAYS = ['#replayBar', '#rules', '#wardrobeDlg', '#options', '#report', '#end', '#pause', '#lobby', '#menu'];
+let padMenuPrev = 0;
+function padMenus() {
+  const open = OVERLAYS.map((id) => $(id)).find((el) => el && !el.hidden);
+  const pads = [...(navigator.getGamepads?.() ?? [])].filter((g): g is Gamepad => !!g);
+  if (!open || !pads.length) { padMenuPrev = 0; return; }
+  let held = 0;
+  for (const g of pads) {
+    const b = (n: number) => !!g.buttons[n]?.pressed, ax = g.axes[0] ?? 0, ay = g.axes[1] ?? 0;
+    if (b(12) || ay < -0.6) held |= 1; if (b(13) || ay > 0.6) held |= 2;
+    if (b(14) || ax < -0.6) held |= 4; if (b(15) || ax > 0.6) held |= 8;
+    if (b(0)) held |= 16; if (b(1)) held |= 32;
+  }
+  const pressed = held & ~padMenuPrev; padMenuPrev = held;
+  if (!pressed) return;
+  const items = [...open.querySelectorAll<HTMLElement>('button, input, summary')].filter((el) => !(el as HTMLButtonElement).disabled && el.offsetParent !== null && !el.closest('[hidden]'));
+  if (!items.length) return;
+  const cur = items.indexOf(document.activeElement as HTMLElement);
+  // nothing focused yet: start on the main button (Play, Resume, Rematch...)
+  if (cur < 0) { const primary = items.find((el) => el.classList.contains('btn-primary')) ?? items[0]; primary.focus(); return; }
+  const focus = (i: number) => { const el = items[(i + items.length) % items.length]; el.focus(); el.scrollIntoView({ block: 'nearest' }); };
+  const range = document.activeElement instanceof HTMLInputElement && document.activeElement.type === 'range' ? document.activeElement : null;
+  if (range && pressed & 12) { range.value = String(Number(range.value) + (pressed & 8 ? 5 : -5)); range.dispatchEvent(new Event('input')); return; }
+  if (pressed & 5) focus(cur - 1);
+  else if (pressed & 10) focus(cur + 1);
+  else if (pressed & 16) items[cur].click();
+  else if (pressed & 32) input.onKey('Escape');
 }
 
 // ------------------------------------------------------------------ loop
 function frame(now: number) {
   requestAnimationFrame(frame);
+  syncFrame();
+  padMenus();
+  if (rp) { replayFrame(now); return; }
   if (!match || filming) return;
-  acc += Math.min(now - last, 250); last = now;
+  // Game speed (Options): offline matches can run slower than real time; the ticks are the same, only the clock stretches
+  const slow = !isOnline() && !attract && !watchingBots() ? options.speed : 1;
+  acc += Math.min(now - last, 250) * slow; last = now;
   // an online match never stops for a menu: the other players are still playing
   const hold = paused && !isOnline();
   let steps = hold ? 0 : Math.floor(acc / TICK_MS);
@@ -314,6 +459,12 @@ function frame(now: number) {
   }
   ren.draw(match.s, paused ? 1 : acc / TICK_MS, viewerTeam);
   hud();
+  if (sfx.music) {
+    // the music builds with the closest race; the menus' background match stays calm
+    const pr = progress(match.s, match.w);
+    sfx.music.intensity = attract ? 0.1 : Math.max(...pr.flatMap((p) => [p.snuff, p.harvest, p.procession, p.constellation]), match.s.cTeam >= 0 ? 0.9 : 0);
+    sfx.music.dark = isDark(match.s, match.w);
+  }
   syncTouch();
 }
 
@@ -333,14 +484,20 @@ function tick() {
   }
   ren.capture(m.s);
   const typing = !$('#report').hidden;
-  const masks = new Map(locals.map((l) => [l.slot, paused || typing ? 0 : input.read(l.devs)]));
+  const masks = new Map(locals.map((l) => {
+    let mk = paused || typing ? 0 : input.read(l.devs);
+    if (options.toggleHold) { const p = m.s.players[l.slot]; mk = input.toggle(l.slot, mk, p.form === 'glimmer' || p.form === 'gossamer', p.onGround); }
+    return [l.slot, mk];
+  }));
   input.endTick();
   const ev = m.tick((slot) => masks.get(slot) ?? (phoneSlots.has(slot) ? padMask(slot) : 0));
   if (filming) filmEv.push(...ev);
   if (!catching) ren.events(ev, m.s);
+  if (guide) { guide.events(ev); ren.guide = guide.target(m.s, m.w); }
   if (online && phoneSlots.size) padFeedback(ev);
   if (!attract && !catching) {
-    sfx.events(ev, new Set(locals.map((l) => l.slot)), viewerTeam < 0 ? null : m.s.winner === viewerTeam);
+    sfx.events(ev, new Set([...locals.map((l) => l.slot), ...phoneSlots]), viewerTeam < 0 ? null : m.s.winner === viewerTeam, m.s, socketsFor(m.w, m.s.players, 0));
+    stakes();
     narrate(ev);
     tipsForTick();
   }
@@ -368,25 +525,35 @@ function hud() {
   $('#clock').textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
   const clockOf = (ticks: number) => `${Math.floor(ticks / 3600)}:${String(Math.floor(ticks / 60) % 60).padStart(2, '0')}`;
   const sub = s.tick >= w.tun.daybreak ? 'Overtime: the first team to pull ahead wins'
-    : s.tick >= w.tun.moonsetStart ? `Moonset: deposits count double · at ${clockOf(w.tun.daybreak)} the team furthest ahead wins` : isOnline() ? `Room ${net!.room?.code ?? ''} · phones can join any time` : settings.mode === 'watch' && !filming ? `Watching · speed ×${speed}` : '';
-  $('#sub').textContent = s.cTeam >= 0 ? `${TEAM[s.cTeam] === 'dusk' ? 'Dusk' : 'Dawn'} constellation ${Math.ceil((w.tun.stoneHold - s.cT) / 60)}s` : sub;
+    : s.tick >= w.tun.moonsetStart ? `Moonset: deposits count double · at ${clockOf(w.tun.daybreak)} the team furthest ahead wins` : isOnline() ? `Room ${net!.room?.code ?? ''} · phones can join any time` : watchingBots() && !filming ? `Watching · speed ×${speed}` : '';
+  $('#sub').textContent = s.cTeam >= 0 ? `${TEAM[s.cTeam] === 'dusk' ? 'Dusk' : 'Dawn'} constellation ${Math.ceil((holdFor(w, s.players, s.cTeam) - s.cT) / 60)}s` : sub;
   document.querySelectorAll<HTMLElement>('#hud .side').forEach((el) => {
     const t = Number(el.dataset.team);
     el.querySelector('.wicks')!.innerHTML = Array.from({ length: wicksFor(w, s.players, t) }, (_, i) => `<img class="h-[1.95cqw] w-[1.3cqw]" src="ui/${i < s.wicks[t] ? 'wick_lit' : 'wick_out'}.svg" alt="">`).join('');
     const p = pr[t];
     const race = (k: keyof typeof ICON, v: number, label: string) => `<span class="flex items-center gap-[.3cqw] whitespace-nowrap font-display text-[clamp(9px,1.15cqw,17px)] font-semibold${v >= 0.75 ? ' text-seed' : ''}" title="${k}"><img class="size-[1.6cqw] opacity-90" src="${ICON[k]}" alt="${k}"><span class="h-[.55cqw] w-[4.2cqw] overflow-hidden rounded-full bg-[#1b2d36] @max-3xl:hidden"><i class="block h-full" style="width:${Math.round(v * 100)}%;background:${COLORS[t]}"></i></span>${label}</span>`;
     el.querySelector('.races')!.innerHTML = [
-      race('harvest', p.harvest, `${s.hearth[t]}/${w.tun.sockets}`),
+      race('harvest', p.harvest, `${s.hearth[t]}/${socketsFor(w, s.players, t)}`),
       race('procession', p.procession, `${Math.round(p.procession * 100)}%`),
       race('constellation', p.constellation, `${s.stones.filter((x) => x.owner === t).length}/3`),
     ].join('');
   });
+  tvQr();
   if (ren.debug) {
     const ns = isOnline() ? session().stats : null;
     $('#debug').textContent = `v${BUILD_LABEL} · tick ${s.tick} hash ${hashState(s)}\n` + (ns ? `net: confirmed ${ns.confirmed} · rollbacks ${ns.rollbacks} (max ${ns.maxDepth}) · stalls ${ns.stalls} · ahead ${ns.advantage}\n` : '') + m.bots.map((b, i) => `${i} ${TEAM[s.players[i].team]} ${s.players[i].form} ${b ? `${b.p.id}: ${b.intent}` : 'HUMAN'}`).join('\n');
   }
 }
 
+/** a room's TV shows a small join code while any slot is still a bot, so people can scan in and take one over */
+function tvQr() {
+  const r = net?.room, el = $('#tvQr');
+  const show = isOnline() && !!r && r.slots.some((x) => !x.owner) && !filming;
+  el.hidden = !show;
+  if (!show) return;
+  const url = padLink(r!.code, r!.me.display, r!.lan), box = $('#tvQrCode');
+  if (box.dataset.url !== url) { box.innerHTML = renderSVG(url, { border: 0 }); box.dataset.url = url; box.querySelector('svg')?.setAttribute('class', 'size-full'); }
+}
 let bannerTimer = 0;
 function banner(text: string, ms = 0, small = '') {
   if (filming) return; // the film draws its own titles
@@ -399,18 +566,21 @@ function banner(text: string, ms = 0, small = '') {
 function toast(text: string, team = -1) {
   if (filming) return; // timed by the wall clock; the film draws its own feed
   const t = document.createElement('div');
-  t.className = `max-w-full truncate rounded-full bg-[#040a10]/75 px-[1cqw] py-[.15cqw] font-display text-[clamp(9px,.95cqw,15px)] font-semibold animate-toast ${team === 0 ? 'text-dusk' : team === 1 ? 'text-dawn' : 'text-ink'}`; t.textContent = text;
+  t.className = `max-w-full truncate rounded-full bg-[#040a10]/75 px-[1cqw] py-[.15cqw] font-display text-[clamp(calc(10px*var(--ui,1)),calc(1.05cqw*var(--ui,1)),calc(17px*var(--ui,1)))] font-semibold animate-toast ${team === 0 ? 'text-dusk' : team === 1 ? 'text-dawn' : 'text-ink'}`; t.textContent = text;
   const box = $('#toasts'); box.prepend(t);
   while (box.children.length > 3) box.lastElementChild!.remove();
   setTimeout(() => t.remove(), 3300);
 }
 /** One-time explanations for the local player, shown in the same feed but wrapped and kept longer. */
 const tipsShown = new Set<string>();
-function tip(key: string, text: string) {
-  if (tipsShown.has(key) || settings.mode === 'watch') return;
+/** `slot`: the player it is for. A phone player gets it on their phone (once per player); everyone at this screen shares the screen's feed. */
+function tip(key: string, text: string, slot = -1) {
+  if (watchingBots()) return;
+  if (phoneSlots.has(slot)) { if (!tipsShown.has(`${slot}:${key}`)) { tipsShown.add(`${slot}:${key}`); padNote.set(slot, text); } return; }
+  if (tipsShown.has(key)) return;
   tipsShown.add(key);
   const t = document.createElement('div');
-  t.className = 'max-w-full rounded-2xl border border-seed/40 bg-[#040a10]/85 px-[1cqw] py-[.3cqw] text-center font-sans text-[clamp(10px,.95cqw,15px)] leading-snug text-ink animate-[toast_7s_ease_forwards]';
+  t.className = 'max-w-full rounded-2xl border border-seed/40 bg-[#040a10]/85 px-[1cqw] py-[.3cqw] text-center font-sans text-[clamp(calc(10px*var(--ui,1)),calc(1cqw*var(--ui,1)),calc(16px*var(--ui,1)))] leading-snug text-ink animate-[toast_7s_ease_forwards]';
   t.textContent = text;
   const box = $('#toasts'); box.prepend(t);
   while (box.children.length > 3) box.lastElementChild!.remove();
@@ -421,51 +591,88 @@ const secs = (ticks: number) => String(Math.round(ticks / 30) / 2);
 /** the rules text in the menu quotes tuning numbers: fill them from data/tuning.json so they never drift */
 function fillRuleNumbers() {
   const t = compileTuning(tuningJson);
-  const v: Record<string, string> = { wicks: String(t.wicks), bigWicks: String(t.bigWicks), bigTeam: `${t.bigTeam}v${t.bigTeam}`, sockets: String(t.sockets), light: secs(t.stoneLight), hold: secs(t.stoneHold),
+  const v: Record<string, string> = { wicks: String(t.wicks), bigWicks: String(t.bigWicks), bigTeam: `${t.bigTeam}v${t.bigTeam}`, midWicks: String(t.midWicks), midTeam: `${t.midTeam}v${t.midTeam}`, sockets: `${Math.round(t.socketsBase + t.socketsPer)}–${Math.round(t.socketsBase + 4 * t.socketsPer)}`, light: secs(t.stoneLight), hold: `${secs(t.stoneHold - 2 * t.stoneHoldLess)}–${secs(t.stoneHold + t.stoneHoldLess)}`,
     moonset: `${Math.floor(t.moonsetStart / 3600)}:${String(Math.floor(t.moonsetStart / 60) % 60).padStart(2, '0')}`, daybreak: `${Math.floor(t.daybreak / 3600)}:${String(Math.floor(t.daybreak / 60) % 60).padStart(2, '0')}` };
   document.querySelectorAll<HTMLElement>('[data-tun]').forEach((el) => { el.textContent = v[el.dataset.tun!] ?? el.textContent; });
 }
 fillRuleNumbers();
+function roleTip(m: Game, slot: number) {
+  return m.header.slots[slot].role === 'matriarch'
+    ? `You are the Matriarch: hold up or flap to fly, let go to float, Down to drop; action dives (push the attack stick, or hold a direction, to aim it). Touch kilns to claim them for your Glimmers. Lose ${wicksFor(m.w, m.s.players, m.s.players[slot].team)} wicks and your team loses.`
+    : 'You are a Glimmer: grab seeds from pods, deposit at your hearth, ride the beetle to your gate, or stand on moonstones to light them.';
+}
 function tipsForTick() {
   const m = match!; const s = m.s;
-  for (const l of locals) {
-    const p = s.players[l.slot]; if (!p.alive) continue;
+  for (const slot of [...locals.map((l) => l.slot), ...phoneSlots]) {
+    const p = s.players[slot]; if (!p.alive) continue;
+    if (phoneSlots.has(slot)) tip('role', roleTip(m, slot), slot);
     const onStone = s.stones.some((st) => st.progTeam === p.team && st.prog > 0 && Math.abs(st.x - p.x) < 40 * 256 && Math.abs(st.y - p.y) < 30 * 256);
-    if (onStone) tip('stone', `Lighting a moonstone: stay on it for ${secs(m.w.tun.stoneLight)} seconds. Light all three and hold them for ${secs(m.w.tun.stoneHold)} seconds to win (constellation).`);
-    if (p.carrying) tip('seed', `Got a seed! Bring it to your hearth (${m.w.tun.sockets} fill it and win), or stand still at a kiln your Matriarch claimed to become an Ember.`);
-    if (p.riding) tip('ride', 'Riding the beetle: it carries you toward your gate (getting there wins). Press Jump to hop off.');
+    if (onStone) tip('stone', `Lighting a moonstone: stay on it for ${secs(m.w.tun.stoneLight)} seconds. Light all three and hold them for ${secs(holdFor(m.w, s.players, p.team))} seconds to win (constellation).`, slot);
+    if (p.carrying) tip('seed', `Got a seed! Bring it to your hearth (${socketsFor(m.w, s.players, p.team)} fill it and win), or stand still at a kiln your Matriarch claimed to become an Ember.`, slot);
+    if (p.riding) tip('ride', 'Riding the beetle: it carries you toward your gate (getting there wins). Press Jump to hop off.', slot);
   }
 }
 const NAME = ['Dusk', 'Dawn'];
+/**
+ * "They're about to win!": the moment a race nears its finish the whole room hears it, sees it, and the phones of the
+ * team about to lose buzz. This is how new players learn the four races matter (and how comebacks start).
+ */
+const stakesSeen = new Set<string>();
+function stakes() {
+  const m = match!, s = m.s, w = m.w;
+  if (s.winner >= 0) return;
+  for (const t of [0, 1] as const) {
+    const foe = 1 - t, who = NAME[t];
+    const raise = (key: string, title: string, small: string) => {
+      if (stakesSeen.has(key)) return;
+      stakesSeen.add(key);
+      banner(`<span style="color:${COLORS[t]}">${title}</span>`, 2600, small);
+      sfx.play('alert', 0.8);
+      sfx.music?.duck(0.55, 0.6);
+      for (const i of phoneSlots) if (s.players[i].team === foe) padBuzz.set(i, Math.max(padBuzz.get(i) ?? 0, 160));
+    };
+    const full = socketsFor(w, s.players, t);
+    if (s.hearth[t] >= full - 5) raise(`h${t}`, `${who} hearth nearly full!`, `${full - s.hearth[t]} seeds to go: stop their carriers`);
+    const proc = progress(s, w)[t].procession;
+    if (proc >= 0.8 && s.beetle.rider >= 0 && s.players[s.beetle.rider].team === t) raise(`p${t}`, `${who} beetle nears the gate!`, 'Hold Down on it to pull the rider off');
+    if (s.wicks[foe] === 1) raise(`s${t}`, `${NAME[foe]} Matriarch on her last wick!`, `One more dive and ${who} wins`);
+    if (s.cTeam === t) raise(`c${t}`, `${who} holds all three moonstones!`, `Stand on one for ${secs(w.tun.stoneLight)} s to break it`);
+    else stakesSeen.delete(`c${t}`); // a constellation can be broken and rebuilt: warn every time
+  }
+}
 const BUSY: Record<string, string> = { down: 'taken out', answering: 'answering another call', diving: 'mid-dive', dueling: 'fighting the rival Matriarch' };
 const this_name = (slot: number) => ren.labels[slot] ?? `A ${NAME[match!.s.players[slot].team]} ${match!.s.players[slot].form === 'glimmer' ? 'Glimmer' : match!.s.players[slot].form === 'gossamer' ? 'Gossamer' : 'Ember'}`;
+const CAUSE: Record<string, string> = { dive: 'a Matriarch dive', lance: 'a Lance thrust', flare: 'a Flare bolt', tug: 'a beetle tug' };
 const KILN = { lance: 'Lance kiln', flare: 'Flare kiln', gossamer: 'Gossamer kiln' };
 function narrate(ev: Ev[]) {
   const s = match!.s;
-  const you = (slot: number) => locals.some((l) => l.slot === slot);
+  const you = (slot: number) => locals.some((l) => l.slot === slot) || phoneSlots.has(slot);
+  /** a message for one player: on their phone if they play on one, else in this screen's feed */
+  const say = (slot: number, text: string, team = -1) => { if (phoneSlots.has(slot)) padNote.set(slot, text); else toast(text, team); };
   for (const e of ev) {
     const team = (slot: number) => s.players[slot].team;
     switch (e.e) {
       case 'kiln_claimed': toast(`${e.team === 'dusk' ? 'Dusk' : 'Dawn'} claimed the ${KILN[s.kilns[e.kiln as number].type]}`, e.team === 'dusk' ? 0 : 1); break;
-      case 'whiff': if (you(e.slot as number)) tip('whiff', 'Missed dive: until you can dive again you have no answer, and any dive from the rival Matriarch lands. Land your dives or keep your distance.'); break;
+      case 'whiff': if (you(e.slot as number)) tip('whiff', 'Missed dive: until you can dive again you have no answer, and any dive from the rival Matriarch lands. Land your dives or keep your distance.', e.slot as number); break;
       case 'stone_lit': toast(`${e.team === 'dusk' ? 'Dusk' : 'Dawn'} lit a moonstone`, e.team === 'dusk' ? 0 : 1); break;
       case 'wick_lost': toast(`${e.team === 'dusk' ? 'Dusk' : 'Dawn'} Matriarch snuffed: ${e.left} wick${e.left === 1 ? '' : 's'} left`, e.team === 'dusk' ? 0 : 1); break;
-      case 'beetle_mount': toast(`${NAME[team(e.slot as number)]} rides the beetle${you(e.slot as number) ? ' (you)' : ''}`, team(e.slot as number)); break;
+      case 'beetle_mount': toast(`${NAME[team(e.slot as number)]} rides the beetle${locals.some((l) => l.slot === e.slot) ? ' (you)' : ''}`, team(e.slot as number)); break;
       case 'transform': if (you(e.slot as number)) {
-        if (e.form === 'gossamer') tip('gossamer', 'Gossamer: you run faster and still carry seeds. Take a seed to a Lance or Flare kiln to add a weapon and keep the speed.');
-        else if (e.swift && tipsShown.has('ember')) tip('swift-ember', 'Swift Ember: weapon and speed stacked.');
-        else tip('ember', `${e.form === 'lance' ? 'Lance' : 'Flare'} Ember: you fly and fight. You can still grab seeds: bring them home, or spend one at a kiln for speed or the other weapon (you fly slower while carrying, but can still fight). Hold Down on the beetle to ride it, and hover over a moonstone to light it.${e.swift ? ' You kept your speed.' : ''} Taken out, you start over as a Glimmer.`);
+        const sl = e.slot as number, seen = (k: string) => tipsShown.has(k) || tipsShown.has(`${sl}:${k}`);
+        if (e.form === 'gossamer') tip('gossamer', 'Gossamer: you run faster and still carry seeds. Take a seed to a Lance or Flare kiln to add a weapon and keep the speed.', sl);
+        else if (e.swift && seen('ember')) tip('swift-ember', 'Swift Ember: weapon and speed stacked.', sl);
+        else tip('ember', `${e.form === 'lance' ? 'Lance' : 'Flare'} Ember: you fly and fight. You can still grab seeds: bring them home, or spend one at a kiln for speed or the other weapon (you fly slower while carrying, but can still fight). Hold Down on the beetle to ride it, and hover over a moonstone to light it.${e.swift ? ' You kept your speed.' : ''} Taken out, you start over as a Glimmer.`, sl);
       } break;
-      case 'kill': if (you(e.victim as number)) toast(`You were taken out by ${e.cause}`); break;
+      case 'kill': if (you(e.victim as number)) say(e.victim as number, `You were taken out by ${CAUSE[e.cause as string] ?? e.cause}`); break;
       case 'moonset': banner('Moonset', 2200, 'Deposits count double, the beetle hurries'); break;
       case 'overtime': banner('Overtime', 2200, 'Dead even at daybreak: the first team to pull ahead wins'); break;
       case 'ping': {
         const sl = e.slot as number, tm = team(sl);
         const queenIsYou = s.players.some((q) => q.team === tm && q.form === 'matriarch' && you(q.slot));
-        if (you(sl)) toast(e.busy ? `Pinged, but your Matriarch is busy (${BUSY[e.busy as string] ?? e.busy})` : e.auto ? 'Called your Matriarch to claim this kiln' : 'Pinged your Matriarch', tm);
+        if (you(sl)) say(sl, e.busy ? `Pinged, but your Matriarch is busy (${BUSY[e.busy as string] ?? e.busy})` : e.auto ? 'Called your Matriarch to claim this kiln' : 'Pinged your Matriarch', tm);
         else if (queenIsYou) toast(e.auto ? `${this_name(sl)} is waiting at a kiln for you to claim` : `${this_name(sl)} needs you`, tm);
       } break;
-      case 'ping_end': if (you(e.slot as number) && e.why === 'expired') toast('Your ping ran out', team(e.slot as number)); break;
+      case 'ping_end': if (you(e.slot as number) && e.why === 'expired') say(e.slot as number, 'Your ping ran out', team(e.slot as number)); break;
       case 'report': if (you(e.slot as number)) toast(`Report marked at ${Math.floor(s.tick / 3600)}:${String(Math.floor(s.tick / 60) % 60).padStart(2, '0')} in the match log.`); break;
     }
   }
@@ -473,7 +680,7 @@ function narrate(ev: Ev[]) {
 
 function showEnd() {
   const m = match!; const s = m.s;
-  endShown = true;
+  endShown = true; banner(''); guide?.close();
   const win = s.winner as Team;
   const how: Record<string, string> = { snuff: 'snuffed the rival Matriarch', harvest: 'filled their hearth', procession: 'rode the beetle home', constellation: 'held every moonstone',
     daybreak: s.endTick >= m.w.tun.daybreak + m.w.tun.overtime ? 'won the coin toss after a dead-even overtime' : s.endTick > m.w.tun.daybreak ? 'pulled ahead in overtime' : 'was furthest ahead at daybreak' };
@@ -490,10 +697,81 @@ function showEnd() {
     <tr><th>Seeds deposited</th><td>${deps[0]}</td><td>${deps[1]}</td></tr>
     <tr><th>Moonstones lit</th><td>${stones[0]}</td><td>${stones[1]}</td></tr>
     <tr><th>Wicks left</th><td>${s.wicks[0]}</td><td>${s.wicks[1]}</td></tr>`;
+  // awards: everyone who earned one gets a line, MVP first (from the log's events: src/client/awards.ts)
+  const mineSlots = new Set([...locals.map((l) => l.slot), ...phoneSlots]);
+  const nameOf = (slot: number) => {
+    const sl = m.header.slots[slot], p = s.players[slot];
+    const base = ren.labels[slot] ?? `${NAME[p.team]} ${sl.role === 'matriarch' ? 'Matriarch' : `Glimmer ${p.idx + 1}`}`;
+    return locals.some((l) => l.slot === slot) && !ren.labels[slot] ? `${base} (you)` : base;
+  };
+  const list = awards(m.log, m.header.slots, win);
+  $('#endAwards').innerHTML = list.map((a) =>
+    `<li class="flex items-center gap-2 rounded-xl bg-deep px-3 py-1.5 text-left${mineSlots.has(a.slot) ? ' ring-2 ring-seed/70' : ''}"><span class="text-xl" aria-hidden="true">${a.icon}</span><span class="min-w-0 flex-1"><b class="font-display text-ink">${a.title}</b> <span style="color:${COLORS[s.players[a.slot].team]}">${esc(nameOf(a.slot))}</span><small class="block text-mute">${a.why}</small></span></li>`).join('');
   resetButtons();
   $('#lobby').hidden = true; // the match may end while this screen has the room open over it
   $('#endNote').textContent = isOnline() ? 'Rematch starts again with the same map and positions, for everyone in the room.' : '';
   $('#end').hidden = false;
+  $<HTMLButtonElement>('#end [data-act=restart]').focus({ preventScroll: true });
+}
+
+// ------------------------------------------------------------------ instant replay and clips
+/** the last seconds of the finished match, rebuilt from its log (inputs only, so it is exact), the finish in slow motion */
+let rp: { r: Replayer; end: number; acc: number; last: number; hold: number; rec: MediaRecorder | null; chunks: Blob[]; stopAudio?: () => void } | null = null;
+const REPLAY_TICKS = 60 * 8;
+function startReplay(record: boolean) {
+  const m = match; if (!m || rp) return;
+  const r = new Replayer(parseLog(m.ndjson()));
+  const end = m.s.endTick || m.s.tick;
+  r.seek(Math.max(0, end - REPLAY_TICKS));
+  ren.setup(r.w, r.s); ren.locals = locals.map((l) => l.slot);
+  const win = m.s.winner;
+  ren.setCaption(win >= 0 ? `Replay · ${NAME[win]} wins by ${m.s.winBy}` : 'Replay');
+  $('#end').hidden = true; $('#hud').hidden = true; $('#replayBar').hidden = false;
+  let rec: MediaRecorder | null = null; const chunks: Blob[] = []; let stopAudio: (() => void) | undefined;
+  if (record && typeof MediaRecorder !== 'undefined') {
+    const type = ['video/webm;codecs=vp9', 'video/webm', 'video/mp4'].find((t) => MediaRecorder.isTypeSupported(t));
+    const stream = (ren.app.canvas as HTMLCanvasElement).captureStream(60);
+    const a = sfx.capture(); if (a) { for (const t of a.stream.getAudioTracks()) stream.addTrack(t); stopAudio = a.stop; }
+    try { rec = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 6e6 } : undefined); rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); }; rec.start(250); } catch { rec = null; }
+  }
+  $('#replayMsg').textContent = rec ? 'Recording a clip…' : record ? 'This browser can’t record clips; showing the replay' : 'Instant replay';
+  rp = { r, end, acc: 0, last: performance.now(), hold: 0, rec, chunks, stopAudio };
+}
+function replayFrame(now: number) {
+  const p = rp!;
+  const slowmo = p.r.s.tick >= p.end - 90 && !options.reduceMotion; // the last second and a half at a third of the speed
+  p.acc += Math.min(now - p.last, 250) * (slowmo ? 0.35 : 1); p.last = now;
+  while (p.acc >= TICK_MS) {
+    p.acc -= TICK_MS;
+    if (p.r.s.winner >= 0 || p.r.s.tick >= p.end) { p.hold++; continue; }
+    ren.capture(p.r.s);
+    const ev = p.r.stepOnce();
+    ren.events(ev, p.r.s);
+    if (audioReady) sfx.events(ev.filter((e) => e.e !== 'win'), new Set(locals.map((l) => l.slot)), null, p.r.s, socketsFor(p.r.w, p.r.s.players, 0));
+  }
+  ren.draw(p.r.s, p.acc / TICK_MS, viewerTeam);
+  if (p.hold > 100) stopReplay();
+}
+function stopReplay() {
+  const p = rp; if (!p) return;
+  rp = null;
+  ren.setCaption('');
+  $('#replayBar').hidden = true;
+  if (p.rec) {
+    const rec = p.rec;
+    rec.onstop = () => {
+      p.stopAudio?.();
+      const blob = new Blob(p.chunks, { type: rec.mimeType || 'video/webm' });
+      const url = URL.createObjectURL(blob), l = document.createElement('a');
+      l.href = url; l.download = `lanternfall-clip-${match?.header.seed ?? 0}.${blob.type.includes('mp4') ? 'mp4' : 'webm'}`; l.click();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      $('#endNote').textContent = 'Clip saved to your downloads: share it!';
+    };
+    rec.stop();
+  }
+  if (match) { ren.setup(match.w, match.s); ren.locals = locals.map((l) => l.slot); }
+  $('#end').hidden = false; last = performance.now();
+  $<HTMLButtonElement>('#end [data-act=restart]').focus({ preventScroll: true });
 }
 
 function saveLog(m: Game) {
@@ -598,7 +876,7 @@ function connect(): NetClient {
   netMsg('Connecting…');
   c.onRoom = (r) => {
     if (net !== c) return;
-    if (r.sim !== simBuild()) { netMsg(`The relay at ${url} runs a different build of the game (${r.sim ?? 'an old one'}, this page is ${simBuild()}), so matches won't end or rematch there. Restart it with npm run relay.`); return; }
+    if (r.sim !== simBuild()) { netMsg(`This room runs a different version of the game than this page. Reload the page to update; if that doesn't help, the server needs updating too. (Room: ${r.sim ?? 'old'}, page: ${simBuild()})`); return; }
     if (!rematchWanted) netMsg('');
     if (r.host) store.set('roomCode', r.code); // host again later (or after the relay restarts) and the room gets this code back
     if (isOnline() && !session().ended) { roomPlayers(r); if (!$('#lobby').hidden) renderRoom(); } else renderRoom();
@@ -633,10 +911,10 @@ function connect(): NetClient {
     l?.receive(d);
   };
   c.onError = (msg) => { if (net !== c) return; netMsg(msg); if (isOnline()) toast(msg); };
-  c.onClose = () => { if (net !== c) return; if (isOnline() && !session().ended) toast('Lost the connection to the relay.'); else netMsg(`Can't reach the relay at ${relayUrl()}. Start it with npm run relay.`); };
+  c.onClose = () => { if (net !== c) return; if (isOnline() && !session().ended) toast('Lost the connection: check the internet, then rejoin from the menu.'); else netMsg(import.meta.env.DEV ? `Can't reach the relay at ${relayUrl()}. Start it with npm run relay.` : `Can't reach the game server. Check the internet connection and try again in a moment.`); };
   c.onDrop = (slot, name) => { if (isOnline()) toast(`${name} left: a bot takes over`, match!.s.players[slot]?.team ?? -1); };
   c.onHand = (slot, human, _mine, name) => { if (human && name && isOnline()) toast(`${name} takes over the ${NAME[match!.s.players[slot].team]} ${match!.header.slots[slot].role === 'matriarch' ? 'Matriarch' : 'Glimmer'}`, match!.s.players[slot].team); };
-  c.onDesync = (tick) => { desyncSeen = true; toast(`Desync at tick ${tick}: saved on the relay for debugging.`); tryRematch(); };
+  c.onDesync = (tick) => { desyncSeen = true; toast(`The screens disagreed about the match (tick ${tick}). It was saved so we can fix it; start a rematch to play on.`); tryRematch(); };
   c.onSaved = (what) => { if (what === 'report') toast('The relay saved your report.'); };
   return c;
 }
@@ -712,7 +990,7 @@ function renderRoom() {
     start.textContent = start.disabled ? 'Take a slot, or scan with a phone, to start' : 'Start match';
     start.dataset.act = 'netStart';
   }
-  if (['localhost', '127.0.0.1'].includes(location.hostname) && !r.lan) netMsg('The relay found no local network address, so phones may not reach this page.');
+  if (['localhost', '127.0.0.1'].includes(location.hostname) && !r.lan) netMsg('Phones may not be able to reach this computer: it found no Wi-Fi or network address to share.');
 }
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -736,18 +1014,25 @@ function padFeedback(ev: Ev[]) {
     else if (e.e === 'seed_picked' || e.e === 'spawn') buzz(e.slot as number, 20);
     else if (e.e === 'win') for (const i of phoneSlots) buzz(i, s.players[i].team === TEAM.indexOf(e.team as 'dusk' | 'dawn') ? 400 : 150);
     else if (e.e === 'ping') { buzz(e.slot as number, e.busy ? 120 : 40); if (e.busy) padBusy.set(e.slot as number, s.tick + 120); }
+    // the attacks that really happened (the phone itself only buzzes once per press)
+    else if (e.e === 'dive' || e.e === 'strike' || e.e === 'shot') buzz(e.slot as number, 15);
+    else if (e.e === 'clash') { buzz(e.a as number, 70); buzz(e.b as number, 70); }
+    else if (e.e === 'block') buzz(e.slot as number, 40);
+    else if (e.e === 'tug') { buzz(e.slot as number, 60); buzz(e.rider as number, 120); }
+    else if (e.e === 'deposit_start') buzz(e.slot as number, 15);
+    else if (e.e === 'wick_lost') for (const i of phoneSlots) if (TEAM[s.players[i].team] === e.team) buzz(i, 120);
   }
   for (const i of phoneSlots) {
     const p = s.players[i];
     const call = (padBusy.get(i) ?? 0) > s.tick ? 'busy' : p.ping > 0 ? 'coming' : undefined;
     const bk = beetleAction(s, match!.w, p, 100 * 256);
     const d: PadView = { team: p.team, form: p.form, alive: p.alive, carrying: !!p.carrying, riding: !!p.riding, ...(call ? { call } : {}), ...(bk ? { beetle: bk } : {}), ...(session().ended ? { won: s.winner as Team } : {}) };
-    const key = JSON.stringify(d), b = padBuzz.get(i);
-    if (key === padSent.get(i) && !b) continue;
-    padSent.set(i, key); padBuzz.delete(i);
+    const key = JSON.stringify(d), b = padBuzz.get(i), note = padNote.get(i);
+    if (key === padSent.get(i) && !b && !note) continue;
+    padSent.set(i, key); padBuzz.delete(i); padNote.delete(i);
     const pid = net!.room?.slots[i]?.pid;
     const l = pid === undefined ? undefined : padLinks.get(pid);
-    if (!(l?.healthy && l.send({ t: 'fb', d, buzz: b }))) net!.fb(i, d, b);
+    if (!(l?.healthy && l.send({ t: 'fb', d, buzz: b, ...(note ? { note } : {}) }))) net!.fb(i, d, b, note);
   }
 }
 

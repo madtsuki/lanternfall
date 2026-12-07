@@ -27,14 +27,14 @@ export class NetClient {
   /** WebRTC signaling: from phone `from` (on a screen), or from this phone's screen (from = 0) */
   onSig: (from: number, d: unknown) => void = () => {};
   /** phone: what my firefly is doing */
-  onFb: (d: PadView, buzz?: number) => void = () => {};
+  onFb: (d: PadView, buzz?: number, note?: string) => void = () => {};
 
   constructor(readonly url: string) {
     this.ws = new WebSocket(url);
     this.ws.onopen = () => { for (const q of this.queue) this.ws.send(q); this.queue = []; };
     this.ws.onmessage = (e) => this.handle(JSON.parse(String(e.data)) as S2C);
     this.ws.onclose = () => { this.closed = true; this.onClose(); };
-    this.ws.onerror = () => this.onError('Could not reach the relay server.');
+    this.ws.onerror = () => this.onError('Could not reach the game server. Check the internet connection and try again.');
   }
 
   get kind(): Kind { return this.room?.me.kind ?? 'display'; }
@@ -61,7 +61,7 @@ export class NetClient {
   /** WebRTC signaling: a phone to its screen, or a screen to phone `to` */
   sig(d: unknown, to?: number) { this.send({ t: 'sig', d, to }); }
   /** display: tell the phone on `slot` about its firefly */
-  fb(slot: number, d: PadView, buzz?: number) { this.send({ t: 'fb', s: slot, d, buzz }); }
+  fb(slot: number, d: PadView, buzz?: number, note?: string) { this.send({ t: 'fb', s: slot, d, buzz, ...(note ? { note } : {}) }); }
   close() { if (!this.closed) { this.send({ t: 'leave' }); this.ws.close(); this.closed = true; } }
 
   private handle(m: S2C) {
@@ -81,7 +81,7 @@ export class NetClient {
       case 'err': this.onError(m.msg); break;
       case 'p': this.onPad(m.s, m.b, m.n); break;
       case 'sig': this.onSig(m.from, m.d); break;
-      case 'fb': this.onFb(m.d, m.buzz); break;
+      case 'fb': this.onFb(m.d, m.buzz, m.note); break;
     }
   }
 }

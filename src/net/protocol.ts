@@ -49,7 +49,7 @@ export type C2S =
   | { t: 'report'; tick: number; slot: number; note: string }
   | { t: 'p'; b: number; n?: number }                                 // phone: the buttons held right now, on every change (n: sequence number)
   | { t: 'sig'; d: unknown; to?: number }                             // WebRTC signaling: a phone to its screen, or a screen to phone `to`
-  | { t: 'fb'; s: number; d: PadView; buzz?: number }                 // display -> the phone playing slot s
+  | { t: 'fb'; s: number; d: PadView; buzz?: number; note?: string } // display -> the phone playing slot s (`note`: a tip or message for that player)
   | { t: 'leave' };
 
 /** server -> client */
@@ -63,7 +63,7 @@ export type S2C =
   | { t: 'saved'; what: 'report' | 'log'; id: string }
   | { t: 'p'; s: number; b: number; n?: number }                      // display: the phone on slot s holds b
   | { t: 'sig'; d: unknown; from: number }                           // WebRTC signaling from phone `from` (to a screen) or from the screen (to a phone)
-  | { t: 'fb'; d: PadView; buzz?: number }                            // phone: what your firefly is doing
+  | { t: 'fb'; d: PadView; buzz?: number; note?: string }            // phone: what your firefly is doing, and a tip or message for you
   | { t: 'err'; msg: string };
 
 /** what a screen joining mid-match needs to rebuild it: every handover and every human input so far, and how far the room has got */

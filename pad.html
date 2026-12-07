@@ -32,10 +32,11 @@
     <label class="grid gap-1 text-sm text-mute">Your name
       <input id="name" maxlength="16" autocomplete="nickname" enterkeyhint="go" class="min-h-12 rounded-xl border border-white/15 bg-deep px-3 text-lg text-ink focus-visible:outline-2 focus-visible:outline-seed">
     </label>
-    <label class="grid gap-1 text-sm text-mute">Room code
+    <p id="roomKnown" hidden class="m-0 text-center text-mute">Joining room <b id="roomKnownCode" class="font-display text-2xl tracking-[.15em] text-seed"></b> · <button type="button" id="roomChange" class="underline">other room</button></p>
+    <label id="codeRow" class="grid gap-1 text-sm text-mute">Room code
       <input id="code" maxlength="4" size="4" autocapitalize="characters" spellcheck="false" placeholder="ABCD" class="w-full min-w-0 min-h-12 rounded-xl border border-white/15 bg-deep px-3 text-center font-display text-3xl tracking-[.3em] text-ink uppercase focus-visible:outline-2 focus-visible:outline-seed">
     </label>
-    <button class="btn btn-primary" type="submit">Join</button>
+    <button class="btn btn-primary min-h-14 text-xl" type="submit">Join</button>
     <p id="joinMsg" role="status" class="m-0 min-h-5 text-center text-sm text-dawn"></p>
   </form>
 </section>
@@ -78,6 +79,8 @@
     </div>
     <button id="slotsBtn" type="button" class="min-h-10 shrink-0 rounded-xl bg-white/10 px-3 text-sm font-bold">Room</button>
   </div>
+  <!-- tips and messages from the big screen (src/pad/main.ts showNote); never takes touches, so the sticks keep working under it -->
+  <div id="note" hidden role="status" aria-live="polite" class="pointer-events-none absolute top-16 left-1/2 z-20 w-[min(92%,40rem)] -translate-x-1/2 rounded-2xl border border-seed/50 bg-night/90 px-4 py-2 text-center text-sm leading-snug shadow-lg sm:text-base"></div>
   <div id="stickZone" class="absolute inset-y-0 left-0 w-1/2 touch-none">
     <div id="stickBase" class="pointer-events-none absolute size-(--stick) -translate-1/2 rounded-full border-4 border-white/25 bg-white/5">
       <div id="stickKnob" class="absolute top-1/2 left-1/2 size-[44%] -translate-1/2 rounded-full bg-white/70 shadow-lg"></div>

@@ -1,9 +1,9 @@
 // Lanternfall deterministic simulation.
 // Rules (AGENTS.md §3): integers only (1/256 px), no Math.random/Date/IO, stable iteration order,
 // state is plain JSON. step() advances the state in place; clone with cloneState() to branch or roll back.
-import { World, FP, TILE, FLOOR, fp, fdiv, tileAt, isSolid, stopsBolt, wdx, wdy, wrapX, wrapY, boxHit, boxHitY, strHash } from './world';
+import { World, FP, WIDTH, TILE, FLOOR, fp, fdiv, tileAt, isSolid, stopsBolt, wdx, wdy, wrapX, wrapY, boxHit, boxHitY, strHash } from './world';
 
-export const SIM_VERSION = '0.24.0';
+export const SIM_VERSION = '0.26.0';
 export { B } from './bits';
 import { B, AIM } from './bits';
 export const TEAM = ['dusk', 'dawn'] as const;
@@ -24,6 +24,11 @@ export interface Player {
   kw: number;
   /** ticks left after hopping off the beetle before we can board it (or tug its rider) again */
   off: number;
+  /** walkers: coyote time (ticks a jump still works after walking off a ledge) and jump buffer (a Jump pressed this
+   *  many ticks before landing still jumps on landing). Forgiveness for human timing; bots plan with the same rules. */
+  cy: number; jb: number;
+  /** walkers: 1 while rising from a jump (not a mushroom bounce); letting go of Jump then cuts the rise short */
+  vj: number;
   x: number; y: number; vx: number; vy: number; facing: 1 | -1; onGround: boolean; drop: number;
   alive: boolean; respawn: number; carrying: boolean; riding: boolean; tug: boolean;
   kiln: number; kilnT: number; kb: number; kvx: number;
@@ -55,6 +60,8 @@ export const isWalker = (f: Form) => f === 'glimmer' || f === 'gossamer';
 /** how long a carrier stands at the hearth to deposit: Embers take longer, since they can fly straight in and also fight */
 export const depositTicksOf = (w: World, f: Form) => isWalker(f) ? w.tun.depositTicks : w.tun.emberDepositTicks;
 const SADDLE = fp(80);
+/** how far a head that clips a ceiling corner gets nudged sideways to slip past it */
+const CORNER = fp(8);
 const MATRIARCH_EDGE = fp(28);
 const Z = {
   hearth: [fp(110), fp(190)], kiln: [fp(30), fp(100)], stone: [fp(28), fp(90)], pod: [fp(26), fp(60)],
@@ -70,7 +77,7 @@ export function createState(w: World, slots: SlotCfg[], seed = 1): State {
   const players: Player[] = slots.map((c, slot) => {
     const idx = c.role === 'glimmer' ? count[c.team]++ : -1;
     const p: Player = {
-      slot, team: c.team, role: c.role, form: c.role === 'matriarch' ? 'matriarch' : 'glimmer', idx, swift: false, dep: 0, ping: 0, kw: 0, off: 0,
+      slot, team: c.team, role: c.role, form: c.role === 'matriarch' ? 'matriarch' : 'glimmer', idx, swift: false, dep: 0, ping: 0, kw: 0, off: 0, cy: 0, jb: 0, vj: 0,
       x: 0, y: 0, vx: 0, vy: 0, facing: c.team === 0 ? 1 : -1, onGround: false, drop: 0,
       alive: true, respawn: 0, carrying: false, riding: false, tug: false, kiln: -1, kilnT: 0, kb: 0, kvx: 0,
       dive: 0, dvx: 0, dvy: 0, diveCd: 0, strike: 0, cd: 0, recharge: 0, prev: 0, shield: 0, diveHit: 0, aimX: c.team === 0 ? 1 : -1, aimY: 0,
@@ -91,9 +98,47 @@ export function createState(w: World, slots: SlotCfg[], seed = 1): State {
   };
 }
 
-/** a Matriarch's wicks: a big team (5 fireflies) draws more fire from its own Embers' rivals, so she gets one more */
+/**
+ * Seeds to fill a hearth: more Glimmers carry more seeds, so a bigger team has a bigger hearth (at a flat 28, harvest
+ * ended half of all 4v4 and 5v5 bot matches and a tenth of 2v2 ones).
+ */
+export function socketsFor(w: World, players: { team: Team; role: Role }[], team: number): number {
+  const g = players.filter((p) => p.team === team && p.role === 'glimmer').length;
+  return Math.round(w.tun.socketsBase + w.tun.socketsPer * g);
+}
+
+/**
+ * How long a team must hold all three moonstones: `holdAllTicks` at 3v3 (two Glimmers each), `holdLessPerGlimmer` less
+ * for each extra Glimmer, more for each one fewer. A crowd contests stones far more, so a fixed 18 s let constellation
+ * end a third of 2v2 bot matches and a seventh of 5v5 ones.
+ */
+export function holdFor(w: World, players: { team: Team; role: Role }[], team: number): number {
+  const g = players.filter((p) => p.team === team && p.role === 'glimmer').length;
+  return Math.max(60, w.tun.stoneHold - w.tun.stoneHoldLess * (g - 2));
+}
+
+/**
+ * How often a pod grows a seed: `regrowTicks` up to 4v4, `regrowLessPerGlimmer` sooner for each Glimmer a team has
+ * beyond three (so at 5v5). The pods are the same at every team size, so at 5v5 eight Glimmers shared the seeds six
+ * shared at 4v4, and harvest ended only an eighth of 5v5 bot matches whatever the hearth size. (Starting at 4v4
+ * pushed 4v4 harvest from a quarter of matches to over a third.)
+ */
+export function regrowFor(w: World, players: { role: Role }[]): number {
+  const g = players.filter((p) => p.role === 'glimmer').length >> 1;
+  return Math.max(300, w.tun.podRegrow - w.tun.podRegrowLess * Math.max(0, g - 3));
+}
+
+/** which team's half `x` is on (0 Dusk, 1 Dawn), or -1 for the centre column */
+export function podSide(w: World, x: number): number {
+  const mid = WIDTH / 2;
+  if (x === mid) return -1;
+  return (x < mid) === (w.hearths[0].x < mid) ? 0 : 1;
+}
+
+/** a Matriarch's wicks: bigger teams field more Embers to hunt her, so she gets more (4 up to 3v3, 5 at 4v4, 6 at 5v5) */
 export function wicksFor(w: World, players: { team: Team }[], team: number): number {
-  return players.filter((p) => p.team === team).length >= w.tun.bigTeam ? w.tun.bigWicks : w.tun.wicks;
+  const n = players.filter((p) => p.team === team).length;
+  return n >= w.tun.bigTeam ? w.tun.bigWicks : n >= w.tun.midTeam ? w.tun.midWicks : w.tun.wicks;
 }
 
 function placeAtSpawn(w: World, p: Player) {
@@ -130,7 +175,18 @@ export function moveBody(w: World, b: Body, hw: number, h: number, ceil = false)
     }
   } else {
     const nr = fdiv(b.y - h, TILE), or = fdiv(oldY - h, TILE);
-    if (nr < or) for (let c = c0; c <= c1; c++) { const tt = tileAt(m, c, nr); if (isSolid(tt) || (ceil && tt === '=')) { b.y = (nr + 1) * TILE + h; b.vy = 0; break; } }
+    if (nr < or) {
+      const blocks = (c: number) => { const tt = tileAt(m, c, nr); return isSolid(tt) || (ceil && tt === '='); };
+      let hitL = false, hitR = false, any = false;
+      for (let c = c0; c <= c1; c++) if (blocks(c)) { any = true; if (c === c0) hitL = true; if (c === c1) hitR = true; }
+      // corner correction: a head that clips the very edge of a block slides past it instead of stopping dead
+      const free = (x: number) => { for (let c = fdiv(x - hw, TILE); c <= fdiv(x + hw - 1, TILE); c++) { if (blocks(c)) return false; for (let r = nr + 1; r <= fdiv(b.y - 1, TILE); r++) if (isSolid(tileAt(m, c, r))) return false; } return true; };
+      if (any && c0 !== c1 && hitL !== hitR) {
+        const push = hitL ? (c0 + 1) * TILE - (b.x - hw) : -((b.x + hw) - c1 * TILE);
+        if (Math.abs(push) <= CORNER && free(b.x + push)) { b.x = wrapX(b.x + push); any = false; }
+      }
+      if (any) { b.y = (nr + 1) * TILE + h; b.vy = 0; }
+    }
     if (!m.wrapY && b.y - h < 0) { b.y = h; b.vy = 0; }
   }
   if (m.wrapY) b.y = wrapY(b.y);
@@ -170,18 +226,34 @@ export function aimOf(m: number, facing: 1 | -1): [number, number] {
   return [dirOf(m) || (dy ? 0 : facing), dy];
 }
 
-/** Glimmer / Gossamer controls. Shared with the bot nav builder so bots plan with the real physics. */
-export function walkerControl(w: World, p: Player | (Body & { facing: 1 | -1; kb: number; kvx: number }), m: number, pressed: number, carrying: boolean, gossamer: boolean) {
+/**
+ * Glimmer / Gossamer controls. Shared with the bot nav builder so bots plan with the real physics. Returns true on the
+ * tick it jumps. Forgiveness (Celeste-style): a jump still works for `coyote` ticks after walking off a ledge (falling
+ * only, so it never eats a mushroom bounce), a Jump pressed up to `jumpBuffer` ticks before landing jumps on landing,
+ * holding Jump through the top of the arc halves gravity there (apex hang), so landing on a ledge three rows up
+ * has room for human timing, and letting go early cuts the jump short (variable height). Bots hold Jump through the
+ * rise (nav.ts actMask), which gives exactly the old fixed-height arc.
+ */
+export function walkerControl(w: World, p: Player | (Body & { facing: 1 | -1; kb: number; kvx: number; cy: number; jb: number; vj: number }), m: number, pressed: number, carrying: boolean, gossamer: boolean): boolean {
   const t = w.tun;
   const dir = dirOf(m);
   if (p.kb > 0) { p.kb--; p.vx = p.kvx; } else { p.vx = dir * (gossamer ? t.sRun : carrying ? t.gRunCarry : t.gRun); if (dir) p.facing = dir as 1 | -1; }
   if (p.drop > 0) p.drop--;
-  if ((pressed & B.JUMP) && p.onGround) {
-    if ((m & B.D) && onPlatform(w, p, DIMS.glimmer[0])) p.drop = 10; else p.vy = t.gJump;
+  if (p.onGround) p.cy = t.coyote; else if (p.cy > 0) p.cy--;
+  if (pressed & B.JUMP) p.jb = t.jumpBuffer; else if (p.jb > 0) p.jb--;
+  let jumped = false;
+  if (p.jb > 0 && (p.onGround || (p.cy > 0 && p.vy >= 0))) {
+    p.jb = 0;
+    if ((m & B.D) && p.onGround && onPlatform(w, p, DIMS.glimmer[0])) p.drop = 10;
+    else { p.vy = t.gJump; p.cy = 0; p.onGround = false; p.vj = 1; jumped = true; }
   }
-  p.vy += t.gGrav;
+  // variable jump height: letting go of Jump while still rising fast cuts the rise, so a tap is a hop and a hold is a leap
+  if (p.vj && (p.onGround || p.vy >= 0)) p.vj = 0;
+  if (p.vj && !(m & B.JUMP) && p.vy < -t.jumpCut) { p.vy = -t.jumpCut; p.vj = 0; }
+  p.vy += (m & B.JUMP) && !p.onGround && p.vy > -t.apexVel && p.vy < t.apexVel ? t.apexGrav : t.gGrav;
   const cap = gossamer && (m & B.JUMP) && p.vy > 0 ? t.sGlide : t.gMaxFall;
   if (p.vy > cap) p.vy = cap;
+  return jumped;
 }
 
 /**
@@ -189,7 +261,7 @@ export function walkerControl(w: World, p: Player | (Body & { facing: 1 | -1; kb
  * climbs faster), letting go floats down slowly, and Down drops at full speed. Flying on the stick leaves a phone's
  * right thumb free to aim.
  */
-function flyerControl(w: World, p: Player, m: number, pressed: number, run: number, flap: number, grav: number, maxFall: number, float: number, ev: Ev[], tick: number) {
+function flyerControl(w: World, p: Player, m: number, pressed: number, run: number, flap: number, grav: number, maxFall: number, float: number, brake: number, ev: Ev[], tick: number) {
   const dir = dirOf(m);
   if (p.kb > 0) { p.kb--; p.vx = p.kvx; } else { p.vx = dir * run; if (dir) p.facing = dir as 1 | -1; }
   if (p.drop > 0) p.drop--;
@@ -203,7 +275,7 @@ function flyerControl(w: World, p: Player, m: number, pressed: number, run: numb
   }
   p.vy += grav;
   const cap = (m & B.D) ? maxFall : float;
-  if (p.vy > cap) p.vy = Math.max(cap, p.vy - grav * 2); // eases into the float instead of stopping dead
+  if (p.vy > cap) p.vy = Math.max(cap, p.vy - grav * brake); // brakes into the float in a few ticks instead of stopping dead
 }
 
 /**
@@ -306,12 +378,12 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
           const sp = dx && dy ? t.mDiveDiag : t.mDive;
           p.dvx = dx * sp; p.dvy = dy * sp; p.dive = t.mDiveTicks; p.diveHit = 0; p.vx = p.dvx; p.vy = p.dvy;
           ev.push({ e: 'dive', tick, slot: p.slot });
-        } else flyerControl(w, p, m, pressed, t.mRun, t.mFlap, t.mGrav, t.mMaxFall, t.mFloat, ev, tick);
+        } else flyerControl(w, p, m, pressed, t.mRun, t.mFlap, t.mGrav, t.mMaxFall, t.mFloat, t.mBrake, ev, tick);
       }
     } else if (p.form === 'lance' || p.form === 'flare') {
       // an Ember carrying a seed flies slower (less so when swift) but still fights
       const run = p.carrying ? (p.swift ? t.eRunSwiftCarry : t.eRunCarry) : p.swift ? t.eRunSwift : t.eRun;
-      flyerControl(w, p, m, pressed, run, t.eFlap, t.eGrav, t.eMaxFall, t.eFloat, ev, tick);
+      flyerControl(w, p, m, pressed, run, t.eFlap, t.eGrav, t.eMaxFall, t.eFloat, t.eBrake, ev, tick);
       if (p.strike > 0) p.strike--;
       if (p.cd > 0) p.cd--;
       if (p.recharge > 0) p.recharge--;
@@ -328,9 +400,7 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
         }
       }
     } else {
-      const wasGround = p.onGround;
-      walkerControl(w, p, m, pressed, p.carrying, p.form === 'gossamer');
-      if (wasGround && p.vy < 0) ev.push({ e: 'jump', tick, slot: p.slot, noisy: true });
+      if (walkerControl(w, p, m, pressed, p.carrying, p.form === 'gossamer')) ev.push({ e: 'jump', tick, slot: p.slot, noisy: true });
     }
     const [hw, h] = DIMS[p.form];
     moveBody(w, p, hw, h, !isWalker(p.form));
@@ -409,7 +479,9 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
       for (let i = 0; i < s.pods.length; i++) {
         const pod = s.pods[i];
         if (pod.seeds > 0 && hit(p.x, p.y, hw, h, pod.x, pod.y, Z.pod[0], Z.pod[1])) {
-          pod.seeds--; p.carrying = true; ev.push({ e: 'seed_picked', tick, slot: p.slot, pod: i }); break;
+          // each pick restarts that pod's clock: its next seed is a full `regrowTicks` after the last pick (shown as a
+          // ripening ring on the pod)
+          pod.seeds--; pod.t = 0; p.carrying = true; ev.push({ e: 'seed_picked', tick, slot: p.slot, pod: i }); break;
         }
       }
       if (!p.carrying) for (let i = 0; i < s.loose.length; i++) {
@@ -425,9 +497,10 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
         if (p.dep === 0) ev.push({ e: 'deposit_start', tick, slot: p.slot });
         if (++p.dep < depositTicksOf(w, p.form)) continue;
         p.dep = 0; p.carrying = false;
-        s.hearth[p.team] = Math.min(t.sockets, s.hearth[p.team] + (moonset ? t.moonsetDep : 1));
-        ev.push({ e: 'deposit', tick, slot: p.slot, team: TEAM[p.team], total: s.hearth[p.team] });
-        if (s.hearth[p.team] >= t.sockets) win(p.team, 'harvest');
+        const full = socketsFor(w, s.players, p.team);
+        s.hearth[p.team] = Math.min(full, s.hearth[p.team] + (moonset ? t.moonsetDep : 1));
+        ev.push({ e: 'deposit', tick, slot: p.slot, team: TEAM[p.team], total: s.hearth[p.team], of: full });
+        if (s.hearth[p.team] >= full) win(p.team, 'harvest');
       } else if ((p.prev & B.U) || p.kw >= t.kilnAutoWait) {
         for (let i = 0; i < s.kilns.length; i++) {
           const k = s.kilns[i];
@@ -442,15 +515,19 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
   for (let i = 0; i < s.stones.length; i++) {
     const st = s.stones[i];
     let teams = 0;
+    const on: number[] = [];
     for (const p of s.players) {
       if (!p.alive || p.form === 'matriarch' || p.riding || p.kiln >= 0) continue; // any firefly but the Matriarch lights stones
       const [hw, h] = DIMS[p.form];
-      if (hit(p.x, p.y, hw, h, st.x, st.y, Z.stone[0], Z.stone[1])) teams |= 1 << p.team;
+      if (hit(p.x, p.y, hw, h, st.x, st.y, Z.stone[0], Z.stone[1])) { teams |= 1 << p.team; on.push(p.slot); }
     }
     const tm: number = teams === 1 ? 0 : teams === 2 ? 1 : -1;
+    // contested (both teams on it): progress holds where it is, so taking out the challenger lets the lighting team
+    // carry on; it resets only when nobody is left on the stone or the other team takes it over alone
+    if (teams === 3) continue;
     if (tm >= 0 && st.owner !== tm) {
       if (st.progTeam !== tm) { st.progTeam = tm; st.prog = 0; }
-      if (++st.prog >= t.stoneLight) { st.owner = tm; st.prog = 0; st.progTeam = -1; ev.push({ e: 'stone_lit', tick, stone: i, team: TEAM[tm as Team] }); }
+      if (++st.prog >= t.stoneLight) { st.owner = tm; st.prog = 0; st.progTeam = -1; ev.push({ e: 'stone_lit', tick, stone: i, team: TEAM[tm as Team], slots: on }); }
     } else { st.prog = 0; st.progTeam = -1; }
   }
 
@@ -536,12 +613,26 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
   for (const [slot, k] of kills) die(s, w, s.players[slot], k.by, k.cause, ev, win);
 
   // 5. world upkeep
-  for (const pod of s.pods) if (pod.seeds < t.podMax && ++pod.t >= t.podRegrow) { pod.seeds++; pod.t = 0; }
+  const regrow = regrowFor(w, s.players);
+  for (const pod of s.pods) if (pod.seeds < t.podMax && ++pod.t >= regrow) { pod.seeds++; pod.t = 0; }
+  // seed floor: a team's half (its pods and loose seeds, not the centre pod) never stays empty for long. Below
+  // `pod.sideFloor` seeds, the pod on that half closest to growing grows within `pod.floorTicks`
+  if (t.podFloor > 0) for (let side = 0; side < 2; side++) {
+    let have = 0, best = -1;
+    for (let i = 0; i < s.pods.length; i++) {
+      const pod = s.pods[i];
+      if (podSide(w, pod.x) !== side) continue;
+      have += pod.seeds;
+      if (pod.seeds < t.podMax && (best < 0 || pod.t > s.pods[best].t)) best = i;
+    }
+    for (const sd of s.loose) if (podSide(w, sd.x) === side) have++;
+    if (have < t.podFloor && best >= 0 && s.pods[best].t >= t.podFloorTicks) { s.pods[best].seeds++; s.pods[best].t = 0; }
+  }
   for (const sd of s.loose) { if (!sd.onGround) { sd.vy = Math.min(sd.vy + t.gGrav, t.gMaxFall); moveBody(w, sd, Z.seed[0], Z.seed[1]); } }
   const o0 = s.stones.length > 0 ? s.stones[0].owner : -1;
   if (o0 >= 0 && s.stones.every((st) => st.owner === o0)) {
     if (s.cTeam !== o0) { s.cTeam = o0; s.cT = 0; }
-    if (++s.cT >= t.stoneHold) win(o0, 'constellation');
+    if (++s.cT >= holdFor(w, s.players, o0)) win(o0, 'constellation');
   } else { s.cTeam = -1; s.cT = 0; }
 
   // 6. daybreak: the night has to end. At daybreak the team further along its races wins (see raceLeader); dead even
@@ -637,7 +728,7 @@ export function raceScores(s: State, w: World): [number[], number[]] {
   const sc = (tm: number) => {
     const wk = wicksFor(w, s.players, 1 - tm);
     const proc = tm === 0 ? fdiv(Math.max(0, start - s.beetle.x) * RACE, start - w.gateX[0]) : fdiv(Math.max(0, s.beetle.x - start) * RACE, w.gateX[1] - start);
-    return [fdiv((wk - s.wicks[1 - tm]) * RACE, wk), fdiv(s.hearth[tm] * RACE, w.tun.sockets), Math.min(RACE, proc), fdiv(owned(tm) * RACE, Math.max(1, s.stones.length))]
+    return [fdiv((wk - s.wicks[1 - tm]) * RACE, wk), fdiv(s.hearth[tm] * RACE, socketsFor(w, s.players, tm)), Math.min(RACE, proc), fdiv(owned(tm) * RACE, Math.max(1, s.stones.length))]
       .sort((a, b) => b - a);
   };
   return [sc(0), sc(1)];
@@ -655,7 +746,7 @@ export function progress(s: State, w: World) {
   const proc = (team: number) => team === 0 ? Math.max(0, start - s.beetle.x) / (start - w.gateX[0]) : Math.max(0, s.beetle.x - start) / (w.gateX[1] - start);
   return [0, 1].map((tm) => ({
     snuff: (wicksFor(w, s.players, 1 - tm) - s.wicks[1 - tm]) / wicksFor(w, s.players, 1 - tm),
-    harvest: s.hearth[tm] / w.tun.sockets,
+    harvest: s.hearth[tm] / socketsFor(w, s.players, tm),
     procession: proc(tm),
     constellation: s.stones.filter((x) => x.owner === tm).length / Math.max(1, s.stones.length),
   }));

@@ -1560,6 +1560,78 @@
    "group": "audio",
    "desc": "Bug-report marker saved",
    "seconds": 0.3
+  },
+  {
+   "id": "audio.sfx.dive",
+   "path": "audio/sfx/dive.wav",
+   "kind": "wav",
+   "group": "audio",
+   "desc": "Matriarch dive (swoop)",
+   "seconds": 0.32
+  },
+  {
+   "id": "audio.sfx.whiff",
+   "path": "audio/sfx/whiff.wav",
+   "kind": "wav",
+   "group": "audio",
+   "desc": "Dive misses",
+   "seconds": 0.22
+  },
+  {
+   "id": "audio.sfx.spawn",
+   "path": "audio/sfx/spawn.wav",
+   "kind": "wav",
+   "group": "audio",
+   "desc": "Firefly respawns",
+   "seconds": 0.4
+  },
+  {
+   "id": "audio.sfx.ping",
+   "path": "audio/sfx/ping.wav",
+   "kind": "wav",
+   "group": "audio",
+   "desc": "Ping: call the Matriarch",
+   "seconds": 0.7
+  },
+  {
+   "id": "audio.sfx.alert",
+   "path": "audio/sfx/alert.wav",
+   "kind": "wav",
+   "group": "audio",
+   "desc": "A team is about to win",
+   "seconds": 0.9
+  },
+  {
+   "id": "audio.sfx.takedown",
+   "path": "audio/sfx/takedown.wav",
+   "kind": "wav",
+   "group": "audio",
+   "desc": "You took someone out",
+   "seconds": 0.3
+  },
+  {
+   "id": "audio.sfx.dismount",
+   "path": "audio/sfx/dismount.wav",
+   "kind": "wav",
+   "group": "audio",
+   "desc": "Hop off the beetle",
+   "seconds": 0.12
+  },
+  {
+   "id": "audio.sfx.land",
+   "path": "audio/sfx/land.wav",
+   "kind": "wav",
+   "group": "audio",
+   "desc": "Soft landing",
+   "seconds": 0.1
+  },
+  {
+   "id": "audio.sfx.deposit_start",
+   "path": "audio/sfx/deposit_start.wav",
+   "kind": "wav",
+   "group": "audio",
+   "desc": "Pushing a seed in",
+   "seconds": 0.5
   }
  ]
 }
