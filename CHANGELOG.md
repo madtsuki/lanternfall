@@ -1,5 +1,13 @@
 # lanternfall
 
+## 0.7.1
+
+### Patch Changes
+
+- [#24](https://github.com/madtsuki/lanternfall/pull/24) [`fa252db`](https://github.com/madtsuki/lanternfall/commit/fa252dbcbdda586cce71eed8675d2b1f65e870d9) Thanks [@dillonstreator](https://github.com/dillonstreator)! - Phone controllers get the wardrobe: pick a hat under "Your hat" in the room view, and every screen in the room draws it (screens' own players' hats show on the other screens too). The end screen spells out the MVP's points (takedown +2, seed home +3, moonstone +4…). In a room the big screen no longer covers the corner with a QR code during play; the header shows the room code as a highlighted badge instead.
+
+- [#23](https://github.com/madtsuki/lanternfall/pull/23) [`73311a6`](https://github.com/madtsuki/lanternfall/commit/73311a6884cd34cdd18d5a99ec72c3ab54c84983) Thanks [@dillonstreator](https://github.com/dillonstreator)! - Menus keep their main button in view: Done, Got it, Send, Rematch and Start match stay pinned to the bottom of the screen while a tall menu scrolls, on the big screen and on the phone controller.
+
 ## 0.7.0
 
 ### Minor Changes
