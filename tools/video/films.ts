@@ -208,5 +208,26 @@ function promo(): Film {
   return { name: 'promo', shots, sfxGain: 0.5, musicGain: 0.8, music: (s) => score(s, { drumsFrom: BAR * 1.5 - 0.01, energy: 0.9 }) };
 }
 
-export const films: Record<string, () => Film> = { howto, promo };
+// ------------------------------------------------------------------ gameplay
+/** Plain play with the HUD and no captions: the source of the store GIF and screenshots (tools/video/media.ts). */
+function gameplay(): Film {
+  const t = plan(MAIN);
+  const run = depositRun(t, 300);
+  const dive = diveKill(t);
+  const fight = emberKill(t, 600);
+  const ride = beetleRide(t, 300);
+  const ct = plan(WIN.constellation), pt = plan(WIN.procession);
+  const shots: Shot[] = [
+    { match: MAIN, from: 900, secs: 5, hud: true },
+    { match: MAIN, from: run.to - 200, secs: 4, hud: true, aim: { kind: 'slot', slot: run.slot }, zoom: 1.7 },
+    { match: MAIN, from: dive.tick - 90, secs: 3.5, hud: true, aim: { kind: 'slot', slot: dive.slot }, zoom: 1.8, smooth: 14 },
+    { match: MAIN, from: fight.tick - 120, secs: 3.5, hud: true, aim: { kind: 'slot', slot: fight.slot }, zoom: 1.8, smooth: 14 },
+    { match: MAIN, from: ride.from - 30, secs: 4, hud: true, aim: { kind: 'beetle' }, zoom: 1.6 },
+    { match: WIN.constellation, from: ct.endTick - 420, secs: 4, hud: true },
+    { match: WIN.procession, from: pt.endTick - 900, secs: 4, hud: true },
+  ];
+  return { name: 'gameplay', shots, sfxGain: 0.6, musicGain: 0.6, music: (s) => score(s, { energy: 0.7 }) };
+}
+
+export const films: Record<string, () => Film> = { howto, promo, gameplay };
 export { beetleAt };
