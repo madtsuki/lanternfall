@@ -5,36 +5,55 @@
   "defaultLocale": "en",
   "title": "Lanternfall",
   "tagline": "Two firefly colonies, four ways to win. A team arena game for the couch, the phone and online.",
-  "description": "Two firefly colonies, **Dusk** and **Dawn**, fight over a night garden in a single-screen arcade platformer. Matches are 2v2 to 5v5, humans and bots mixed, and run 3–6 minutes.\n\nWin four ways at once: snuff the enemy Matriarch's wicks, fill your hearth with glowseeds, ride the Lamp Beetle into your gate, or light and hold all three moonstones.\n\nPlay on one screen with phones as controllers, or online. Deterministic simulation with rollback netcode.",
+  "description": "Two firefly colonies, **Dusk** and **Dawn**, fight over a night garden in a single-screen arcade platformer. Matches are 2v2 to 5v5, humans and bots mixed, and run 3–6 minutes.\n\n## Four ways to win\n\n- **Snuff**: put out all of the enemy Matriarch's wicks.\n- **Harvest**: fill your hearth with glowseeds.\n- **Procession**: ride the Lamp Beetle into your gate.\n- **Constellation**: light all three moonstones and hold them.\n\nAll four races run at once, so whoever you play, there is always something decisive to do.\n\n## Every firefly matters\n\nThe **Matriarch** flies and dives to strike. **Glimmers** run, jump and carry seeds, and can step into a kiln to become a **Lance Ember**, a **Flare Ember** or a fast, gliding **Gossamer**. The smallest firefly can win the match by walking, carrying or standing still at the right moment.\n\n## Play your way\n\n- One TV, everyone's phone as a controller: scan the QR code and you're in.\n- Online rooms, keyboard, gamepad or touch.\n- Play alone or with a friend in co-op against bots, with a bot difficulty per team.\n- **First Night**, a guided first match, teaches the rules as you play.\n- Five maps: Night Garden, Hollow Oak, Firefly Steps, Rootfall and Toadstool Ring.\n- Colour-blind palettes with moon and sun emblems, key remapping, reduced motion, text size and a slower game speed.\n- Instant replays, saved clips and end-of-match awards.",
   "type": "game",
   "status": "alpha",
-  "tags": ["multiplayer", "rollback-netcode", "deterministic", "couch-co-op", "typescript", "open-source"],
-  "genres": ["arcade", "platformer", "team-arena"],
+  "releasedAt": "2026-12-05",
+  "tags": [
+    "multiplayer",
+    "couch-co-op",
+    "party-game",
+    "team-based",
+    "browser-game",
+    "free-to-play",
+    "bots",
+    "colorblind-friendly",
+    "open-source",
+    "typescript"
+  ],
+  "genres": ["arcade", "platformer", "team-arena", "party"],
   "platforms": ["web"],
   "languages": ["en"],
   "players": {
-    "min": 2,
+    "min": 1,
     "max": 10,
-    "modes": ["local-multiplayer", "online-multiplayer", "versus", "bots"]
+    "modes": ["single-player", "local-multiplayer", "online-multiplayer", "co-op", "versus", "bots"]
   },
   "controls": ["keyboard", "gamepad", "touch", "phone-as-controller"],
+  "license": "AGPL-3.0-only",
   "links": [
     { "kind": "play", "url": "https://lanternfall.madtsuki.com" },
     { "kind": "docs", "url": "https://github.com/madtsuki/lanternfall/blob/main/docs/GDD.md", "label": "Game design doc" },
+    { "kind": "docs", "url": "https://github.com/madtsuki/lanternfall#run-with-docker-game--relay-one-port", "label": "Host your own server" },
     { "kind": "changelog", "url": "https://github.com/madtsuki/lanternfall/blob/main/CHANGELOG.md" },
     { "kind": "issues", "url": "https://github.com/madtsuki/lanternfall/issues" },
     { "kind": "download", "url": "https://github.com/madtsuki/lanternfall/releases", "label": "Releases" }
   ],
   "logos": {
-    "icon": { "src": "assets/icon.svg", "alt": "Lanternfall icon", "width": 512, "height": 512 }
+    "icon": { "src": "assets/icon.svg", "alt": "Lanternfall icon", "width": 512, "height": 512 },
+    "mark": { "src": "assets/ui/mark.svg", "alt": "Lanternfall mark", "width": 512, "height": 512 },
+    "wordmark": { "src": "assets/ui/logo.svg", "alt": "Lanternfall", "width": 900, "height": 200 }
   },
   "images": [
-    { "kind": "og", "src": "assets/og.png", "alt": "Lanternfall", "width": 1200, "height": 630 }
-  ],
+    { "kind": "og", "src": "assets/og.png", "alt": "Lanternfall", "width": 1200, "height": 630 },
+    { "kind": "screenshot", "src": "assets/maps/night_garden_preview.svg", "alt": "The Night Garden map: ledges, hearths in the top corners and a moon bridge across the top", "width": 1920, "height": 1080 }  ],
   "colors": {
     "primary": "#7a5cff",
     "accent": "#ff8a1e",
     "background": "#07101e",
     "foreground": "#efe9d8"
-  }
+  },
+  "credits": [
+    { "name": "Dillon Streator", "roles": ["Design", "Code"], "github": "dillonstreator" }
+  ]
 }
