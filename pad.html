@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="h-full">
+<html lang="en" class="h-full overflow-hidden overscroll-none">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -13,6 +13,13 @@
 <link rel="manifest" href="site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,700&display=swap" rel="stylesheet">
+<style>
+  /* controller sizes: as big as a thumb wants, as small as the screen needs (landscape SE to portrait Pro Max) */
+  #pad { --stick: min(9rem, 38vmin); --atk: min(10rem, 40vmin); --jump: min(9rem, 34vmin); --ping: min(5rem, 19vmin); --pad-bottom: max(6vmin, env(safe-area-inset-bottom)); }
+  @supports (height: 1dvh) {
+    #pad { --stick: min(9rem, 38dvh, 40dvw); --atk: min(10rem, 40dvh, 42dvw); --jump: min(9rem, 34dvh, 30dvw); --ping: min(5rem, 19dvh, 17dvw); --pad-bottom: max(6dvh, env(safe-area-inset-bottom)); }
+  }
+</style>
 </head>
 <body class="h-full touch-none overflow-hidden overscroll-none bg-night font-sans text-ink select-none [color-scheme:dark] [-webkit-touch-callout:none] [-webkit-tap-highlight-color:transparent]">
 
@@ -42,46 +49,61 @@
     </div>
     <p id="lobbyHint" class="m-0 text-sm text-mute">Tap a slot to play it. Bots play the rest.</p>
     <div id="slots" class="grid grid-cols-2 gap-2"></div>
-    <div id="sizeRow" class="flex flex-wrap items-center gap-2"><span class="text-sm text-mute">Team size</span>
-      <div class="seg" id="size"><button type="button" data-v="2">2v2</button><button type="button" data-v="3">3v3</button><button type="button" data-v="4">4v4</button><button type="button" data-v="5">5v5</button></div>
+    <div id="between" class="flex flex-col gap-3">
+      <div class="flex flex-wrap items-center gap-2"><span class="text-sm text-mute">Team size</span>
+        <div class="seg" id="size"><button type="button" data-v="2">2v2</button><button type="button" data-v="3">3v3</button><button type="button" data-v="4">4v4</button><button type="button" data-v="5">5v5</button></div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2"><span class="text-sm text-mute">Map</span>
+        <div class="seg flex-wrap" id="map"><button type="button" data-v="night_garden">Night Garden</button><button type="button" data-v="hollow_oak">Hollow Oak</button><button type="button" data-v="firefly_steps">Firefly Steps</button><button type="button" data-v="rootfall">Rootfall</button><button type="button" data-v="toadstool_ring">Toadstool Ring</button></div>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" data-arrange="swap" class="min-h-11 rounded-xl bg-white/10 px-3 text-sm font-bold disabled:opacity-45">⇄ Swap teams</button>
+        <button type="button" data-arrange="shuffle" class="min-h-11 rounded-xl bg-white/10 px-3 text-sm font-bold disabled:opacity-45">Shuffle players</button>
+      </div>
     </div>
     <button id="start" class="btn btn-primary disabled:opacity-45" type="button">Start match</button>
     <p id="lobbyMsg" role="status" class="m-0 min-h-5 text-sm text-dawn"></p>
   </div>
 </section>
 
-<!-- 3. controller: joystick on the left, buttons on the right -->
-<section id="pad" hidden class="fixed inset-0">
+<!-- 3. controller: joystick on the left, buttons on the right. Sizes follow the screen (--stick etc. below), so it fits
+     every phone in either orientation; iPhones can't lock landscape, so portrait works too. -->
+<section id="pad" hidden class="fixed inset-0 touch-none overflow-hidden">
   <div id="padBg" class="absolute inset-0 transition-colors duration-500"></div>
-  <div class="absolute inset-x-0 top-0 z-10 flex items-center gap-3 px-[max(16px,env(safe-area-inset-left))] pt-2">
-    <img id="crest" alt="" class="size-9">
+  <div class="absolute inset-x-0 top-0 z-10 flex items-center gap-3 pt-[max(8px,env(safe-area-inset-top))] pr-[max(12px,env(safe-area-inset-right))] pl-[max(12px,env(safe-area-inset-left))]">
+    <img id="crest" alt="" class="size-9 shrink-0">
     <div class="min-w-0 flex-1">
-      <div id="who" class="truncate font-display text-lg leading-tight font-semibold"></div>
-      <div id="status" class="truncate text-sm text-mute"></div>
+      <div id="who" class="truncate font-display text-base leading-tight font-semibold sm:text-lg"></div>
+      <div id="status" class="truncate text-xs text-mute sm:text-sm"></div>
     </div>
-    <button id="slotsBtn" type="button" class="min-h-10 rounded-xl bg-white/10 px-3 text-sm font-bold">Change slot</button>
+    <button id="slotsBtn" type="button" class="min-h-10 shrink-0 rounded-xl bg-white/10 px-3 text-sm font-bold">Room</button>
   </div>
-  <div id="stickZone" class="absolute inset-y-0 left-0 w-1/2">
-    <div id="stickBase" class="pointer-events-none absolute size-36 -translate-1/2 rounded-full border-4 border-white/25 bg-white/5">
-      <div id="stickKnob" class="absolute top-1/2 left-1/2 size-16 -translate-1/2 rounded-full bg-white/70 shadow-lg"></div>
+  <div id="stickZone" class="absolute inset-y-0 left-0 w-1/2 touch-none">
+    <div id="stickBase" class="pointer-events-none absolute size-(--stick) -translate-1/2 rounded-full border-4 border-white/25 bg-white/5">
+      <div id="stickKnob" class="absolute top-1/2 left-1/2 size-[44%] -translate-1/2 rounded-full bg-white/70 shadow-lg"></div>
     </div>
-    <p id="stickHint" class="pointer-events-none absolute bottom-6 left-0 w-full text-center text-sm text-white/40">Drag anywhere here to move. Flyers: push up to climb, let go to float</p>
+    <p id="stickHint" class="pointer-events-none absolute bottom-[max(12px,env(safe-area-inset-bottom))] left-0 w-full px-3 text-center text-xs text-white/40 sm:text-sm">Drag anywhere here to move. Flyers: push up to climb, let go to float</p>
   </div>
   <div class="absolute inset-y-0 right-0 w-1/2">
     <div id="atkZone" class="absolute inset-0 touch-none">
-      <div id="atkBase" class="pointer-events-none absolute size-40 -translate-1/2 rounded-full border-4 border-[#e5484d]/60 bg-[#e5484d]/15 opacity-60 transition-opacity duration-150">
+      <div id="atkBase" class="pointer-events-none absolute size-(--atk) -translate-1/2 rounded-full border-4 border-[#e5484d]/60 bg-[#e5484d]/15 opacity-60 transition-opacity duration-150">
         <span id="actArrow" hidden class="absolute inset-0"><span class="absolute top-1/2 -right-10 -translate-y-1/2 text-4xl leading-none text-white drop-shadow">➤</span></span>
-        <div id="atkKnob" class="absolute top-1/2 left-1/2 grid size-24 -translate-1/2 place-items-center rounded-full border-4 border-white/40 bg-[#e5484d]/90 font-display text-xl font-bold shadow-xl"><span id="actLabel">Act</span></div>
+        <div id="atkKnob" class="absolute top-1/2 left-1/2 grid size-[60%] -translate-1/2 place-items-center rounded-full border-4 border-white/40 bg-[#e5484d]/90 font-display text-lg font-bold shadow-xl sm:text-xl"><span id="actLabel">Act</span></div>
       </div>
-      <p id="actHint" class="pointer-events-none absolute bottom-6 left-0 w-[55%] text-center text-sm text-white/40">Touch anywhere here: push to attack that way, tap to attack ahead</p>
+      <p id="actHint" class="pointer-events-none absolute bottom-[max(12px,env(safe-area-inset-bottom))] left-0 w-[50%] text-center text-xs text-white/40 sm:text-sm">Hold here to attack ahead, push to attack that way. Keep holding to keep attacking</p>
     </div>
-    <button id="ping" type="button" class="absolute right-[max(16px,env(safe-area-inset-right))] bottom-[calc(8%+160px)] grid size-20 place-items-center rounded-full border-4 border-white/30 bg-[#e8c547]/60 font-display text-base font-bold text-[#1a1406] shadow-xl data-[on]:scale-95 data-[on]:brightness-125">Ping</button>
-    <button id="jump" type="button" class="absolute right-[max(16px,env(safe-area-inset-right))] bottom-[8%] grid size-36 place-items-center rounded-full border-4 border-white/30 bg-[#3fbf6a]/75 font-display text-2xl font-bold shadow-xl data-[on]:scale-95 data-[on]:brightness-125">Jump</button>
+    <button id="ping" type="button" class="absolute right-[max(12px,env(safe-area-inset-right))] bottom-[calc(var(--pad-bottom)+var(--jump)+12px)] grid size-(--ping) touch-none place-items-center rounded-full border-4 border-white/30 bg-[#e8c547]/60 font-display text-sm font-bold text-[#1a1406] shadow-xl data-[on]:scale-95 data-[on]:brightness-125 sm:text-base">Ping</button>
+    <button id="jump" type="button" class="absolute right-[max(12px,env(safe-area-inset-right))] bottom-(--pad-bottom) grid size-(--jump) touch-none place-items-center rounded-full border-4 border-white/30 bg-[#3fbf6a]/75 font-display text-xl font-bold shadow-xl data-[on]:scale-95 data-[on]:brightness-125 sm:text-2xl">Jump</button>
   </div>
-  <div id="turn" class="absolute inset-0 z-20 hidden flex-col items-center justify-center gap-4 bg-night p-8 text-center portrait:flex">
-    <div class="text-6xl">📱↻</div>
-    <p class="m-0 font-display text-2xl font-semibold">Turn your phone sideways</p>
-    <p class="m-0 text-mute">Move stick on the left, attack stick on the right.</p>
+  <!-- the match is over on the big screen: rematch or change things from here, nobody has to walk to the computer -->
+  <div id="over" hidden class="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 overflow-y-auto bg-night/90 p-6 text-center touch-auto">
+    <img id="overCrest" alt="" class="size-14">
+    <p id="overTitle" class="m-0 font-display text-3xl font-semibold"></p>
+    <div class="flex w-full max-w-xs flex-col gap-2">
+      <button id="rematch" type="button" class="btn btn-primary">Rematch</button>
+      <button id="overRoom" type="button" class="btn">Change map, teams or slot</button>
+    </div>
+    <p id="overMsg" role="status" class="m-0 min-h-5 text-sm text-mute"></p>
   </div>
 </section>
 

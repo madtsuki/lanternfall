@@ -9,9 +9,10 @@ import { extname, join, resolve, sep } from 'node:path';
 import { randomInt, randomBytes } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
 import { WebSocketServer, WebSocket } from 'ws';
-import { Match, lineup, SlotSpec } from '../../src/net/match';
+import { Match, lineup, SlotSpec, simBuild } from '../../src/net/match';
 import { C2S, S2C, Kind, LobbySlot, IceServer, PHONE_GRACE_MS, Past, DEFAULT_DELAY, HANDOVER_MARGIN, ROOM_ALPHABET, PROTOCOL } from '../../src/net/protocol';
 import type { Team } from '../../src/sim/sim';
+import { ALL_BITS } from '../../src/sim/bits';
 import { MAPS, DEFAULT_MAP } from '../../src/sim/world';
 import { prune } from './retention';
 import { DEFAULT_ICE } from '../../src/net/p2p';
@@ -117,7 +118,7 @@ class Room {
         players: this.members.filter((m) => m.kind === 'phone').map((m) => m.name),
         displays: displays.map((d) => ({ id: d.id, label: d.name, me: d === c, host: d === this.host })),
         me: { kind: c.kind, display: c.kind === 'display' ? c.id : c.attach?.id ?? 0 },
-        playing: !!this.live, lan: LAN, ice: ICE,
+        playing: !!this.live, lan: LAN, ice: ICE, sim: simBuild(),
       });
     }
   }
@@ -273,7 +274,10 @@ function onMessage(c: Client, raw: string) {
   switch (m.t) {
     case 'create': {
       leave(c); c.name = cleanName(m.name); c.kind = 'display'; c.attach = null;
-      const room = new Room(newCode(), c); rooms.set(room.code, room);
+      // hosting again keeps the code you had (phones' links and QR codes still work), unless someone else has it now
+      const want = String(m.code ?? '').toUpperCase();
+      const code = want.length === 4 && [...want].every((ch) => ROOM_ALPHABET.includes(ch)) && !rooms.has(want) ? want : newCode();
+      const room = new Room(code, c); rooms.set(room.code, room);
       c.id = room.nextId++;
       room.resize(m.size); room.members.push(c); c.room = room; room.broadcastLobby(); return;
     }
@@ -313,13 +317,18 @@ function onMessage(c: Client, raw: string) {
     case 'arrange': if (r && !r.live && (m.how === 'swap' || m.how === 'shuffle')) { arrange(r, m.how); r.broadcastLobby(); } return;
     case 'size': if (r && !r.live) { r.resize(m.size); r.broadcastLobby(); } return;
     case 'map': if (r && !r.live && typeof m.map === 'string' && MAPS[m.map]) { r.map = m.map; r.broadcastLobby(); } return;
-    case 'start': if (r && !r.live) start(r); return;
+    case 'start': {
+      if (!r) return;
+      if (r.live?.desynced) { saveMatch(r, 'desync'); r.live = null; } // its relay sim disagrees, so it may never see the win: a rematch replaces it
+      if (!r.live) start(r);
+      return;
+    }
     case 'in': {
       const L = r?.live; if (!L || !display) return;
       const s = m.s | 0;
       if (!L.auth[s] || !Array.isArray(m.b) || m.b.length > 64) return;
       const f = m.f | 0; if (f < 1 || f > L.newest[s] + 1 + 64) return;
-      const b = m.b.map((x) => (x | 0) & 0x1ff); // every bit in B (PING is 256)
+      const b = m.b.map((x) => (x | 0) & ALL_BITS);
       // keep only ticks this display is the authority for, and forward exactly those (in contiguous runs)
       let run: number[] = [], runF = 0;
       const flush = () => { if (run.length) for (const o of r!.displays) if (o !== c) send(o, { t: 'in', s, f: runF, b: run, a: typeof m.a === 'number' ? m.a : undefined }); run = []; };
@@ -345,7 +354,7 @@ function onMessage(c: Client, raw: string) {
       console.log(`[relay] report ${id}: ${note}`);
       return send(c, { t: 'saved', what: 'report', id });
     }
-    case 'p': { if (!r?.live || display) return; const s = r.claims.findIndex((k) => k?.by === c); if (s >= 0) send(r.claims[s]!.display, { t: 'p', s, b: (m.b | 0) & 0x1ff, n: typeof m.n === 'number' ? m.n : undefined }); return; }
+    case 'p': { if (!r?.live || display) return; const s = r.claims.findIndex((k) => k?.by === c); if (s >= 0) send(r.claims[s]!.display, { t: 'p', s, b: (m.b | 0) & ALL_BITS, n: typeof m.n === 'number' ? m.n : undefined }); return; }
     case 'sig': { // WebRTC offer/answer/candidates, only between a phone and the screen it is attached to
       if (!r || raw.length > 16 << 10) return;
       if (!display) { if (c.attach) send(c.attach, { t: 'sig', from: c.pid, d: m.d }); return; }

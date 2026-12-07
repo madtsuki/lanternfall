@@ -45,7 +45,7 @@ export class NetClient {
     if (this.ws.readyState === WebSocket.OPEN) this.ws.send(s); else this.queue.push(s);
   }
   /** open a room; this client is its first display */
-  create(name: string, size: number) { this.send({ t: 'create', name, size }); }
+  create(name: string, size: number, code?: string) { this.send({ t: 'create', name, size, ...(code ? { code } : {}) }); }
   /** join as a display (shows and runs the match) or a phone (a controller attached to `display`) */
   join(room: string, name: string, as: Kind = 'display', display?: number, key?: string) { this.send({ t: 'join', room, name, as, display, key }); }
   /** take a free slot (a display names the player; another name adds another player), or give back one you hold */

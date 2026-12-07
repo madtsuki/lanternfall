@@ -1,6 +1,6 @@
 // PixiJS renderer. Reads State only (AGENTS.md §3): never writes it.
 import { Application, Assets, Container, Sprite, Graphics, Texture, Text } from 'pixi.js';
-import { State, Player, Ev, TEAM, isDark, visibleTo, dims, lanceBoxOf, depositTicksOf, aimOf } from '../sim/sim';
+import { State, Player, Ev, TEAM, isDark, visibleTo, dims, lanceBoxOf, depositTicksOf, aimOf, beetleAction } from '../sim/sim';
 import { AIM } from '../sim/bits';
 import { World, FP, TILE, WIDTH, wdx } from '../sim/world';
 
@@ -21,6 +21,9 @@ export class Renderer {
   private world!: World;
   private moon!: Sprite;
   private kilns: Sprite[] = []; private stones: Sprite[] = []; private pods: Sprite[] = [];
+  /** a lit moonstone's team glow behind it and its team crest above it (moon or sun: not colour alone, AGENTS.md §9) */
+  private stoneGlow: Sprite[] = []; private stoneCrest: Sprite[] = [];
+  private beetleTip!: Text;
   private sockets: Sprite[][] = [[], []];
   private beetle!: Sprite;
   private players: Sprite[] = [];
@@ -67,7 +70,7 @@ export class Renderer {
   setup(w: World, s: State) {
     this.world = w;
     this.root.removeChildren();
-    this.kilns = []; this.stones = []; this.pods = []; this.sockets = [[], []]; this.players = []; this.halos = []; this.bolts = []; this.loose = []; this.fx = [];
+    this.kilns = []; this.stones = []; this.stoneGlow = []; this.stoneCrest = []; this.pods = []; this.sockets = [[], []]; this.players = []; this.halos = []; this.bolts = []; this.loose = []; this.fx = [];
     this.dynamic = new Container(); this.fxLayer = new Container();
     const bg = new Container();
     bg.addChild(this.spr('bg.sky'));
@@ -122,7 +125,12 @@ export class Renderer {
       }
     }
     s.kilns.forEach((k) => { const sp = this.spr(`world.kiln_neutral_${k.type}`); sp.position.set(px(k.x), px(k.y)); objs.addChild(sp); this.kilns.push(sp); });
-    s.stones.forEach((k) => { const sp = this.spr('world.moonstone_neutral'); sp.position.set(px(k.x), px(k.y)); objs.addChild(sp); this.stones.push(sp); });
+    s.stones.forEach((k) => {
+      const glow = this.spr('fx.glow_halo'); glow.anchor.set(0.5); glow.position.set(px(k.x), px(k.y) - 50); glow.blendMode = 'add'; glow.visible = false;
+      const sp = this.spr('world.moonstone_neutral'); sp.position.set(px(k.x), px(k.y));
+      const crest = this.spr('ui.crest_dusk', 0.32); crest.anchor.set(0.5); crest.position.set(px(k.x), px(k.y) - 126); crest.visible = false;
+      objs.addChild(glow, sp, crest); this.stoneGlow.push(glow); this.stones.push(sp); this.stoneCrest.push(crest);
+    });
     s.pods.forEach((k) => { const sp = this.spr('world.seedpod_1'); sp.position.set(px(k.x), px(k.y)); objs.addChild(sp); this.pods.push(sp); });
     this.root.addChild(objs);
 
@@ -137,6 +145,8 @@ export class Renderer {
     const frame = this.spr('bg.leaf_frame'); frame.alpha = 0.85; this.root.addChild(frame);
     this.root.addChild(this.dynamic, this.overlay, this.fxLayer);
     this.tags = []; this.tagLayer = new Container();
+    this.beetleTip = new Text({ text: '', style: { fontFamily: 'Fredoka, Trebuchet MS, sans-serif', fontWeight: '700', fontSize: 24, fill: 0xffffff, stroke: { color: 0x02060c, width: 6, join: 'round' } } });
+    this.beetleTip.anchor.set(0.5, 1); this.beetleTip.visible = false; this.tagLayer.addChild(this.beetleTip);
     this.root.addChild(this.dark, this.tagLayer, this.debugG);
     this.capture(s);
   }
@@ -173,7 +183,18 @@ export class Renderer {
     this.moon.position.set(-160 + ph * 2 * 2000, 60 + Math.pow(ph * 2 - 0.5, 2) * 500);
 
     s.kilns.forEach((k, i) => this.setTex(this.kilns[i], `world.kiln_${k.owner < 0 ? 'neutral' : TEAM[k.owner]}_${k.type}`));
-    s.stones.forEach((k, i) => this.setTex(this.stones[i], `world.moonstone_${k.owner < 0 ? 'neutral' : TEAM[k.owner]}`));
+    s.stones.forEach((k, i) => {
+      this.setTex(this.stones[i], `world.moonstone_${k.owner < 0 ? 'neutral' : TEAM[k.owner]}`);
+      // a lit stone glows in its team's colour, breathing slowly, with its team's crest over it, so who holds each
+      // stone reads from across the room; it glows brighter while the constellation ring fills
+      const glow = this.stoneGlow[i], crest = this.stoneCrest[i], lit = k.owner >= 0;
+      glow.visible = lit; crest.visible = lit;
+      if (!lit) return;
+      const breathe = 0.5 + 0.5 * Math.sin((s.tick + i * 40) / 28), held = s.cTeam === k.owner ? 0.2 : 0;
+      glow.tint = TEAM_COL[k.owner]; glow.alpha = Math.min(1, 0.8 + 0.2 * breathe + held); glow.scale.set(1.7 + 0.2 * breathe + held);
+      this.setTex(crest, `ui.crest_${TEAM[k.owner]}`);
+      crest.y = px(k.y) - 126 - 3 * breathe;
+    });
     s.pods.forEach((k, i) => this.setTex(this.pods[i], `world.seedpod_${Math.min(3, k.seeds)}`));
     // the hearth art has 16 sockets; with more seeds to fill, each socket stands for several (half lit = part full)
     for (const tm of [0, 1]) {
@@ -192,7 +213,7 @@ export class Renderer {
       g.circle(x, y, r).stroke({ width: 6, color: 0x000000, alpha: 0.35 });
       g.moveTo(x, y - r).arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2).stroke({ width: 6, color: col });
     };
-    s.stones.forEach((st) => { if (st.progTeam >= 0 && st.prog > 0) ring(px(st.x), px(st.y) - 120, 16, st.prog / t.stoneLight, TEAM_COL[st.progTeam]); });
+    s.stones.forEach((st) => { if (st.progTeam >= 0 && st.prog > 0) ring(px(st.x), px(st.y) - 126, st.owner >= 0 ? 28 : 16, st.prog / t.stoneLight, TEAM_COL[st.progTeam]); }); // around the crest of a lit stone
     if (bt.tugBy >= 0) ring(px(bt.x), 1040 - 150, 18, 1 - bt.tugT / t.tugTicks, TEAM_COL[s.players[bt.tugBy].team]);
     for (const p of s.players) if (p.dep > 0 && p.alive) ring(px(p.x), px(p.y) - 56, 13, p.dep / depositTicksOf(this.world, p.form), SEED_COL);
     for (const p of s.players) if (p.kiln >= 0) { const k = s.kilns[p.kiln]; ring(px(k.x), px(k.y) - 140, 16, 1 - p.kilnT / t.kilnTicks, TEAM_COL[p.team]); }
@@ -205,10 +226,11 @@ export class Renderer {
       // full strength for its first second, then it fades away over the rest of its life (7 s)
       const life = p.ping / w.tun.pingTicks, fade = Math.min(1, life * 1.15);
       const ripple = (s.tick + p.slot * 11) % 50 / 50;
-      g.circle(cx, cy, 14 + ripple * 16).stroke({ width: 2, color: PING_COL, alpha: 0.55 * (1 - ripple) * fade });
+      g.circle(cx, cy, 16 + ripple * 26).stroke({ width: 4, color: PING_COL, alpha: 0.9 * (1 - ripple) * fade });
+      g.circle(cx, cy, 22).stroke({ width: 2, color: PING_COL, alpha: 0.45 * fade });
       for (let k = 0; k < 3; k++) {
         const a = ph * Math.PI * 2 + (k * Math.PI * 2) / 3;
-        g.circle(cx + Math.cos(a) * 18, cy + Math.sin(a) * 10 - 4, 2 + 1.2 * fade).fill({ color: PING_COL, alpha: 0.95 * fade });
+        g.circle(cx + Math.cos(a) * 22, cy + Math.sin(a) * 12 - 4, 3 + 1.5 * fade).fill({ color: PING_COL, alpha: fade });
       }
       const q = s.players.find((x) => x.team === p.team && x.form === 'matriarch');
       if (!q?.alive) continue;
@@ -216,7 +238,7 @@ export class Renderer {
       const qx = px(q.x), qy = px(q.y) - 15, ex = qx + wdx(q.x, p.x) / FP, len = Math.hypot(ex - qx, cy - qy);
       if (len < 60) continue;
       const ux = (ex - qx) / len, uy = (cy - qy) / len, off = (s.tick * 1.5) % 22;
-      for (let d = 24 + off; d < len - 24; d += 22) g.moveTo(qx + ux * d, qy + uy * d).lineTo(qx + ux * Math.min(d + 9, len - 24), qy + uy * Math.min(d + 9, len - 24)).stroke({ width: 2, color: PING_COL, alpha: 0.28 * fade });
+      for (let d = 24 + off; d < len - 24; d += 22) g.moveTo(qx + ux * d, qy + uy * d).lineTo(qx + ux * Math.min(d + 12, len - 24), qy + uy * Math.min(d + 12, len - 24)).stroke({ width: 3.5, color: PING_COL, alpha: 0.65 * Math.max(0.5, fade), cap: 'round' });
     }
 
     // players
@@ -267,6 +289,19 @@ export class Renderer {
       if (!sp?.visible) continue;
       const top = sp.y - px(dims(p.form)[1]) - 26 - Math.abs(Math.sin(s.tick / 12)) * 6;
       g.poly([sp.x - 11, top - 14, sp.x + 11, top - 14, sp.x, top]).fill({ color: TEAM_COL[p.team] }).stroke({ width: 3, color: 0xffffff });
+    }
+
+    // at the beetle, tell this screen's players that holding Down boards it (or tugs an enemy rider off)
+    let tip: { act: 'ride' | 'tug'; team: number } | null = null;
+    for (const i of this.locals) { const a = beetleAction(s, w, s.players[i], 100 * FP); if (a) { tip = { act: a, team: s.players[i].team }; break; } }
+    this.beetleTip.visible = !!tip;
+    if (tip) {
+      const bx = px(bt.x), by = 1040 - 128 - Math.abs(Math.sin(s.tick / 10)) * 6;
+      const text = tip.act === 'ride' ? 'Hold down to ride' : 'Hold down to pull off';
+      if (this.beetleTip.text !== text) this.beetleTip.text = text;
+      this.beetleTip.style.fill = TEAM_COL[tip.team];
+      this.beetleTip.position.set(bx, by - 18);
+      g.poly([bx - 12, by - 12, bx + 12, by - 12, bx, by + 2]).fill({ color: TEAM_COL[tip.team] }).stroke({ width: 3, color: 0xffffff });
     }
 
     // name tags: drawn over the darkness so a couch crowd can always find themselves

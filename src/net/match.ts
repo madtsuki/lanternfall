@@ -103,3 +103,7 @@ export function runHeadless(seed: number, size = 5, maxTicks = 60 * 60 * 8, tier
   while (m.s.winner < 0 && m.s.tick < maxTicks) m.tick();
   return m;
 }
+
+/** this build's sim version and tuning hash: a relay and the screens must share it, or the relay's own sim never sees the same win (and a rematch waits forever) */
+let build = '';
+export const simBuild = () => build ||= `${SIM_VERSION}/${makeWorld(DEFAULT_MAP).tuningHash}`;

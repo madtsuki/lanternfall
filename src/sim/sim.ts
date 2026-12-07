@@ -3,7 +3,7 @@
 // state is plain JSON. step() advances the state in place; clone with cloneState() to branch or roll back.
 import { World, FP, TILE, FLOOR, fp, fdiv, tileAt, isSolid, stopsBolt, wdx, wdy, wrapX, wrapY, boxHit, boxHitY, strHash } from './world';
 
-export const SIM_VERSION = '0.22.0';
+export const SIM_VERSION = '0.24.0';
 export { B } from './bits';
 import { B, AIM } from './bits';
 export const TEAM = ['dusk', 'dawn'] as const;
@@ -22,7 +22,7 @@ export interface Player {
   ping: number;
   /** ticks spent standing still beside a kiln (0 = not at one): starts an upgrade at our own, calls the Matriarch at another */
   kw: number;
-  /** 1 after hopping off the beetle, until we are clear of it (a walker: standing clear of it): otherwise we would board again at once */
+  /** ticks left after hopping off the beetle before we can board it (or tug its rider) again */
   off: number;
   x: number; y: number; vx: number; vy: number; facing: 1 | -1; onGround: boolean; drop: number;
   alive: boolean; respawn: number; carrying: boolean; riding: boolean; tug: boolean;
@@ -282,7 +282,7 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
     }
     if (p.riding) {
       if ((pressed & (B.ACT | B.JUMP)) && s.beetle.tugBy < 0) {
-        p.riding = false; s.beetle.rider = -1; p.vy = t.gJump; p.y -= fp(4); p.off = 1;
+        p.riding = false; s.beetle.rider = -1; p.vy = t.gJump; p.y -= fp(4); p.off = t.beetleRemount;
         ev.push({ e: 'dismount', tick, slot: p.slot });
       }
       continue;
@@ -334,7 +334,8 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
     }
     const [hw, h] = DIMS[p.form];
     moveBody(w, p, hw, h, !isWalker(p.form));
-    if (bounce(w, p, hw)) ev.push({ e: 'bounce', tick, slot: p.slot, noisy: true });
+    // holding Down keeps you on a mushroom cap instead of being thrown, so you can walk across one (to the beetle, say)
+    if (!(m & B.D) && bounce(w, p, hw)) ev.push({ e: 'bounce', tick, slot: p.slot, noisy: true });
   }
 
   // 2. beetle: tug resolution, movement, riders
@@ -391,11 +392,12 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
     if (still) for (let i = 0; i < s.kilns.length; i++) if (hit(p.x, p.y, hw, h, s.kilns[i].x, s.kilns[i].y, Z.kiln[0], Z.kiln[1])) { atKiln = i; break; }
     if (atKiln < 0) p.kw = 0; else if (p.kw < t.kilnPingWait + 1) p.kw++;
     if (atKiln >= 0 && s.kilns[atKiln].owner !== p.team && p.kw === t.kilnPingWait && p.ping === 0) ping(s, w, p, ev, true);
-    // Walkers board the beetle by touching it. Embers fly past it all the time, so they board by holding Down on it.
+    // Boarding the beetle (or tugging an enemy rider off it) takes holding Down on it, so nobody boards by brushing
+    // past it, and after hopping off it a firefly waits beetle.remountTicks before it can board again.
     // A seed carrier can ride too; the seed stays in hand (and drops if the rider is knocked off and dies).
+    if (p.off > 0) p.off--;
     const onBeetle = hit(p.x, p.y, hw, h, bt.x, FLOOR, bhw, bh);
-    if (!onBeetle && (p.onGround || !isWalker(p.form))) p.off = 0; // a walker must land clear of it first, or a hop straight up rides again
-    if (onBeetle && !p.off && (isWalker(p.form) || (p.prev & B.D))) {
+    if (onBeetle && !p.off && (p.prev & B.D)) {
       if (bt.rider < 0) { mount(s, p, ev); continue; }
       if (bt.rider >= 0 && bt.tugBy < 0 && s.players[bt.rider].team !== p.team) {
         bt.tugBy = p.slot; bt.tugT = t.tugTicks; p.tug = true; p.vx = 0; p.vy = 0;
@@ -595,6 +597,20 @@ function die(s: State, w: World, p: Player, by: number, cause: string, ev: Ev[],
     if (p.carrying && s.loose.length < 24) s.loose.push({ x: p.x, y: p.y - fp(6), vx: 0, vy: -fp(3), onGround: false, drop: 0 });
     p.carrying = false; p.form = 'glimmer'; p.swift = false; p.respawn = w.tun.gRespawn;
   }
+}
+
+/**
+ * What holding Down would do for this firefly at the beetle right now: 'ride' (board it), 'tug' (start pulling an
+ * enemy rider off) or '' (nothing: not touching it, waiting out the remount time, or a Matriarch). Read-only; the HUD,
+ * phones and bots use it to show and plan the prompt.
+ */
+export function beetleAction(s: State, w: World, p: Player, margin = 0): 'ride' | 'tug' | '' {
+  if (!p.alive || p.form === 'matriarch' || p.riding || p.tug || p.kiln >= 0 || p.off > 0) return '';
+  const bt = s.beetle, [hw, h] = DIMS[p.form];
+  // `margin` (fp) widens the zone sideways, to prompt before a player gets there (and before a mushroom beside it)
+  if (!(w.map.wrapY ? boxHitY : boxHit)(p.x, p.y, hw, h, bt.x, FLOOR, Z.beetle[0] + margin, Z.beetle[1])) return '';
+  if (bt.rider < 0) return 'ride';
+  return bt.tugBy < 0 && s.players[bt.rider].team !== p.team ? 'tug' : '';
 }
 
 /** Darkness is visual only. Used by the renderer and by bots so they see what players see. */
