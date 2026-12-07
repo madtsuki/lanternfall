@@ -1,5 +1,13 @@
 # lanternfall
 
+## 0.7.2
+
+### Patch Changes
+
+- [#31](https://github.com/madtsuki/lanternfall/pull/31) [`1918ac5`](https://github.com/madtsuki/lanternfall/commit/1918ac5680349e2d410b09b4b9d61830dafe5496) Thanks [@dillonstreator](https://github.com/dillonstreator)! - "About to win" alerts now appear as a line in the event feed, in the team's colour, instead of a banner across the screen; long alerts wrap instead of being cut off. The store listing gains a gameplay GIF, five screenshots and a gameplay video.
+
+- [#30](https://github.com/madtsuki/lanternfall/pull/30) [`7b6a423`](https://github.com/madtsuki/lanternfall/commit/7b6a423054c26134c495736320a19d31737aa931) Thanks [@dillonstreator](https://github.com/dillonstreator)! - "About to win" warnings (hearth nearly full, beetle near the gate, last wick, all three moonstones held) now appear as a line in the event feed in that team's colour instead of a full-screen banner. The alert sound, music duck and phone buzz stay.
+
 ## 0.7.1
 
 ### Patch Changes
