@@ -56,6 +56,8 @@ export class NetClient {
   arrange(how: 'swap' | 'shuffle') { this.send({ t: 'arrange', how }); }
   start() { this.send({ t: 'start' }); }
   report(note: string, slot = -1) { const s = this.session; if (s) this.send({ t: 'report', tick: s.s.tick, slot, note }); }
+  /** the wardrobe hat this device's players wear (every screen draws it on their fireflies) */
+  hat(hat: string) { this.send({ t: 'hat', hat }); }
   /** phone: the buttons held right now */
   pad(b: number, n?: number) { this.send({ t: 'p', b, n }); }
   /** WebRTC signaling: a phone to its screen, or a screen to phone `to` */

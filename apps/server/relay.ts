@@ -66,6 +66,8 @@ interface Client {
   alias?: Client;
   /** a phone whose connection dropped leaves when this fires, unless it resumes first */
   grace?: ReturnType<typeof setTimeout>;
+  /** the wardrobe hat this device's players wear (cosmetic: only shown in the lobby's slots) */
+  hat?: string;
 }
 let nextPid = 1;
 /** who plays a slot: `by` claimed it (a display's own player, or a phone); `display` runs its input */
@@ -111,7 +113,7 @@ class Room {
     for (const c of this.members) {
       const slots: LobbySlot[] = lay.map((l, i) => {
         const k = this.claims[i];
-        return k ? { ...l, owner: k.name, display: k.display.id, phone: k.by.kind === 'phone', mine: k.by === c, ...(k.by.kind === 'phone' ? { pid: k.by.pid } : {}) } : { ...l };
+        return k ? { ...l, owner: k.name, display: k.display.id, phone: k.by.kind === 'phone', mine: k.by === c, ...(k.by.kind === 'phone' ? { pid: k.by.pid } : {}), ...(k.by.hat ? { hat: k.by.hat } : {}) } : { ...l };
       });
       send(c, {
         t: 'room', code: this.code, host: c === this.host, size: this.size, map: this.map, slots,
@@ -315,6 +317,11 @@ function onMessage(c: Client, raw: string) {
       take(r, i, { by: c, name, display: host });
       if (r.live) advance(r);
       r.broadcastLobby(); return;
+    }
+    case 'hat': {
+      const h = typeof m.hat === 'string' && /^[a-z]{1,16}$/.test(m.hat) ? m.hat : undefined;
+      if (h === c.hat) return;
+      c.hat = h; r?.broadcastLobby(); return;
     }
     case 'arrange': if (r && !r.live && (m.how === 'swap' || m.how === 'shuffle')) { arrange(r, m.how); r.broadcastLobby(); } return;
     case 'size': if (r && !r.live) { r.resize(m.size); r.broadcastLobby(); } return;

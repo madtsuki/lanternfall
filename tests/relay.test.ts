@@ -307,3 +307,14 @@ test('hosting again keeps the last room code if it is free, and gets a new one i
   assert.notEqual(c.room!.code, code, 'two rooms got the same code');
   b.close(); c.close();
 });
+
+test('a phone picks a hat: every screen sees it on the phone\'s slot, and bad ids are dropped', async () => {
+  const tv = new NetClient(url), lap = new NetClient(url), ph = new NetClient(url);
+  tv.create('TV', 2); await until(() => !!tv.room);
+  lap.join(tv.room!.code, 'Cy'); await until(() => !!lap.room);
+  ph.join(tv.room!.code, 'Ada', 'phone'); ph.hat('santa'); ph.claim(1);
+  await until(() => lap.room!.slots[1]?.owner === 'Ada' && lap.room!.slots[1].hat === 'santa');
+  assert.equal(tv.room!.slots[1].hat, 'santa');
+  ph.hat('<b>'); await until(() => !tv.room!.slots[1].hat);
+  for (const c of [tv, lap, ph]) c.close();
+});
