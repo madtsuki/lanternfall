@@ -565,10 +565,11 @@ function banner(text: string, ms = 0, small = '') {
   clearTimeout(bannerTimer);
   if (ms) bannerTimer = window.setTimeout(() => b.classList.remove('opacity-100'), ms);
 }
-function toast(text: string, team = -1) {
+/** `wrap`: let a longer line wrap instead of being cut off */
+function toast(text: string, team = -1, wrap = false) {
   if (filming) return; // timed by the wall clock; the film draws its own feed
   const t = document.createElement('div');
-  t.className = `max-w-full truncate rounded-full bg-[#040a10]/75 px-[1cqw] py-[.15cqw] font-display text-[clamp(calc(10px*var(--ui,1)),calc(1.05cqw*var(--ui,1)),calc(17px*var(--ui,1)))] font-semibold animate-toast ${team === 0 ? 'text-dusk' : team === 1 ? 'text-dawn' : 'text-ink'}`; t.textContent = text;
+  t.className = `max-w-full ${wrap ? 'rounded-2xl text-center' : 'truncate rounded-full'} bg-[#040a10]/75 px-[1cqw] py-[.15cqw] font-display text-[clamp(calc(10px*var(--ui,1)),calc(1.05cqw*var(--ui,1)),calc(17px*var(--ui,1)))] font-semibold animate-toast ${team === 0 ? 'text-dusk' : team === 1 ? 'text-dawn' : 'text-ink'}`; t.textContent = text;
   const box = $('#toasts'); box.prepend(t);
   while (box.children.length > 3) box.lastElementChild!.remove();
   setTimeout(() => t.remove(), 3300);
@@ -616,8 +617,8 @@ function tipsForTick() {
 }
 const NAME = ['Dusk', 'Dawn'];
 /**
- * "They're about to win!": the moment a race nears its finish the whole room hears it, sees it, and the phones of the
- * team about to lose buzz. This is how new players learn the four races matter (and how comebacks start).
+ * "They're about to win!": the moment a race nears its finish the whole room hears it, sees it in the event feed, and the
+ * phones of the team about to lose buzz. This is how new players learn the four races matter (and how comebacks start).
  */
 const stakesSeen = new Set<string>();
 function stakes() {
@@ -628,7 +629,7 @@ function stakes() {
     const raise = (key: string, title: string, small: string) => {
       if (stakesSeen.has(key)) return;
       stakesSeen.add(key);
-      banner(`<span style="color:${COLORS[t]}">${title}</span>`, 2600, small);
+      toast(`${title} ${small}`, t, true);
       sfx.play('alert', 0.8);
       sfx.music?.duck(0.55, 0.6);
       for (const i of phoneSlots) if (s.players[i].team === foe) padBuzz.set(i, Math.max(padBuzz.get(i) ?? 0, 160));
