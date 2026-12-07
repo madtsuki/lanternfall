@@ -1,0 +1,40 @@
+{
+  "$schema": "https://raw.githubusercontent.com/madtsuki/madtsuki/main/schema/madtsuki.schema.json",
+  "schemaVersion": 1,
+  "slug": "lanternfall",
+  "title": "Lanternfall",
+  "tagline": "Two firefly colonies, four ways to win. A team arena game for the couch, the phone and online.",
+  "description": "Two firefly colonies, **Dusk** and **Dawn**, fight over a night garden in a single-screen arcade platformer. Matches are 2v2 to 5v5, humans and bots mixed, and run 3–6 minutes.\n\nWin four ways at once: snuff the enemy Matriarch's wicks, fill your hearth with glowseeds, ride the Lamp Beetle into your gate, or light and hold all three moonstones.\n\nPlay on one screen with phones as controllers, or online. Deterministic simulation with rollback netcode.",
+  "type": "game",
+  "status": "alpha",
+  "tags": ["multiplayer", "rollback-netcode", "deterministic", "couch-co-op", "typescript", "open-source"],
+  "genres": ["arcade", "platformer", "team-arena"],
+  "platforms": ["web"],
+  "players": {
+    "min": 2,
+    "max": 10,
+    "modes": ["local-multiplayer", "online-multiplayer", "versus", "bots"]
+  },
+  "controls": ["keyboard", "gamepad", "touch", "phone-as-controller"],
+  "urls": {
+    "homepage": "https://lanternfall.madtsuki.com",
+    "play": "https://lanternfall.madtsuki.com",
+    "repository": "https://github.com/madtsuki/lanternfall",
+    "docs": "https://github.com/madtsuki/lanternfall/blob/main/docs/GDD.md",
+    "changelog": "https://github.com/madtsuki/lanternfall/blob/main/CHANGELOG.md",
+    "issues": "https://github.com/madtsuki/lanternfall/issues",
+    "download": "https://github.com/madtsuki/lanternfall/releases"
+  },
+  "logos": {
+    "icon": { "src": "assets/icon.svg", "alt": "Lanternfall icon", "width": 512, "height": 512 }
+  },
+  "images": [
+    { "kind": "og", "src": "assets/og.png", "alt": "Lanternfall", "width": 1200, "height": 630 }
+  ],
+  "colors": {
+    "primary": "#7a5cff",
+    "accent": "#ff8a1e",
+    "background": "#07101e",
+    "foreground": "#efe9d8"
+  }
+}
