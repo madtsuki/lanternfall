@@ -150,7 +150,7 @@
           <li><b class="text-ink">Matriarch:</b> flap to fly (hold to keep flying), let go to float. Action dives the way you face, or any of 8 directions you hold. A dive kills anything, the rival Matriarch included; two dives that meet head-on bounce apart unless one comes from clearly above. Touch kilns to claim them for your Glimmers.</li>
           <li><b class="text-ink">Esc</b> pause · <b class="text-ink">F1</b> debug overlay · <b class="text-ink">F8</b> report a problem · <b class="text-ink">1/2/3</b> speed when watching</li>
         </ul>
-        <button class="btn btn-primary" data-act="close:rules" type="button">Got it</button>
+        <div class="dlg-actions -mb-3"><button class="btn btn-primary" data-act="close:rules" type="button">Got it</button></div>
       </div>
     </div>
   </section>
@@ -162,7 +162,7 @@
         <h2 id="wardrobeTitle" class="m-0 font-display text-3xl font-semibold">Wardrobe</h2>
         <p class="m-0 text-sm text-mute">A small hat for your firefly, just for fun: it never changes how a match plays. Seasonal wears the holiday that fits today.</p>
         <div id="wardrobe" class="flex flex-col gap-2"></div>
-        <button class="btn btn-primary" data-act="close:wardrobeDlg" type="button">Done</button>
+        <div class="dlg-actions -mb-3"><button class="btn btn-primary" data-act="close:wardrobeDlg" type="button">Done</button></div>
       </div>
     </div>
   </section>
@@ -178,7 +178,7 @@
           <summary class="min-h-7 cursor-pointer font-bold text-ink">Keyboard controls</summary>
           <div id="keysForm" class="mt-2"></div>
         </details>
-        <button class="btn btn-primary" data-act="optionsClose" type="button">Done</button>
+        <div class="dlg-actions -mb-3"><button class="btn btn-primary" data-act="optionsClose" type="button">Done</button></div>
       </div>
     </div>
   </section>
@@ -203,16 +203,16 @@
   <section id="end" hidden role="dialog" aria-modal="true" aria-labelledby="endTitle" class="fixed inset-0 z-50 overflow-y-auto bg-night/60">
     <div class="flex min-h-full items-center justify-center p-4">
       <!-- result and awards on the left, what next on the right; one column on phones -->
-      <div class="panel grid w-full max-w-sm gap-5 p-5 sm:max-w-3xl sm:grid-cols-[minmax(0,1fr)_minmax(0,17rem)] sm:p-6">
+      <div class="panel grid w-full max-w-sm gap-5 p-5 max-sm:gap-2.5 sm:max-w-3xl sm:grid-cols-[minmax(0,1fr)_minmax(0,17rem)] sm:p-6">
         <div class="flex min-w-0 flex-col gap-3 text-center">
           <img id="endCrest" alt="" class="mx-auto -mb-1 w-20">
           <h2 id="endTitle" class="m-0 font-display text-3xl/tight font-semibold text-balance sm:text-4xl"></h2>
           <p id="endSub" class="m-0 text-mute"></p>
           <ul id="endAwards" aria-label="Awards" class="m-0 flex list-none flex-col gap-1.5 p-0 text-sm"></ul>
         </div>
-        <div class="flex min-w-0 flex-col gap-2.5">
+        <div class="flex min-w-0 flex-col gap-2.5 max-sm:contents">
           <table id="endStats" class="w-full border-collapse text-sm [&_td]:px-2 [&_td]:py-0.5 [&_td]:text-right [&_th]:px-2 [&_th]:py-0.5 [&_th]:text-left [&_th]:font-normal [&_th]:text-mute"></table>
-          <button class="btn btn-primary" data-act="restart" type="button">Rematch</button>
+          <div class="dlg-actions"><button class="btn btn-primary" data-act="restart" type="button">Rematch</button></div>
           <div class="grid grid-cols-2 gap-2"><button class="btn min-h-10 px-2 py-1.5 text-base" data-act="replay" type="button">▶ Replay</button><button class="btn min-h-10 px-2 py-1.5 text-base" data-act="clip" type="button">🎬 Save clip</button></div>
           <button class="btn min-h-10 py-1.5 text-base" data-act="roomOpen" data-online type="button">Change map, size or positions</button>
           <button class="btn min-h-10 py-1.5 text-base" data-act="menu" type="button">Main menu</button>
@@ -250,7 +250,7 @@
             </div>
           </div>
         </div>
-        <div id="lobbyRoom" hidden class="grid gap-5 md:grid-cols-[auto_1fr]">
+        <div id="lobbyRoom" hidden class="grid gap-5 max-md:gap-3 md:grid-cols-[auto_1fr]">
           <div class="flex flex-col items-center gap-2 text-center">
             <p class="m-0 font-display text-lg font-semibold">Phones: scan to play on this screen</p>
             <div id="roomQr" class="grid size-[min(60vw,240px)] place-items-center rounded-2xl bg-white p-2.5 text-night"></div>
@@ -258,7 +258,7 @@
             <p class="m-0 text-sm text-mute">Room <b id="roomCode" class="font-display text-3xl tracking-[.2em] text-seed"></b></p>
             <button class="btn w-auto! min-h-9 px-3 py-1 text-sm" data-act="invite" type="button">Copy invite link</button>
           </div>
-          <div class="flex min-w-0 flex-col gap-3">
+          <div class="flex min-w-0 flex-col gap-3 max-md:contents">
             <div class="flex flex-wrap items-center gap-3">
               <span class="text-sm text-mute">Team size</span>
               <div class="seg" data-net="roomSize"><button type="button" data-v="2">2v2</button><button type="button" data-v="3">3v3</button><button type="button" data-v="4">4v4</button><button type="button" data-v="5">5v5</button></div>
@@ -278,7 +278,7 @@
               <button class="btn w-auto! min-h-9 px-3 py-1 text-sm" data-act="watchOnly" type="button">No players here (TV)</button>
             </div>
             <p id="roomScreens" class="m-0 text-sm text-mute"></p>
-            <button id="netStart" class="btn btn-primary disabled:cursor-default disabled:opacity-45 disabled:hover:brightness-100" data-act="netStart" type="button">Start match</button>
+            <div class="dlg-actions"><button id="netStart" class="btn btn-primary disabled:cursor-default disabled:opacity-45 disabled:hover:brightness-100" data-act="netStart" type="button">Start match</button></div>
           </div>
         </div>
         <p id="netMsg" role="status" class="m-0 min-h-5 text-sm text-dawn"></p>
@@ -297,7 +297,7 @@
         <h2 class="m-0 font-display text-2xl font-semibold">Report a problem</h2>
         <p class="m-0 text-sm text-mute">We save the exact moment in the match log, so it can be replayed to this tick.</p>
         <textarea id="reportNote" rows="3" maxlength="500" placeholder="What went wrong?" class="rounded-xl border border-white/15 bg-deep p-3 text-ink focus-visible:outline-2 focus-visible:outline-seed"></textarea>
-        <div class="grid grid-cols-2 gap-2"><button class="btn" data-act="reportCancel" type="button">Cancel</button><button class="btn btn-primary" type="submit">Send</button></div>
+        <div class="dlg-actions -mb-3 grid! grid-cols-2"><button class="btn" data-act="reportCancel" type="button">Cancel</button><button class="btn btn-primary" type="submit">Send</button></div>
       </form>
     </div>
   </section>
