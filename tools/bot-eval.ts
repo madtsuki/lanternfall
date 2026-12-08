@@ -1,6 +1,6 @@
 // Bot quality report (AGENTS.md §7): runs bot matches and measures how well bots move and decide, not just who wins.
 //   npx tsx tools/bot-eval.ts [--games 12] [--size 4] [--maps all|night_garden,...] [--vs baseline] [--tier silver] [--spots]
-// --vs baseline puts tools/baseline/bot.ts (a frozen copy) on Dawn, so a change can be judged head-to-head.
+// --vs baseline puts tools/baseline/bot.ts (a frozen copy of the previous bots) on Dawn, so a change can be judged head-to-head.
 // Metrics, per role:
 //   stuck%     share of active time a bot with a goal moved less than 24 px in 2 s (not riding, depositing, in a kiln
 //              or holding a moonstone on purpose)

@@ -4,6 +4,7 @@ import botsJson from '../../data/bots.json';
 import {
   World,
   TILE,
+  BRANCH,
   FP,
   fp,
   fdiv,
@@ -47,10 +48,12 @@ export interface Personality {
   adaptive: boolean;
   policy?: string;
 }
+/** `iq`: game sense, 0-1 (data/bots.json skillDoc): how well the bot reads the board and weighs risk */
 export interface Skill {
   reactionMs: number;
   aimNoisePx: number;
   apm: number;
+  iq: number;
 }
 export type Tier = 'bronze' | 'silver' | 'gold';
 
@@ -133,7 +136,15 @@ export class Bot {
   /** aim error, refreshed each think: [x, y] for aiming, [x, y] for judging a dive's distance (a player misjudges it) */
   private noise = [0, 0, 0, 0];
   /** recent player positions: reflexes see the world `lag` ticks late, like a human */
-  private hist: { x: number; y: number; dive: number; diveCd: number; alive: boolean }[][] = [];
+  private hist: {
+    x: number;
+    y: number;
+    dive: number;
+    diveCd: number;
+    alive: boolean;
+    dvx: number;
+    dvy: number;
+  }[][] = [];
   private dodge = 0;
   private dodgeMask = 0;
   private calm = 0;
@@ -155,6 +166,19 @@ export class Bot {
   private grudgeT = 0;
   /** after a dive, a pause before the next one at the same target: a player takes a moment to line up again */
   private redive = 0;
+  /** how much rides on the current goal (the target's threat, see threatOf), and whether it's worth a wick: when
+   * `press` is set a Matriarch goes in past the rival's reach instead of keeping her distance */
+  private stake = 0;
+  private press = false;
+  /** the rival dive we have already decided whether to answer (her slot), and the answer */
+  private counter = -1;
+  private counterGo = false;
+  /** this think, the bot plays the angles: waits by its goal instead of backing off, comes in from the rival's far side
+   * (rolled each think against iq) */
+  private sharp = false;
+  private get iq() {
+    return this.skill.iq ?? 0.6;
+  }
   private get lag() {
     return Math.max(3, Math.round(this.skill.reactionMs / 16.7));
   }
@@ -201,6 +225,11 @@ export class Bot {
       grudge: this.grudge,
       grudgeT: this.grudgeT,
       redive: this.redive,
+      stake: this.stake,
+      press: this.press,
+      counter: this.counter,
+      counterGo: this.counterGo,
+      sharp: this.sharp,
     };
   }
   load(m: BotMem) {
@@ -221,6 +250,7 @@ export class Bot {
     const navs = navsFor(w);
     if (--this.think <= 0) {
       this.think = Math.max(4, Math.round((this.skill.reactionMs / 16.7) * (0.7 + this.rng() * 0.6)));
+      this.sharp = this.rng() < this.iq;
       this.decide(s, w, me);
       const n = this.skill.aimNoisePx;
       this.noise = [
@@ -232,7 +262,15 @@ export class Bot {
     }
     if (me.form === 'matriarch') this.feud(s, w, me);
     this.hist.push(
-      s.players.map((q) => ({ x: q.x, y: q.y, dive: q.dive, diveCd: q.diveCd, alive: q.alive })),
+      s.players.map((q) => ({
+        x: q.x,
+        y: q.y,
+        dive: q.dive,
+        diveCd: q.diveCd,
+        alive: q.alive,
+        dvx: q.dvx,
+        dvy: q.dvy,
+      })),
     );
     if (this.hist.length > 40) this.hist.shift();
     // walkers ride the beetle home; an Ember rides while that's still its best plan, and hops off when it isn't
@@ -285,6 +323,34 @@ export class Bot {
         this.grudgeT = 480 + Math.floor(this.p.vengeful * 120);
       }
     }
+  }
+
+  /**
+   * How close enemy `q` is to scoring, as this bot reads it: about 0.3 for "busy with an objective", up to about 1.7 for
+   * the moonstone that completes their constellation. A sharp bot (high iq) reads the lighting ring, the beetle's
+   * distance to the gate and the hearth; a dull one only sees that something is going on.
+   */
+  private threatOf(s: State, w: World, me: Player, q: Player): number {
+    if (q.team === me.team || !q.alive || q.form === 'matriarch') return 0;
+    let base = 0,
+      real = 0;
+    const st = s.stones.find((x) => Math.abs(wdx(q.x, x.x)) < fp(40) && Math.abs(q.y - x.y) < fp(30));
+    if (q.riding) {
+      base = 0.5;
+      real = 0.3 + 0.9 * progress(s, w)[q.team].procession;
+    } else if (q.tug) base = real = 0.7;
+    else if (st && st.owner !== q.team) {
+      const f = st.progTeam === q.team ? st.prog / w.tun.stoneLight : 0;
+      const theirs = s.stones.filter((x) => x.owner === q.team).length;
+      base = 0.5;
+      real = (0.35 + 0.65 * f) * (theirs === 2 ? 1.7 : 1) * (st.owner === me.team ? 1.2 : 1);
+    } else if (q.carrying) {
+      const h = w.hearths[q.team];
+      const close = Math.abs(wdx(q.x, h.x)) + Math.abs(q.y - h.y) < fp(500);
+      base = 0.3;
+      real = close ? 0.2 + (0.8 * s.hearth[q.team]) / socketsFor(w, s.players, q.team) : 0.2;
+    } else if (q.kiln >= 0) base = real = 0.25;
+    return base * (1 - this.iq) + real * this.iq;
   }
 
   /**
@@ -364,6 +430,8 @@ export class Bot {
     const near = (d: number) => 1 / (1 + d / 700);
     const vis = (q: Player) => this.cheatVision || visibleTo(s, w, me.team, q);
     const enemies = s.players.filter((q) => q.team === enemyTeam && q.alive && vis(q)); // includes fireflies upgrading in a kiln: they sit still and can be hit
+    const threat: number[] = [];
+    for (const q of enemies) threat[q.slot] = this.threatOf(s, w, me, q);
     const ownKilns = s.kilns.map((k, i) => ({ k, i })).filter(({ k }) => k.owner === me.team);
     const enemyStones = s.stones.filter((x) => x.owner === enemyTeam).length;
     const rider = s.beetle.rider >= 0 ? s.players[s.beetle.rider] : null;
@@ -390,7 +458,9 @@ export class Bot {
       st.owner === enemyTeam || (lightingThird && st.progTeam === enemyTeam);
     const stoneRush = (mul = 1) =>
       s.stones.forEach((st, i) => {
-        if (st.owner === me.team) return;
+        // one of ours that they are flipping is worth stepping back onto: standing on it stalls them
+        // (a bigger pull toward contested stones lost games: it ties up one of ours for one of theirs)
+        if (st.owner === me.team && !(st.progTeam === enemyTeam && st.prog > 0)) return;
         const urgent = danger > 0 && hot(st);
         const holders = s.players.filter(
           (q) =>
@@ -605,6 +675,9 @@ export class Bot {
             (0.4 + this.p.risk) *
             (this.bored > 0 && this.boredOf === q.slot ? 0.05 : 1);
         else if (q.form === 'lance' || q.form === 'flare') v = 0.5 * this.p.aggression;
+        // whoever is about to score is worth stopping, the closer they are the more
+        const th = threat[q.slot] ?? 0;
+        v = Math.max(v, th * (queen ? 2.4 : 1.6));
         // answering a ping means dealing with whoever threatens the caller
         if (
           me.form === 'matriarch' &&
@@ -652,7 +725,7 @@ export class Bot {
                 Math.abs(e.y - q.y) < fp(160),
             )
           )
-            v *= 0.55 * (1 - 0.5 * careful);
+            v *= (0.55 + 0.35 * Math.min(1, th)) * (1 - 0.5 * careful);
         }
         if (me.carrying && me.form !== 'matriarch') v *= dist(q.x, q.y) < 220 ? 0.8 : 0.3;
         opts.push({ k: 'hunt', x: q.x, y: q.y, target: q.slot, score: v * near(dist(q.x, q.y)) });
@@ -803,6 +876,30 @@ export class Bot {
     const next = keep ? cur : best;
     if (next.k !== this.goal.k || next.target !== this.goal.target) this.edge = null;
     this.goal = next;
+    // Is the goal worth a wick? What rides on it (the target's threat, or the worst threat to a teammate who called)
+    // against what a wick is worth to her now (careful), all as she reads it: a dull Matriarch misjudges the stake both
+    // ways, and only a sharp one sees that on her last wick a lost duel is the whole match.
+    this.stake =
+      next.k === 'hunt'
+        ? (threat[next.target] ?? 0)
+        : next.k === 'answer'
+          ? Math.max(
+              0.5,
+              ...enemies
+                .filter(
+                  (q) =>
+                    Math.abs(wdx(q.x, s.players[next.target].x)) < fp(260) &&
+                    Math.abs(q.y - s.players[next.target].y) < fp(260),
+                )
+                .map((q) => threat[q.slot] ?? 0),
+            )
+          : 0;
+    if (queen) {
+      const read = this.stake + (this.rng() * 2 - 1) * 0.5 * (1 - this.iq);
+      const nerve = 0.7 + 0.3 * this.p.risk + 0.3 * this.iq;
+      const bar = 0.7 + 0.8 * careful - (ahead ? 0.1 : 0) + (s.wicks[me.team] <= 1 ? 0.5 * this.iq : 0);
+      this.press = this.stake > 0 && read * nerve > bar;
+    } else this.press = false;
     this.intent = `${next.k}${next.target >= 0 ? ':' + next.target : ''}`;
   }
 
@@ -912,10 +1009,13 @@ export class Bot {
       // On the path. Its next cell is a straight flight away, but the body is wide: when the waypoint is above and
       // our head is under a lip (stone, or a branch's underside) we slide out sideways before climbing, instead of
       // flapping into it. That bump-and-retry was what kept flyers pinned under Hollow Oak's trunk.
-      const headRow = fdiv(me.y - h - 1, TILE);
-      const lip = (c: number) =>
-        isSolid(tileAt(w.map, c, headRow)) ||
-        (tileAt(w.map, c, headRow) === '=' && fdiv(me.y - h, TILE) !== headRow);
+      // (a branch is a slab along the top of its tile: the head is under its lip when the pixel above it is in the slab)
+      const headRow = fdiv(me.y - h - 1, TILE),
+        above = me.y - h - 1 - headRow * TILE;
+      const lip = (c: number) => {
+        const t = tileAt(w.map, c, headRow);
+        return isSolid(t) || (t === '=' && above < BRANCH);
+      };
       const underLip = dy < -fp(4) && (lip(c0) || lip(c1)) && Math.abs(dx) > fp(3);
       if (
         !underLip &&
@@ -1084,6 +1184,30 @@ export class Bot {
     if (this.calm > 0) this.calm--;
     if (this.bored > 0) this.bored--;
     const CEIL = fp(200);
+    // The rival's dive is coming at us: dive straight back at her (head-on dives bounce apart; a Matriarch who isn't
+    // diving just loses). It is a reflex, seen a reaction-time late, and a dull bot doesn't always think of it.
+    if (me.diveCd === 0)
+      for (const q of s.players) {
+        if (q.team === me.team || q.form !== 'matriarch') continue;
+        const o = seen?.[q.slot];
+        if (!o?.alive || o.dive <= 0) {
+          if (this.counter === q.slot) this.counter = -1;
+          continue;
+        }
+        // seen a reaction-time late: if her dive is over by now, diving at where she was only spends ours for nothing
+        if (o.dive - this.lag < 3) continue;
+        const rx = wdx(o.x, me.x),
+          ry = wdy(w.map, o.y, me.y); // from her to us
+        if (o.dvx * rx + o.dvy * ry <= 0 || Math.abs(rx) > fp(200) || Math.abs(ry) > fp(200)) continue;
+        if (this.counter !== q.slot) {
+          this.counter = q.slot;
+          this.counterGo = this.rng() < 0.15 + 0.85 * this.iq;
+        }
+        if (!this.counterGo) continue;
+        const ax = Math.abs(rx) > fp(16) ? (rx > 0 ? B.L : B.R) : 0,
+          ay = Math.abs(ry) > fp(16) ? (ry > 0 ? B.U : B.D) : 0;
+        return ax | ay | (me.prev & B.ACT ? 0 : B.ACT);
+      }
     if (this.dodge > 0) {
       this.dodge--;
       return (this.dodgeMask & ~B.JUMP) | (this.dodgeMask & B.JUMP ? flapPulse : 0);
@@ -1153,11 +1277,18 @@ export class Bot {
       const rdx = wdx(o.x, me.x),
         rdy = me.y - o.y;
       const chasingHer = g.k === 'hunt' && g.target === rv.slot;
+      // with her own dive spent she has no answer to the rival's, so even a goal worth the risk waits it out
+      const armed = me.diveCd <= this.lag;
       // Two Matriarchs keeping out of each other's reach can lock up at its edge (each step in is a step back out),
       // so after about 2 s of being held off she commits to her goal for a while and takes the risk.
       if (this.commit > 0) this.commit--;
+      // (unless what she is after is worth the risk: then she goes in, ready to dive back if the rival comes)
       const inZone =
-        this.rivalReady(o) && Math.abs(rdx) < D && Math.abs(rdy) < D && !(chasingHer && this.p.risk >= 0.95);
+        this.rivalReady(o) &&
+        Math.abs(rdx) < D &&
+        Math.abs(rdy) < D &&
+        !(chasingHer && this.p.risk >= 0.95) &&
+        !(this.press && armed);
       if (inZone && this.commit === 0 && ++this.held > 120 + 180 * careful) {
         this.held = 0;
         this.commit = 90;
@@ -1224,6 +1355,7 @@ export class Bot {
           Math.abs(seen[r.slot].y - me.y) < fp(220),
       );
     if (exposed && this.wary < 0) this.wary = this.rng() < this.p.risk * 0.6 * (1 - careful) ? 0 : 1;
+    if (exposed && this.press) this.wary = 0; // stopping them is worth being caught without a dive
     if (!exposed) this.wary = -1;
     if (me.diveCd === 0 && this.wary !== 1 && this.redive === 0) {
       // she judges the dive by eye: a misjudged distance (twice the aim error) makes her whiff like a player does.
@@ -1242,8 +1374,12 @@ export class Bot {
         return (dside > 0 ? B.R : B.L) | B.D | act;
       if (ax < reach - fp(10) && Math.abs(ddy) < fp(18)) return (dside > 0 ? B.R : B.L) | act;
     }
-    // hover on the 45-degree line above the target, where a diagonal dive connects
-    return this.fly(w, me, me.x + dx - side * fp(56), Math.max(fp(140), me.y + dy - fp(56)));
+    // hover on the 45-degree line above the target, where a diagonal dive connects: on our side of it, or (sharp) on
+    // the side away from the rival Matriarch, so she has to come past the target to reach us
+    let hs = side;
+    const rv2 = q.form !== 'matriarch' && this.sharp ? this.rival(s, me) : null;
+    if (rv2) hs = wdx(o.x, seen[rv2.slot].x) >= 0 ? 1 : -1;
+    return this.fly(w, me, me.x + dx - hs * fp(56), Math.max(fp(140), me.y + dy - fp(56)));
   }
 }
 
