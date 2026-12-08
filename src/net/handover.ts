@@ -4,7 +4,12 @@
 import { Bot } from '../ai/bot';
 import type { SlotSpec } from './match';
 
-export interface Handover { tick: number; slot: number; human: boolean; note?: string }
+export interface Handover {
+  tick: number;
+  slot: number;
+  human: boolean;
+  note?: string;
+}
 
 export class Handovers {
   private list: Handover[] = [];
@@ -17,17 +22,25 @@ export class Handovers {
   /** is `slot` played by a human at tick `t`? */
   humanAt(slot: number, t: number): boolean {
     let h = this.base[slot];
-    for (const x of this.list) { if (x.tick > t) break; if (x.slot === slot) h = x.human; }
+    for (const x of this.list) {
+      if (x.tick > t) break;
+      if (x.slot === slot) h = x.human;
+    }
     return h;
   }
   /** first tick >= `from` at which `slot` is human, or Infinity */
   nextHuman(slot: number, from: number): number {
     if (this.humanAt(slot, from)) return from;
-    for (const x of this.list) if (x.slot === slot && x.tick >= from && x.human && this.humanAt(slot, x.tick)) return x.tick;
+    for (const x of this.list)
+      if (x.slot === slot && x.tick >= from && x.human && this.humanAt(slot, x.tick)) return x.tick;
     return Infinity;
   }
-  at(t: number): Handover[] { return this.list.filter((x) => x.tick === t); }
-  get all(): readonly Handover[] { return this.list; }
+  at(t: number): Handover[] {
+    return this.list.filter((x) => x.tick === t);
+  }
+  get all(): readonly Handover[] {
+    return this.list;
+  }
 }
 
 /** the bot that takes a slot back: seeded by the handover tick, so every peer builds the same one */

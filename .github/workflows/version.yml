@@ -22,9 +22,9 @@ jobs:
   release-pr:
     runs-on: ubuntu-latest
     permissions:
-      contents: write       # the Release PR branch and the version tag
-      pull-requests: write  # open and update the Release PR
-      actions: write        # start release.yml on the tag when there is no RELEASE_TOKEN
+      contents: write # the Release PR branch and the version tag
+      pull-requests: write # open and update the Release PR
+      actions: write # start release.yml on the tag when there is no RELEASE_TOKEN
     steps:
       # credentials stay in .git/config on purpose: changesets/action and release:tag push with them
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,7 +44,7 @@ jobs:
         with:
           # v2 takes the token as an input and refuses a GITHUB_TOKEN env var that differs from it
           github-token: ${{ secrets.RELEASE_TOKEN || github.token }}
-          pr-title: "Release"
-          commit-message: "Release"
+          pr-title: 'Release'
+          commit-message: 'Release'
           version-script: npm run release:version
           publish-script: npm run release:tag

@@ -11,4 +11,9 @@ for (let g = 0; g < games; g++) {
     c[k] = (c[k] ?? 0) + 1;
   }
 }
-console.log(Object.entries(c).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${(v / games).toFixed(1).padStart(6)}  ${k}`).join('\n'));
+console.log(
+  Object.entries(c)
+    .sort((a, b) => b[1] - a[1])
+    .map(([k, v]) => `${(v / games).toFixed(1).padStart(6)}  ${k}`)
+    .join('\n'),
+);

@@ -17,7 +17,7 @@ RUN npm run build && npm run build:relay
 
 # ---------------------------------------------------------------- runtime: plain Node, no node_modules (the relay is one bundled file)
 FROM node:22-slim
-LABEL org.opencontainers.image.source="https://github.com/osbytes/lanternfall" \
+LABEL org.opencontainers.image.source="https://github.com/madtsuki/lanternfall" \
       org.opencontainers.image.description="Lanternfall: the built web game and its relay on one port"
 ENV NODE_ENV=production PORT=8787 LOG_DIR=/data STATIC_DIR=/app/dist
 WORKDIR /app

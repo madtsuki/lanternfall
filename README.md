@@ -39,6 +39,8 @@ Any host that runs a container and passes WebSockets works (Fly.io, Railway, Ren
 
 Without Docker: `npm ci && npm run build && npm run build:relay && npm start` serves the same thing from `dist/` and `build/relay.js` (`STATIC_DIR`, `PORT`, `LOG_DIR`, `LAN_HOST` work the same).
 
+Limits (all optional): `MAX_CONNS` (4000), `MAX_CONNS_PER_IP` (256), `MAX_ROOMS` (2000), `MSG_RATE` (messages a second per connection, 2000), `LOGS_PER_IP` (log uploads per 10 minutes, 60). Behind a reverse proxy (Railway, Fly, nginx) every player arrives from the proxy's address, so set `TRUST_PROXY=1` to count by the rightmost `X-Forwarded-For` entry instead; addresses are held in memory only and never logged. `FRAME_ANCESTORS` (for example `'self' https://example.com`) limits which sites may embed the game; unset, any site may. Logs are written gzipped (`*.ndjson.gz`).
+
 Phones open a direct WebRTC link to their screen and use the relay only to set it up. `ICE_SERVERS` (a JSON array of RTCIceServer) sets the STUN/TURN servers it uses. The default is one public STUN server; `[]` limits links to the same network.
 
 ## Releasing
@@ -47,4 +49,4 @@ Releases use [changesets](https://github.com/changesets/changesets), as in the o
 
 1. Every PR that changes the game adds a changeset: `npm run changeset` (CI checks for one).
 2. On main, the `version` workflow keeps a **Release** PR open that bumps `package.json` and writes `CHANGELOG.md`.
-3. Merging the Release PR tags `vX.Y.Z`; the `release` workflow builds the image, pushes `ghcr.io/osbytes/lanternfall:X.Y.Z`, `:X.Y`, `:latest` and `:sha-<commit>` (amd64 + arm64), and creates the GitHub release. Pushes to main without a release publish nothing.
+3. Merging the Release PR tags `vX.Y.Z`; the `release` workflow builds the image, pushes `ghcr.io/madtsuki/lanternfall:X.Y.Z`, `:X.Y`, `:latest` and `:sha-<commit>` (amd64 + arm64), and creates the GitHub release. Pushes to main without a release publish nothing.

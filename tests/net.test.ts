@@ -8,25 +8,56 @@ import { verify } from '../src/net/replay';
 import type { C2S } from '../src/net/protocol';
 import { B } from '../src/sim/sim';
 
-function rand(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function rand(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 /** a human-ish fuzzer: holds a random mask for a random while */
 function fuzzer(seed: number) {
-  const r = rand(seed); let m = 0, left = 0;
-  return () => { if (--left <= 0) { m = Math.floor(r() * 64) & ~3 | [0, 1, 2][Math.floor(r() * 3)]; left = 4 + Math.floor(r() * 30); } return m; };
+  const r = rand(seed);
+  let m = 0,
+    left = 0;
+  return () => {
+    if (--left <= 0) {
+      m = (Math.floor(r() * 64) & ~3) | [0, 1, 2][Math.floor(r() * 3)];
+      left = 4 + Math.floor(r() * 30);
+    }
+    return m;
+  };
 }
 
 function runPair(seed: number, maxLag: number, jitter: boolean, frames = 60 * 60 * 3) {
-  const header = Match.create(seed, lineup(seed, 3, [{ team: 0, role: 'glimmer' }, { team: 1, role: 'matriarch' }, { team: 1, role: 'glimmer' }])).header;
-  const humans = header.slots.flatMap((s, i) => s.kind === 'human' ? [i] : []);
+  const header = Match.create(
+    seed,
+    lineup(seed, 3, [
+      { team: 0, role: 'glimmer' },
+      { team: 1, role: 'matriarch' },
+      { team: 1, role: 'glimmer' },
+    ]),
+  ).header;
+  const humans = header.slots.flatMap((s, i) => (s.kind === 'human' ? [i] : []));
   const r = rand(seed * 3 + 1);
   type Pkt = { at: number; to: number; m: C2S };
   const wire: Pkt[] = [];
   let now = 0;
-  const lagOf = () => jitter ? Math.floor(r() * (maxLag + 1)) : maxLag;
+  const lagOf = () => (jitter ? Math.floor(r() * (maxLag + 1)) : maxLag);
   // peer A owns the first human, peer B the other two (a couch pair)
   const own = [[humans[0]], humans.slice(1)];
-  const peers = own.map((mine, p) => new RollbackSession(header, mine, { send: (m) => { if (m.t === 'in') wire.push({ at: now + lagOf(), to: 1 - p, m }); } }));
+  const peers = own.map(
+    (mine, p) =>
+      new RollbackSession(header, mine, {
+        send: (m) => {
+          if (m.t === 'in') wire.push({ at: now + lagOf(), to: 1 - p, m });
+        },
+      }),
+  );
   const pads = humans.map((h) => fuzzer(seed + h * 101));
   const padOf = new Map(humans.map((h, i) => [h, pads[i]]));
   for (now = 0; now < frames; now++) {
@@ -45,31 +76,51 @@ function runPair(seed: number, maxLag: number, jitter: boolean, frames = 60 * 60
   return peers;
 }
 
-for (const [seed, lag, jitter] of [[21, 0, false], [22, 3, false], [23, 8, true], [24, 5, true]] as const) {
+for (const [seed, lag, jitter] of [
+  [21, 0, false],
+  [22, 3, false],
+  [23, 8, true],
+  [24, 5, true],
+] as const) {
   test(`rollback peers agree (seed ${seed}, lag ${jitter ? '0-' : ''}${lag})`, () => {
     const [a, b] = runPair(seed, lag, jitter);
     assert.ok(a.stats.confirmed > 600, `confirmed only ${a.stats.confirmed} ticks`);
-    const la = a.ndjson(), lb = b.ndjson();
+    const la = a.ndjson(),
+      lb = b.ndjson();
     assert.equal(la, lb, 'peer logs differ');
     const v = verify(la);
     assert.ok(v.ok, `replay mismatch at ${v.mismatchAt}`);
     if (lag > 0) assert.ok(a.stats.rollbacks + b.stats.rollbacks > 0, 'expected some rollbacks');
-    assert.ok(a.stats.maxDepth <= a.maxRollback + 1 && b.stats.maxDepth <= b.maxRollback + 1, `rollback too deep: ${a.stats.maxDepth}/${b.stats.maxDepth}`);
+    assert.ok(
+      a.stats.maxDepth <= a.maxRollback + 1 && b.stats.maxDepth <= b.maxRollback + 1,
+      `rollback too deep: ${a.stats.maxDepth}/${b.stats.maxDepth}`,
+    );
   });
 }
 
 test('an 8-frame rollback stays inside the 4 ms budget', () => {
   const seed = 26;
-  const header = Match.create(seed, lineup(seed, 5, [{ team: 0, role: 'glimmer' }, { team: 1, role: 'glimmer' }])).header;
-  const [me, them] = header.slots.flatMap((s, i) => s.kind === 'human' ? [i] : []);
+  const header = Match.create(
+    seed,
+    lineup(seed, 5, [
+      { team: 0, role: 'glimmer' },
+      { team: 1, role: 'glimmer' },
+    ]),
+  ).header;
+  const [me, them] = header.slots.flatMap((s, i) => (s.kind === 'human' ? [i] : []));
   const times: number[] = [];
   for (let round = 0; round < 15; round++) {
     const sess = new RollbackSession(header, [me], { delay: 0, send: () => {} });
-    for (let i = 0; i < 60 * 20; i++) { sess.receive({ s: them, f: sess.s.tick + 1, b: [0] }); sess.tick(() => B.R); }
-    for (let i = 0; i < 8; i++) sess.tick(() => B.R);                       // predict 8 frames of 'idle'
+    for (let i = 0; i < 60 * 20; i++) {
+      sess.receive({ s: them, f: sess.s.tick + 1, b: [0] });
+      sess.tick(() => B.R);
+    }
+    for (let i = 0; i < 8; i++) sess.tick(() => B.R); // predict 8 frames of 'idle'
     const f = sess.s.tick - 7;
-    sess.receive({ s: them, f, b: new Array(8).fill(B.L | B.JUMP) });       // they were actually running left
-    const t0 = performance.now(); sess.tick(() => B.R); times.push(performance.now() - t0);
+    sess.receive({ s: them, f, b: new Array(8).fill(B.L | B.JUMP) }); // they were actually running left
+    const t0 = performance.now();
+    sess.tick(() => B.R);
+    times.push(performance.now() - t0);
     assert.ok(sess.stats.maxDepth >= 7, `depth ${sess.stats.maxDepth}`);
   }
   times.sort((x, y) => x - y);

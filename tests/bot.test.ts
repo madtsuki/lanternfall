@@ -17,8 +17,12 @@ function pingAtKiln(seed: number, map: string, kilnIdx: number): 'claimed' | 'di
   if (k.owner === 0) k.owner = 1;
   for (let t = 0; t < 8 * 60; t++) {
     if (!me.alive) return 'died';
-    me.x = k.x + fp(40); me.y = k.y; me.vx = 0; me.vy = 0; me.carrying = true;
-    m.tick((slot) => slot === me.slot && t === 0 ? B.PING : 0);
+    me.x = k.x + fp(40);
+    me.y = k.y;
+    me.vx = 0;
+    me.vy = 0;
+    me.carrying = true;
+    m.tick((slot) => (slot === me.slot && t === 0 ? B.PING : 0));
     if (k.owner === 0) return 'claimed';
   }
   return 'ignored';
@@ -26,6 +30,10 @@ function pingAtKiln(seed: number, map: string, kilnIdx: number): 'claimed' | 'di
 
 test('a Matriarch bot answering a ping from beside an unowned kiln claims the kiln', () => {
   const r = { claimed: 0, died: 0, ignored: 0 };
-  for (const map of Object.keys(MAPS)) for (let i = 0; i < 3; i++) for (const seed of [1, 2, 3, 4]) r[pingAtKiln(seed, map, i)]++;
-  assert.ok(r.claimed >= 10 && r.ignored <= r.claimed / 10, `claimed ${r.claimed}, ignored ${r.ignored}, caller died ${r.died}`);
+  for (const map of Object.keys(MAPS))
+    for (let i = 0; i < 3; i++) for (const seed of [1, 2, 3, 4]) r[pingAtKiln(seed, map, i)]++;
+  assert.ok(
+    r.claimed >= 10 && r.ignored <= r.claimed / 10,
+    `claimed ${r.claimed}, ignored ${r.ignored}, caller died ${r.died}`,
+  );
 });

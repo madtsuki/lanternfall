@@ -9,7 +9,11 @@ import { execFileSync } from 'node:child_process';
 
 const pal = JSON.parse(fs.readFileSync('assets/palette.json', 'utf8'));
 const { dusk, dawn } = pal.teams;
-const NIGHT = '#07101e', FRAME = '#332b45', FRAME_LITE = '#6a5d82', SEED = pal.neutral.seed, CREAM = pal.neutral.cream;
+const NIGHT = '#07101e',
+  FRAME = '#332b45',
+  FRAME_LITE = '#6a5d82',
+  SEED = pal.neutral.seed,
+  CREAM = pal.neutral.cream;
 
 /** the lantern and its falling seed, drawn in a 512 box; `pad` shrinks it toward the centre (maskable icons) */
 function mark(id, { bg = true, pad = 0 } = {}) {
@@ -75,13 +79,18 @@ b{color:${dusk.lite}} i{font-style:normal;color:${dawn.lite}}</style></head><bod
 /** PNG-in-ICO: Windows Vista+ and every browser read it */
 function ico(pngs) {
   const head = Buffer.alloc(6 + 16 * pngs.length);
-  head.writeUInt16LE(0, 0); head.writeUInt16LE(1, 2); head.writeUInt16LE(pngs.length, 4);
+  head.writeUInt16LE(0, 0);
+  head.writeUInt16LE(1, 2);
+  head.writeUInt16LE(pngs.length, 4);
   let off = head.length;
   pngs.forEach(({ size, buf }, i) => {
     const e = 6 + i * 16;
-    head.writeUInt8(size >= 256 ? 0 : size, e); head.writeUInt8(size >= 256 ? 0 : size, e + 1);
-    head.writeUInt16LE(1, e + 4); head.writeUInt16LE(32, e + 6);
-    head.writeUInt32LE(buf.length, e + 8); head.writeUInt32LE(off, e + 12);
+    head.writeUInt8(size >= 256 ? 0 : size, e);
+    head.writeUInt8(size >= 256 ? 0 : size, e + 1);
+    head.writeUInt16LE(1, e + 4);
+    head.writeUInt16LE(32, e + 6);
+    head.writeUInt32LE(buf.length, e + 8);
+    head.writeUInt32LE(off, e + 12);
     off += buf.length;
   });
   return Buffer.concat([head, ...pngs.map((p) => p.buf)]);
@@ -89,12 +98,27 @@ function ico(pngs) {
 
 function findChrome() {
   if (process.env.CHROME) return process.env.CHROME;
-  const roots = [path.join(os.homedir(), 'AppData/Local/ms-playwright'), path.join(os.homedir(), '.cache/ms-playwright'), path.join(os.homedir(), 'Library/Caches/ms-playwright')];
+  const roots = [
+    path.join(os.homedir(), 'AppData/Local/ms-playwright'),
+    path.join(os.homedir(), '.cache/ms-playwright'),
+    path.join(os.homedir(), 'Library/Caches/ms-playwright'),
+  ];
   for (const r of roots) {
     if (!fs.existsSync(r)) continue;
-    for (const d of fs.readdirSync(r).filter((x) => /^chromium-\d+$/.test(x)).sort().reverse()) {
-      for (const exe of ['chrome-win64/chrome.exe', 'chrome-win/chrome.exe', 'chrome-linux/chrome', 'chrome-linux64/chrome', 'chrome-mac/Chromium.app/Contents/MacOS/Chromium']) {
-        const p = path.join(r, d, exe); if (fs.existsSync(p)) return p;
+    for (const d of fs
+      .readdirSync(r)
+      .filter((x) => /^chromium-\d+$/.test(x))
+      .sort()
+      .reverse()) {
+      for (const exe of [
+        'chrome-win64/chrome.exe',
+        'chrome-win/chrome.exe',
+        'chrome-linux/chrome',
+        'chrome-linux64/chrome',
+        'chrome-mac/Chromium.app/Contents/MacOS/Chromium',
+      ]) {
+        const p = path.join(r, d, exe);
+        if (fs.existsSync(p)) return p;
       }
     }
   }
@@ -105,35 +129,75 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lf-icons-'));
 function shoot(chrome, html, w, h, out) {
   const f = path.join(tmp, `${path.basename(out)}.html`);
   fs.writeFileSync(f, html);
-  execFileSync(chrome, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', '--default-background-color=00000000',
-    `--window-size=${w},${h}`, '--virtual-time-budget=4000', `--screenshot=${path.resolve(out)}`, `file:///${f.replace(/\\/g, '/')}`], { stdio: 'ignore' });
+  execFileSync(
+    chrome,
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--hide-scrollbars',
+      '--force-device-scale-factor=1',
+      '--default-background-color=00000000',
+      `--window-size=${w},${h}`,
+      '--virtual-time-budget=4000',
+      `--screenshot=${path.resolve(out)}`,
+      `file:///${f.replace(/\\/g, '/')}`,
+    ],
+    { stdio: 'ignore' },
+  );
 }
-const svgPage = (svg, size) => `<!doctype html><style>html,body{margin:0;background:transparent}svg{display:block;width:${size}px;height:${size}px}</style>${svg}`;
+const svgPage = (svg, size) =>
+  `<!doctype html><style>html,body{margin:0;background:transparent}svg{display:block;width:${size}px;height:${size}px}</style>${svg}`;
 
 // ---- vector files (served from the web root: assets/ is vite's publicDir)
 fs.writeFileSync('assets/icon.svg', mark('i'));
 fs.writeFileSync('assets/ui/mark.svg', mark('m', { bg: false }));
-fs.writeFileSync('assets/site.webmanifest', JSON.stringify({
-  name: 'Lanternfall', short_name: 'Lanternfall', description: 'Two firefly colonies, four ways to win. A team arena game for the couch, the phone and online.',
-  start_url: './', scope: './', display: 'fullscreen', orientation: 'landscape', background_color: NIGHT, theme_color: '#03070c',
-  icons: [
-    { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
-    { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
-    { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-    { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml' },
-  ],
-}, null, 2) + '\n');
+fs.writeFileSync(
+  'assets/site.webmanifest',
+  JSON.stringify(
+    {
+      name: 'Lanternfall',
+      short_name: 'Lanternfall',
+      description:
+        'Two firefly colonies, four ways to win. A team arena game for the couch, the phone and online.',
+      start_url: './',
+      scope: './',
+      display: 'fullscreen',
+      orientation: 'landscape',
+      background_color: NIGHT,
+      theme_color: '#03070c',
+      icons: [
+        { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+        { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+        { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml' },
+      ],
+    },
+    null,
+    2,
+  ) + '\n',
+);
 console.log('wrote assets/icon.svg, assets/ui/mark.svg, assets/site.webmanifest');
 
 // ---- raster files
 const chrome = findChrome();
-if (!chrome) { console.log('no Chrome found (set CHROME=...): skipped PNGs and favicon.ico'); process.exit(0); }
+if (!chrome) {
+  console.log('no Chrome found (set CHROME=...): skipped PNGs and favicon.ico');
+  process.exit(0);
+}
 const square = (svg, size, out) => shoot(chrome, svgPage(svg, size), size, size, out);
 square(mark('a'), 192, 'assets/icon-192.png');
 square(mark('b'), 512, 'assets/icon-512.png');
 square(mark('k', { pad: 70 }).replace('rx="0"', ''), 512, 'assets/icon-maskable-512.png');
 square(mark('t', { pad: 0 }).replace(/rx="112"/, 'rx="0"'), 180, 'assets/apple-touch-icon.png');
-const parts = [[16, tiny()], [32, tiny()], [48, mark('f')]].map(([size, svg]) => { const o = path.join(tmp, `ico-${size}.png`); square(svg, size, o); return { size, buf: fs.readFileSync(o) }; });
+const parts = [
+  [16, tiny()],
+  [32, tiny()],
+  [48, mark('f')],
+].map(([size, svg]) => {
+  const o = path.join(tmp, `ico-${size}.png`);
+  square(svg, size, o);
+  return { size, buf: fs.readFileSync(o) };
+});
 fs.writeFileSync('assets/favicon.ico', ico(parts));
 shoot(chrome, card(), 1200, 630, 'assets/og.png');
 fs.rmSync(tmp, { recursive: true, force: true });

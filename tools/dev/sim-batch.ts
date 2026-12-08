@@ -5,47 +5,79 @@
 import tuningJson from '../../data/tuning.json';
 import { Match, lineup } from '../../src/net/match';
 import fs from 'node:fs';
+import { parseArgs } from 'node:util';
+import { parseTiers } from '../session';
+import { applyTuning } from '../tune-sweep';
 import { makeWorld, TuningJson, GameMap } from '../../src/sim/world';
 import { SIM_VERSION } from '../../src/sim/sim';
 import { FP, wdx } from '../../src/sim/world';
 import { progress, isWalker } from '../../src/sim/sim';
 import type { Tier } from '../../src/ai/bot';
 
-const argv = process.argv.slice(2);
-const arg = (k: string, d: string) => { const i = argv.indexOf(`--${k}`); return i >= 0 ? argv[i + 1] : d; };
-const SIZE = Number(arg('size', '4')), GAMES = Number(arg('games', '10')), SEED = Number(arg('seed', '5000'));
-const MAP = arg('map', 'night_garden'), tiers = arg('tiers', 'silver,silver').split(',') as [Tier, Tier];
-const CHAOS = argv.includes('--chaos');
+const { values: args } = parseArgs({
+  options: {
+    size: { type: 'string', default: '4' },
+    games: { type: 'string', default: '10' },
+    seed: { type: 'string', default: '5000' },
+    map: { type: 'string', default: 'night_garden' },
+    tiers: { type: 'string', default: 'silver,silver' },
+    chaos: { type: 'boolean', default: false },
+    set: { type: 'string', default: '' },
+    mapfile: { type: 'string', default: '' },
+  },
+});
+const SIZE = Number(args.size);
+const GAMES = Number(args.games);
+const SEED = Number(args.seed);
+const MAP = args.map;
+const tiers = parseTiers(args.tiers);
+const CHAOS = args.chaos;
 const MAX = 60 * 60 * 10;
-const SET = arg('set', '');
-function apply(base: TuningJson, spec: string): TuningJson {
-  const t = structuredClone(base) as unknown as Record<string, Record<string, number>>;
-  for (const kv of spec.split(',').map((x) => x.trim()).filter(Boolean)) {
-    const [path, v] = kv.split('=');
-    const [a, b] = path.split('.');
-    if (!(a in t) || (b && !(b in t[a]))) throw new Error(`unknown tuning key ${path}`);
-    if (b) t[a][b] = Number(v); else (t as unknown as Record<string, number>)[a] = Number(v);
-  }
-  return t as unknown as TuningJson;
-}
-const MAPFILE = arg('mapfile', '');
-const W = makeWorld(MAPFILE ? JSON.parse(fs.readFileSync(MAPFILE, 'utf8')) as GameMap : MAP, apply(tuningJson as TuningJson, SET));
+const SET = args.set;
+const MAPFILE = args.mapfile;
+const W = makeWorld(
+  MAPFILE ? (JSON.parse(fs.readFileSync(MAPFILE, 'utf8')) as GameMap) : MAP,
+  applyTuning(tuningJson, SET),
+);
 
 for (let g = 0; g < GAMES; g++) {
   const seed = SEED + g;
   const slots = lineup(seed, SIZE, [], tiers);
-  if (CHAOS) slots.forEach((s, i) => { if (i % 2 === 1) s.bot = 'chaos'; });
-  const m = new Match({ t: 'header', v: 1, game: 'lanternfall', sim: SIM_VERSION, tuning: W.tuningVersion, tuningHash: W.tuningHash, map: MAP, seed, slots, hashEvery: 60 }, W);
+  if (CHAOS)
+    slots.forEach((s, i) => {
+      if (i % 2 === 1) s.bot = 'chaos';
+    });
+  const m = new Match(
+    {
+      t: 'header',
+      v: 1,
+      game: 'lanternfall',
+      sim: SIM_VERSION,
+      tuning: W.tuningVersion,
+      tuningHash: W.tuningHash,
+      map: MAP,
+      seed,
+      slots,
+      hashEvery: 60,
+    },
+    W,
+  );
   const issues: string[] = [];
-  const kills: Record<string, number> = {}; const evc: Record<string, number> = {};
+  const kills: Record<string, number> = {};
+  const evc: Record<string, number> = {};
   const N = m.s.players.length;
-  const still = new Array(N).fill(0); const maxStill = new Array(N).fill(0);
+  const still = new Array(N).fill(0);
+  const maxStill = new Array(N).fill(0);
   const lastPos = m.s.players.map((p) => [p.x, p.y]);
   const ride: Record<string, number> = {};
-  let firstBlood = -1, leader120 = -1, prog120: number[][] = [];
+  let firstBlood = -1,
+    leader120 = -1,
+    prog120: number[][] = [];
   // seed supply: ticks each team's half had no seed to pick up (pods and loose seeds; the centre pod counts for both)
-  const dry = [0, 0]; const mid = 960 * FP, dusk = m.w.hearths[0].x < mid ? -1 : 1;
-  const sideOf = (x: number) => x === mid ? 2 : (x < mid ? -1 : 1) === dusk ? 0 : 1;
+  const dry = [0, 0];
+  const mid = 960 * FP,
+    dusk = m.w.hearths[0].x < mid ? -1 : 1;
+  const sideOf = (x: number) => (x === mid ? 2 : (x < mid ? -1 : 1) === dusk ? 0 : 1);
   const t0 = Date.now();
   try {
     while (m.s.winner < 0 && m.s.tick < MAX) {
@@ -53,20 +85,49 @@ for (let g = 0; g < GAMES; g++) {
       for (const e of ev) {
         evc[e.e] = (evc[e.e] ?? 0) + 1;
         if (e.e === 'kill') {
-          const k = `${e.form} by ${e.cause}`; kills[k] = (kills[k] ?? 0) + 1;
+          const k = `${e.form} by ${e.cause}`;
+          kills[k] = (kills[k] ?? 0) + 1;
           if (firstBlood < 0 && typeof e.by === 'number' && e.by >= 0) firstBlood = m.s.players[e.by].team;
         }
       }
-      { const have = [0, 0];
-        for (const pd of m.s.pods) if (pd.seeds > 0) { const sd = sideOf(pd.x); if (sd === 2) have[0] = have[1] = 1; else have[sd] = 1; }
-        for (const sd of m.s.loose) { const k = sideOf(sd.x); if (k === 2) have[0] = have[1] = 1; else have[k] = 1; }
-        if (!have[0]) dry[0]++; if (!have[1]) dry[1]++; }
-      if (m.s.beetle.rider >= 0) { const f = m.s.players[m.s.beetle.rider].form; ride[f] = (ride[f] ?? 0) + 1; }
+      {
+        const have = [0, 0];
+        for (const pd of m.s.pods)
+          if (pd.seeds > 0) {
+            const sd = sideOf(pd.x);
+            if (sd === 2) have[0] = have[1] = 1;
+            else have[sd] = 1;
+          }
+        for (const sd of m.s.loose) {
+          const k = sideOf(sd.x);
+          if (k === 2) have[0] = have[1] = 1;
+          else have[k] = 1;
+        }
+        if (!have[0]) dry[0]++;
+        if (!have[1]) dry[1]++;
+      }
+      if (m.s.beetle.rider >= 0) {
+        const f = m.s.players[m.s.beetle.rider].form;
+        ride[f] = (ride[f] ?? 0) + 1;
+      }
       for (const p of m.s.players) {
-        for (const k of ['x', 'y', 'vx', 'vy'] as const) if (!Number.isInteger(p[k])) { issues.push(`t${m.s.tick} p${p.slot} ${k}=${p[k]}`); }
-        if (p.alive && (p.y < -200 * FP || p.y > 1300 * FP)) issues.push(`t${m.s.tick} p${p.slot} y out ${p.y / FP}`);
+        for (const k of ['x', 'y', 'vx', 'vy'] as const)
+          if (!Number.isInteger(p[k])) {
+            issues.push(`t${m.s.tick} p${p.slot} ${k}=${p[k]}`);
+          }
+        if (p.alive && (p.y < -200 * FP || p.y > 1300 * FP))
+          issues.push(`t${m.s.tick} p${p.slot} y out ${p.y / FP}`);
         const [lx, ly] = lastPos[p.slot];
-        if (p.alive && !p.riding && p.dep === 0 && p.kiln < 0 && Math.abs(wdx(lx, p.x)) < FP && Math.abs(ly - p.y) < FP) still[p.slot]++; else still[p.slot] = 0;
+        if (
+          p.alive &&
+          !p.riding &&
+          p.dep === 0 &&
+          p.kiln < 0 &&
+          Math.abs(wdx(lx, p.x)) < FP &&
+          Math.abs(ly - p.y) < FP
+        )
+          still[p.slot]++;
+        else still[p.slot] = 0;
         maxStill[p.slot] = Math.max(maxStill[p.slot], still[p.slot]);
         lastPos[p.slot] = [p.x, p.y];
       }
@@ -77,12 +138,39 @@ for (let g = 0; g < GAMES; g++) {
       }
       if (issues.length > 20) break;
     }
-  } catch (e) { issues.push(`EXC t${m.s.tick}: ${(e as Error).stack?.split('\n').slice(0, 4).join(' | ')}`); }
-  const stuckBots = m.s.players.map((p, i) => ({ i, form: p.form, bot: slots[i].bot, s: maxStill[i] / 60 })).filter((x) => x.s >= 20);
-  const fin = progress(m.s, m.w).map((p) => [p.snuff, p.harvest, p.procession, p.constellation].map((x) => +x.toFixed(2)));
-  console.log(JSON.stringify({
-    map: MAP, size: SIZE, seed, tiers, chaos: CHAOS, winner: m.s.winner, by: m.s.winner < 0 ? 'timeout' : m.s.winBy, sec: Math.round(m.s.tick / 60),
-    leader120, prog120, fin, firstBlood, wicks: m.s.wicks, hearth: m.s.hearth, kills, evc, ride, stuck: stuckBots, dry: dry.map((d) => +(d / Math.max(1, m.s.tick)).toFixed(3)),
-    bots: slots.map((s) => `${s.team}${s.role[0]}:${s.bot}`), issues, ms: Date.now() - t0,
-  }));
+  } catch (e) {
+    issues.push(`EXC t${m.s.tick}: ${(e as Error).stack?.split('\n').slice(0, 4).join(' | ')}`);
+  }
+  const stuckBots = m.s.players
+    .map((p, i) => ({ i, form: p.form, bot: slots[i].bot, s: maxStill[i] / 60 }))
+    .filter((x) => x.s >= 20);
+  const fin = progress(m.s, m.w).map((p) =>
+    [p.snuff, p.harvest, p.procession, p.constellation].map((x) => +x.toFixed(2)),
+  );
+  console.log(
+    JSON.stringify({
+      map: MAP,
+      size: SIZE,
+      seed,
+      tiers,
+      chaos: CHAOS,
+      winner: m.s.winner,
+      by: m.s.winner < 0 ? 'timeout' : m.s.winBy,
+      sec: Math.round(m.s.tick / 60),
+      leader120,
+      prog120,
+      fin,
+      firstBlood,
+      wicks: m.s.wicks,
+      hearth: m.s.hearth,
+      kills,
+      evc,
+      ride,
+      stuck: stuckBots,
+      dry: dry.map((d) => +(d / Math.max(1, m.s.tick)).toFixed(3)),
+      bots: slots.map((s) => `${s.team}${s.role[0]}:${s.bot}`),
+      issues,
+      ms: Date.now() - t0,
+    }),
+  );
 }

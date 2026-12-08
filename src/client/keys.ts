@@ -3,15 +3,36 @@
 import { B } from '../sim/bits';
 
 export const ACTIONS = [
-  ['left', 'Left', B.L], ['right', 'Right', B.R], ['up', 'Up', B.U], ['down', 'Down', B.D],
-  ['jump', 'Jump / flap', B.JUMP], ['act', 'Action', B.ACT], ['ping', 'Ping Matriarch', B.PING],
+  ['left', 'Left', B.L],
+  ['right', 'Right', B.R],
+  ['up', 'Up', B.U],
+  ['down', 'Down', B.D],
+  ['jump', 'Jump / flap', B.JUMP],
+  ['act', 'Action', B.ACT],
+  ['ping', 'Ping Matriarch', B.PING],
 ] as const;
-export type Action = typeof ACTIONS[number][0];
+export type Action = (typeof ACTIONS)[number][0];
 export type Binds = Record<Action, string[]>;
 
 const DEFAULT: [Binds, Binds] = [
-  { left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], down: ['KeyS'], jump: ['KeyJ', 'Space'], act: ['KeyK', 'KeyF'], ping: ['KeyQ'] },
-  { left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'], jump: ['Period', 'Enter'], act: ['Slash', 'ShiftRight'], ping: ['Quote'] },
+  {
+    left: ['KeyA'],
+    right: ['KeyD'],
+    up: ['KeyW'],
+    down: ['KeyS'],
+    jump: ['KeyJ', 'Space'],
+    act: ['KeyK', 'KeyF'],
+    ping: ['KeyQ'],
+  },
+  {
+    left: ['ArrowLeft'],
+    right: ['ArrowRight'],
+    up: ['ArrowUp'],
+    down: ['ArrowDown'],
+    jump: ['Period', 'Enter'],
+    act: ['Slash', 'ShiftRight'],
+    ping: ['Quote'],
+  },
 ];
 const KEY = 'lanternfall.keys';
 const clone = (b: [Binds, Binds]) => JSON.parse(JSON.stringify(b)) as [Binds, Binds];
@@ -19,8 +40,14 @@ const clone = (b: [Binds, Binds]) => JSON.parse(JSON.stringify(b)) as [Binds, Bi
 function load(): [Binds, Binds] {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as [Partial<Binds>, Partial<Binds>] | null;
-    if (v) return [{ ...DEFAULT[0], ...v[0] }, { ...DEFAULT[1], ...v[1] }];
-  } catch { /* storage unavailable */ }
+    if (v)
+      return [
+        { ...DEFAULT[0], ...v[0] },
+        { ...DEFAULT[1], ...v[1] },
+      ];
+  } catch {
+    /* storage unavailable */
+  }
   return clone(DEFAULT);
 }
 export let binds = load();
@@ -28,8 +55,13 @@ export let binds = load();
 export type KeyMap = Record<string, number>;
 export const maps = { kb1: {} as KeyMap, kb2: {} as KeyMap, solo: {} as KeyMap };
 function rebuild() {
-  const mk = (b: Binds) => { const m: KeyMap = {}; for (const [a, , bit] of ACTIONS) for (const k of b[a]) m[k] = (m[k] ?? 0) | bit; return m; };
-  maps.kb1 = mk(binds[0]); maps.kb2 = mk(binds[1]);
+  const mk = (b: Binds) => {
+    const m: KeyMap = {};
+    for (const [a, , bit] of ACTIONS) for (const k of b[a]) m[k] = (m[k] ?? 0) | bit;
+    return m;
+  };
+  maps.kb1 = mk(binds[0]);
+  maps.kb2 = mk(binds[1]);
   maps.solo = { ...maps.kb2, ...maps.kb1 };
   // the extra solo keys, unless the player has bound them to something
   if (!('KeyZ' in maps.solo)) maps.solo.KeyZ = B.JUMP;
@@ -43,15 +75,42 @@ export function bind(who: 0 | 1, action: Action, code: string) {
   binds[who][action] = [code];
   save();
 }
-export function resetBinds() { binds = clone(DEFAULT); save(); }
+export function resetBinds() {
+  binds = clone(DEFAULT);
+  save();
+}
 function save() {
   rebuild();
-  try { localStorage.setItem(KEY, JSON.stringify(binds)); } catch { /* storage unavailable */ }
+  try {
+    localStorage.setItem(KEY, JSON.stringify(binds));
+  } catch {
+    /* storage unavailable */
+  }
 }
 
 /** "KeyA" -> "A", "ArrowLeft" -> "←" */
 export function keyName(code: string): string {
-  const named: Record<string, string> = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Space: 'Space', Enter: 'Enter', ShiftRight: 'Right Shift', ShiftLeft: 'Left Shift', Period: '.', Slash: '/', Quote: "'", Comma: ',', Semicolon: ';', ControlLeft: 'Left Ctrl', ControlRight: 'Right Ctrl', AltLeft: 'Left Alt', AltRight: 'Right Alt', Backspace: 'Backspace', Tab: 'Tab' };
+  const named: Record<string, string> = {
+    ArrowLeft: '←',
+    ArrowRight: '→',
+    ArrowUp: '↑',
+    ArrowDown: '↓',
+    Space: 'Space',
+    Enter: 'Enter',
+    ShiftRight: 'Right Shift',
+    ShiftLeft: 'Left Shift',
+    Period: '.',
+    Slash: '/',
+    Quote: "'",
+    Comma: ',',
+    Semicolon: ';',
+    ControlLeft: 'Left Ctrl',
+    ControlRight: 'Right Ctrl',
+    AltLeft: 'Left Alt',
+    AltRight: 'Right Alt',
+    Backspace: 'Backspace',
+    Tab: 'Tab',
+  };
   if (named[code]) return named[code];
   if (code.startsWith('Key')) return code.slice(3);
   if (code.startsWith('Digit')) return code.slice(5);
@@ -71,15 +130,23 @@ export function mountKeys(el: HTMLElement) {
   draw();
   el.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
-    if (t.closest('[data-reset]')) { resetBinds(); draw(); return; }
-    const b = t.closest<HTMLButtonElement>('.key-btn'); if (!b) return;
+    if (t.closest('[data-reset]')) {
+      resetBinds();
+      draw();
+      return;
+    }
+    const b = t.closest<HTMLButtonElement>('.key-btn');
+    if (!b) return;
     b.textContent = 'Press a key…';
     const onKey = (k: KeyboardEvent) => {
-      k.preventDefault(); k.stopImmediatePropagation();
+      k.preventDefault();
+      k.stopImmediatePropagation();
       removeEventListener('keydown', onKey, true);
       if (k.code !== 'Escape') bind(Number(b.dataset.who) as 0 | 1, b.dataset.a as Action, k.code);
       draw();
-      el.querySelector<HTMLElement>(`.key-btn[data-who="${b.dataset.who}"][data-a="${b.dataset.a}"]`)?.focus();
+      el.querySelector<HTMLElement>(
+        `.key-btn[data-who="${b.dataset.who}"][data-a="${b.dataset.a}"]`,
+      )?.focus();
     };
     addEventListener('keydown', onKey, true);
   });
