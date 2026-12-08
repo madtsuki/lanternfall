@@ -1,5 +1,6 @@
 // Player options: sound, motion, text size and assists. Client-only (never in the sim or the match log), saved in
 // localStorage. Defaults follow the OS: prefers-reduced-motion turns shake and flashes down.
+import paletteJson from '../../data/palette.json';
 
 export interface Options {
   /** 0..1 each */
@@ -27,13 +28,11 @@ export interface Options {
 }
 
 /** team colours per palette (Dusk, Dawn); CSS hex and Pixi numbers. Checked against deuteranopia, protanopia and
- *  tritanopia simulations: each pair keeps a clear lightness gap as well as a hue gap. */
-export const PALETTES: Record<Options['palette'], [string, string]> = {
-  classic: ['#9a82ff', '#ffa04a'], // violet / orange
-  bluegold: ['#4d8bff', '#ffd23f'], // blue / yellow: red-green colour blindness
-  tealred: ['#25c7d9', '#ff5a5a'], // teal / red: blue-yellow (tritan) colour blindness
-  contrast: ['#6ea8ff', '#fff27a'], // light blue / pale yellow, brightest on dark: low vision
-};
+ *  tritanopia simulations: each pair keeps a clear lightness gap as well as a hue gap. data/palette.json holds the full
+ *  shade set per palette; tools/gen-assets.mjs draws every team-coloured sprite from it once per palette. */
+export const PALETTES = Object.fromEntries(
+  Object.entries(paletteJson.palettes).map(([k, p]) => [k, [p.dusk.ui, p.dawn.ui]]),
+) as Record<Options['palette'], [string, string]>;
 export const teamCol = (team: number) => parseInt(PALETTES[options.palette][team].slice(1), 16);
 
 const KEY = 'lanternfall.options';

@@ -6,10 +6,17 @@ import path from 'node:path';
 
 const OUT = path.resolve(process.argv[2] || 'assets');
 
-export const TEAMS = {
-  dusk: { name: 'Dusk', pri: '#7a5cff', lite: '#b9a8ff', dark: '#33237f', glow: '#d6cbff', deep: '#1c1345' },
-  dawn: { name: 'Dawn', pri: '#ff8a1e', lite: '#ffc477', dark: '#94400a', glow: '#ffe6a3', deep: '#4b1f02' },
-};
+// Team shades per colour-vision palette live in data/palette.json (the same table drives the in-game Team colours option).
+// `TEAMS` is the palette being drawn: classic by default, swapped while the per-palette variants are written below.
+export const PALETTES = JSON.parse(
+  fs.readFileSync(new URL('../data/palette.json', import.meta.url), 'utf8'),
+).palettes;
+const teamsOf = (pal) => ({
+  dusk: { name: 'Dusk', ...pick(PALETTES[pal].dusk) },
+  dawn: { name: 'Dawn', ...pick(PALETTES[pal].dawn) },
+});
+const pick = ({ pri, lite, dark, glow, deep }) => ({ pri, lite, dark, glow, deep });
+export let TEAMS = teamsOf('classic');
 export const SWIFT = '#5fe6ff',
   SWIFT_WING = '#d9fbff',
   FLAME = '#ffb43c';
@@ -50,12 +57,26 @@ const lg = (id, s, x1 = 0, y1 = 0, x2 = 0, y2 = 1) =>
   `<linearGradient id="${id}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${stops(s)}</linearGradient>`;
 const P = (d) => ({ defs: d.defs || '', body: d.body || '' });
 
+let palette = 'classic';
+/** writes one SVG; while a non-classic palette is being drawn it goes to palettes/<palette>/<rel> as id `<base>@<palette>` */
 function write(rel, w, h, part, meta = {}) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"><defs>${part.defs}</defs>${part.body}</svg>\n`;
+  const base = rel.replace(/\.svg$/, '').replace(/\//g, '.');
+  if (palette !== 'classic') {
+    meta = { ...meta, palette, base };
+    rel = `palettes/${palette}/${rel}`;
+  }
   const file = path.join(OUT, rel);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, svg);
-  manifest.push({ id: rel.replace(/\.svg$/, '').replace(/\//g, '.'), path: rel, kind: 'svg', w, h, ...meta });
+  manifest.push({
+    id: palette === 'classic' ? base : `${base}@${palette}`,
+    path: rel,
+    kind: 'svg',
+    w,
+    h,
+    ...meta,
+  });
 }
 
 // ---------------------------------------------------------------- characters
@@ -919,82 +940,94 @@ function preview() {
 }
 
 // ---------------------------------------------------------------- write everything
-for (const [tk, t] of Object.entries(TEAMS)) {
-  const meta = (role, pose, pivot) => ({
-    group: 'characters',
-    team: tk,
-    role,
-    pose,
-    pivot,
-    worldScale: role === 'matriarch' ? 0.9 : role.startsWith('ember') ? 0.9 : 0.8,
-  });
-  for (const pose of ['idle', 'flap', 'dive', 'hurt'])
-    write(
-      `characters/${tk}/matriarch_${pose}.svg`,
-      96,
-      96,
-      matriarch(`m${pose}_`, t, pose),
-      meta('matriarch', pose, [50, 90]),
-    );
-  for (const pose of ['idle', 'run', 'jump', 'carry'])
-    write(
-      `characters/${tk}/glimmer_${pose}.svg`,
-      64,
-      64,
-      bug(`g${pose}_`, t, pose),
-      meta('glimmer', pose, [34, 58]),
-    );
-  for (const pose of ['run', 'carry'])
-    write(
-      `characters/${tk}/gossamer_${pose}.svg`,
-      64,
-      64,
-      bug(`s${pose}_`, t, pose, { gossamer: true }),
-      meta('gossamer', pose, [34, 58]),
-    );
-  for (const sw of ['', '_swift']) {
-    for (const pose of ['idle', 'fly', 'strike'])
+function writeTeamAssets() {
+  for (const [tk, t] of Object.entries(TEAMS)) {
+    const meta = (role, pose, pivot) => ({
+      group: 'characters',
+      team: tk,
+      role,
+      pose,
+      pivot,
+      worldScale: role === 'matriarch' ? 0.9 : role.startsWith('ember') ? 0.9 : 0.8,
+    });
+    for (const pose of ['idle', 'flap', 'dive', 'hurt'])
       write(
-        `characters/${tk}/ember_lance${sw}_${pose}.svg`,
-        64,
-        64,
-        bug(`l${sw}${pose}_`, t, pose, { armor: true, weapon: 'lance', gossamer: !!sw }),
-        meta('ember_lance', pose, [34, 58]),
+        `characters/${tk}/matriarch_${pose}.svg`,
+        96,
+        96,
+        matriarch(`m${pose}_`, t, pose),
+        meta('matriarch', pose, [50, 90]),
       );
-    for (const pose of ['idle', 'fly', 'shoot'])
+    for (const pose of ['idle', 'run', 'jump', 'carry'])
       write(
-        `characters/${tk}/ember_flare${sw}_${pose}.svg`,
+        `characters/${tk}/glimmer_${pose}.svg`,
         64,
         64,
-        bug(`f${sw}${pose}_`, t, pose, { armor: true, weapon: 'flare', gossamer: !!sw }),
-        meta('ember_flare', pose, [34, 58]),
+        bug(`g${pose}_`, t, pose),
+        meta('glimmer', pose, [34, 58]),
       );
-  }
-  write(`world/hearth_${tk}.svg`, 240, 200, hearth('h_', t, 0), {
-    group: 'world',
-    team: tk,
-    pivot: [120, 196],
-  });
-  write(`world/beetle_gate_${tk}.svg`, 120, 200, gate('g_', t), {
-    group: 'world',
-    team: tk,
-    pivot: [60, 200],
-  });
-  write(`world/moonstone_${tk}.svg`, 70, 100, moonstone('m_', tk), {
-    group: 'world',
-    team: tk,
-    pivot: [35, 100],
-  });
-  for (const type of ['lance', 'flare', 'gossamer'])
-    write(`world/kiln_${tk}_${type}.svg`, 100, 120, kiln('k_', tk, type), {
+    for (const pose of ['run', 'carry'])
+      write(
+        `characters/${tk}/gossamer_${pose}.svg`,
+        64,
+        64,
+        bug(`s${pose}_`, t, pose, { gossamer: true }),
+        meta('gossamer', pose, [34, 58]),
+      );
+    for (const sw of ['', '_swift']) {
+      for (const pose of ['idle', 'fly', 'strike'])
+        write(
+          `characters/${tk}/ember_lance${sw}_${pose}.svg`,
+          64,
+          64,
+          bug(`l${sw}${pose}_`, t, pose, { armor: true, weapon: 'lance', gossamer: !!sw }),
+          meta('ember_lance', pose, [34, 58]),
+        );
+      for (const pose of ['idle', 'fly', 'shoot'])
+        write(
+          `characters/${tk}/ember_flare${sw}_${pose}.svg`,
+          64,
+          64,
+          bug(`f${sw}${pose}_`, t, pose, { armor: true, weapon: 'flare', gossamer: !!sw }),
+          meta('ember_flare', pose, [34, 58]),
+        );
+    }
+    write(`world/hearth_${tk}.svg`, 240, 200, hearth('h_', t, 0), {
       group: 'world',
       team: tk,
-      pivot: [50, 120],
+      pivot: [120, 196],
     });
-  write(`fx/flare_bolt_${tk}.svg`, 48, 24, fxTeam.flare_bolt('b_', t), { group: 'fx', team: tk });
-  write(`fx/transform_burst_${tk}.svg`, 96, 96, fxTeam.transform_burst('t_', t), { group: 'fx', team: tk });
-  write(`ui/crest_${tk}.svg`, 128, 128, ui[`crest_${tk}`](), { group: 'ui', team: tk });
+    write(`world/beetle_gate_${tk}.svg`, 120, 200, gate('g_', t), {
+      group: 'world',
+      team: tk,
+      pivot: [60, 200],
+    });
+    write(`world/moonstone_${tk}.svg`, 70, 100, moonstone('m_', tk), {
+      group: 'world',
+      team: tk,
+      pivot: [35, 100],
+    });
+    for (const type of ['lance', 'flare', 'gossamer'])
+      write(`world/kiln_${tk}_${type}.svg`, 100, 120, kiln('k_', tk, type), {
+        group: 'world',
+        team: tk,
+        pivot: [50, 120],
+      });
+    write(`fx/flare_bolt_${tk}.svg`, 48, 24, fxTeam.flare_bolt('b_', t), { group: 'fx', team: tk });
+    write(`fx/transform_burst_${tk}.svg`, 96, 96, fxTeam.transform_burst('t_', t), { group: 'fx', team: tk });
+    write(`ui/crest_${tk}.svg`, 128, 128, ui[`crest_${tk}`](), { group: 'ui', team: tk });
+  }
 }
+writeTeamAssets();
+// every team-coloured asset again in each other palette, so sprites follow the Team colours option (AGENTS.md §9)
+for (const pal of Object.keys(PALETTES))
+  if (pal !== 'classic') {
+    palette = pal;
+    TEAMS = teamsOf(pal);
+    writeTeamAssets();
+  }
+palette = 'classic';
+TEAMS = teamsOf('classic');
 for (const type of ['lance', 'flare', 'gossamer'])
   write(`world/kiln_neutral_${type}.svg`, 100, 120, kiln('k_', 'neutral', type), {
     group: 'world',
@@ -1075,7 +1108,7 @@ if (!fs.existsSync(path.join(OUT, 'maps/night_garden.json'))) {
 manifest.push({ id: 'maps.night_garden', path: 'maps/night_garden.json', kind: 'map', group: 'maps' });
 fs.writeFileSync(
   path.join(OUT, 'palette.json'),
-  JSON.stringify({ teams: TEAMS, neutral: N }, null, 2) + '\n',
+  JSON.stringify({ teams: TEAMS, neutral: N, palettes: PALETTES }, null, 2) + '\n',
 );
 // audio entries are appended by gen-sfx.mjs
 const sfxManifest = path.join(OUT, 'audio/sfx.json');

@@ -154,8 +154,20 @@ export function flyWaypoint(
   const t = rel(tx, ty),
     dx = t.x - x;
   // a point exactly on a cell edge counts on the flyer's side of it (floor alone would always pick the right-hand cell)
+  // A branch is only a slab along the top of its tile, so a flyer pressed up under one has its centre in the branch's
+  // row. The grid puts it in the cell below (a branch cell can't be entered from beneath), so plan from there; planning
+  // from the branch cell itself said "straight up" and pinned it under the slab.
+  const fx = dx < 0 && mod(x, PW) % TILE === 0 ? x - 1 : x,
+    fr = Math.floor(y / TILE),
+    fc = Math.floor(mod(fx, PW) / TILE);
+  let under = (wy || fr + 1 < H) && !solid(w, fc, fr + 1);
+  if (under) {
+    under = false;
+    for (let c = Math.floor((x - hw) / TILE); c <= Math.floor((x + hw - 1) / TILE); c++)
+      if (branch(w, c, fr)) under = true;
+  }
   const goal = cellOf(w, dx > 0 && mod(tx, PW) % TILE === 0 ? tx - 1 : tx, ty),
-    from = cellOf(w, dx < 0 && mod(x, PW) % TILE === 0 ? x - 1 : x, y);
+    from = cellOf(w, fx, under ? y + TILE : y);
   if (goal === from) return null;
   const f = field(w, goal);
   if (f[from] >= 32767) return null;

@@ -102,16 +102,21 @@ test('observe: a slot sees what its team sees; god sees everything; ASCII fits 3
     assert.ok(bytes < ASCII_BUDGET_BYTES, `${map}: ASCII is ${bytes} bytes at tick 0`);
   }
 
-  // play into the dark until someone on Dawn is out of Dusk's sight
-  const session = Session.create({ seed: 5, size: 5 });
-  const { state, world } = session;
+  // play into the dark until someone on Dawn is out of Dusk's sight (a few seeds: whether a bot match reaches the
+  // dark before it ends depends on how the bots play, which is not what this test is about)
+  let session = Session.create({ seed: 5, size: 5 });
   let hiddenSlot = -1;
-  while (hiddenSlot < 0 && state.winner < 0 && state.tick < 60 * 60 * 4) {
-    session.step(10);
-    hiddenSlot = state.players.findIndex(
-      (player) => player.alive && player.team === 1 && !visibleTo(state, world, 0, player),
-    );
+  for (let seed = 5; hiddenSlot < 0 && seed < 15; seed++) {
+    session = Session.create({ seed, size: 5 });
+    const { state, world } = session;
+    while (hiddenSlot < 0 && state.winner < 0 && state.tick < 60 * 60 * 4) {
+      session.step(10);
+      hiddenSlot = state.players.findIndex(
+        (player) => player.alive && player.team === 1 && !visibleTo(state, world, 0, player),
+      );
+    }
   }
+  const { state, world } = session;
   assert.ok(hiddenSlot >= 0, 'nobody was ever hidden by the dark');
 
   const asGod = observeJson(state, world, 'god');

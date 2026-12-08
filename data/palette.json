@@ -1,0 +1,76 @@
+{
+  "palettes": {
+    "classic": {
+      "dusk": {
+        "ui": "#9a82ff",
+        "pri": "#7a5cff",
+        "lite": "#b9a8ff",
+        "dark": "#33237f",
+        "glow": "#d6cbff",
+        "deep": "#1c1345"
+      },
+      "dawn": {
+        "ui": "#ffa04a",
+        "pri": "#ff8a1e",
+        "lite": "#ffc477",
+        "dark": "#94400a",
+        "glow": "#ffe6a3",
+        "deep": "#4b1f02"
+      }
+    },
+    "bluegold": {
+      "dusk": {
+        "ui": "#4d8bff",
+        "pri": "#216eff",
+        "lite": "#89b2ff",
+        "dark": "#0e2f6e",
+        "glow": "#bad2ff",
+        "deep": "#081a3d"
+      },
+      "dawn": {
+        "ui": "#ffd23f",
+        "pri": "#ffc70f",
+        "lite": "#ffe180",
+        "dark": "#6e5506",
+        "glow": "#ffeeb5",
+        "deep": "#3d3004"
+      }
+    },
+    "tealred": {
+      "dusk": {
+        "ui": "#25c7d9",
+        "pri": "#00b9d0",
+        "lite": "#78dae6",
+        "dark": "#005059",
+        "glow": "#b0e9f0",
+        "deep": "#002c32"
+      },
+      "dawn": {
+        "ui": "#ff5a5a",
+        "pri": "#ff3131",
+        "lite": "#ff9292",
+        "dark": "#6e1515",
+        "glow": "#ffbfbf",
+        "deep": "#3d0c0c"
+      }
+    },
+    "contrast": {
+      "dusk": {
+        "ui": "#6ea8ff",
+        "pri": "#6ea8ff",
+        "lite": "#b2d1ff",
+        "dark": "#2f486e",
+        "glow": "#d2e4ff",
+        "deep": "#1a283d"
+      },
+      "dawn": {
+        "ui": "#fff27a",
+        "pri": "#fff27a",
+        "lite": "#fff8b9",
+        "dark": "#6e6834",
+        "glow": "#fffbd6",
+        "deep": "#3d3a1d"
+      }
+    }
+  }
+}

@@ -917,6 +917,3120 @@
    "team": "dawn"
   },
   {
+   "id": "characters.dusk.matriarch_idle@bluegold",
+   "path": "palettes/bluegold/characters/dusk/matriarch_idle.svg",
+   "kind": "svg",
+   "w": 96,
+   "h": 96,
+   "group": "characters",
+   "team": "dusk",
+   "role": "matriarch",
+   "pose": "idle",
+   "pivot": [
+    50,
+    90
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dusk.matriarch_idle"
+  },
+  {
+   "id": "characters.dusk.matriarch_flap@bluegold",
+   "path": "palettes/bluegold/characters/dusk/matriarch_flap.svg",
+   "kind": "svg",
+   "w": 96,
+   "h": 96,
+   "group": "characters",
+   "team": "dusk",
+   "role": "matriarch",
+   "pose": "flap",
+   "pivot": [
+    50,
+    90
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dusk.matriarch_flap"
+  },
+  {
+   "id": "characters.dusk.matriarch_dive@bluegold",
+   "path": "palettes/bluegold/characters/dusk/matriarch_dive.svg",
+   "kind": "svg",
+   "w": 96,
+   "h": 96,
+   "group": "characters",
+   "team": "dusk",
+   "role": "matriarch",
+   "pose": "dive",
+   "pivot": [
+    50,
+    90
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dusk.matriarch_dive"
+  },
+  {
+   "id": "characters.dusk.matriarch_hurt@bluegold",
+   "path": "palettes/bluegold/characters/dusk/matriarch_hurt.svg",
+   "kind": "svg",
+   "w": 96,
+   "h": 96,
+   "group": "characters",
+   "team": "dusk",
+   "role": "matriarch",
+   "pose": "hurt",
+   "pivot": [
+    50,
+    90
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dusk.matriarch_hurt"
+  },
+  {
+   "id": "characters.dusk.glimmer_idle@bluegold",
+   "path": "palettes/bluegold/characters/dusk/glimmer_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "glimmer",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "bluegold",
+   "base": "characters.dusk.glimmer_idle"
+  },
+  {
+   "id": "characters.dusk.glimmer_run@bluegold",
+   "path": "palettes/bluegold/characters/dusk/glimmer_run.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "glimmer",
+   "pose": "run",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "bluegold",
+   "base": "characters.dusk.glimmer_run"
+  },
+  {
+   "id": "characters.dusk.glimmer_jump@bluegold",
+   "path": "palettes/bluegold/characters/dusk/glimmer_jump.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "glimmer",
+   "pose": "jump",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "bluegold",
+   "base": "characters.dusk.glimmer_jump"
+  },
+  {
+   "id": "characters.dusk.glimmer_carry@bluegold",
+   "path": "palettes/bluegold/characters/dusk/glimmer_carry.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "glimmer",
+   "pose": "carry",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "bluegold",
+   "base": "characters.dusk.glimmer_carry"
+  },
+  {
+   "id": "characters.dusk.gossamer_run@bluegold",
+   "path": "palettes/bluegold/characters/dusk/gossamer_run.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "gossamer",
+   "pose": "run",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "bluegold",
+   "base": "characters.dusk.gossamer_run"
+  },
+  {
+   "id": "characters.dusk.gossamer_carry@bluegold",
+   "path": "palettes/bluegold/characters/dusk/gossamer_carry.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "gossamer",
+   "pose": "carry",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "bluegold",
+   "base": "characters.dusk.gossamer_carry"
+  },
+  {
+   "id": "characters.dusk.ember_lance_idle@bluegold",
+   "path": "palettes/bluegold/characters/dusk/ember_lance_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_lance",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dusk.ember_lance_idle"
+  },
+  {
+   "id": "characters.dusk.ember_lance_fly@bluegold",
+   "path": "palettes/bluegold/characters/dusk/ember_lance_fly.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_lance",
+   "pose": "fly",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dusk.ember_lance_fly"
+  },
+  {
+   "id": "characters.dusk.ember_lance_strike@bluegold",
+   "path": "palettes/bluegold/characters/dusk/ember_lance_strike.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_lance",
+   "pose": "strike",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dusk.ember_lance_strike"
+  },
+  {
+   "id": "characters.dusk.ember_flare_idle@bluegold",
+   "path": "palettes/bluegold/characters/dusk/ember_flare_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_flare",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dusk.ember_flare_idle"
+  },
+  {
+   "id": "characters.dusk.ember_flare_fly@bluegold",
+   "path": "palettes/bluegold/characters/dusk/ember_flare_fly.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_flare",
+   "pose": "fly",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dusk.ember_flare_fly"
+  },
+  {
+   "id": "characters.dusk.ember_flare_shoot@bluegold",
+   "path": "palettes/bluegold/characters/dusk/ember_flare_shoot.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_flare",
+   "pose": "shoot",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dusk.ember_flare_shoot"
+  },
+  {
+   "id": "characters.dusk.ember_lance_swift_idle@bluegold",
+   "path": "palettes/bluegold/characters/dusk/ember_lance_swift_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_lance",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dusk.ember_lance_swift_idle"
+  },
+  {
+   "id": "characters.dusk.ember_lance_swift_fly@bluegold",
+   "path": "palettes/bluegold/characters/dusk/ember_lance_swift_fly.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_lance",
+   "pose": "fly",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dusk.ember_lance_swift_fly"
+  },
+  {
+   "id": "characters.dusk.ember_lance_swift_strike@bluegold",
+   "path": "palettes/bluegold/characters/dusk/ember_lance_swift_strike.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_lance",
+   "pose": "strike",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dusk.ember_lance_swift_strike"
+  },
+  {
+   "id": "characters.dusk.ember_flare_swift_idle@bluegold",
+   "path": "palettes/bluegold/characters/dusk/ember_flare_swift_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_flare",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dusk.ember_flare_swift_idle"
+  },
+  {
+   "id": "characters.dusk.ember_flare_swift_fly@bluegold",
+   "path": "palettes/bluegold/characters/dusk/ember_flare_swift_fly.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_flare",
+   "pose": "fly",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dusk.ember_flare_swift_fly"
+  },
+  {
+   "id": "characters.dusk.ember_flare_swift_shoot@bluegold",
+   "path": "palettes/bluegold/characters/dusk/ember_flare_swift_shoot.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_flare",
+   "pose": "shoot",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dusk.ember_flare_swift_shoot"
+  },
+  {
+   "id": "world.hearth_dusk@bluegold",
+   "path": "palettes/bluegold/world/hearth_dusk.svg",
+   "kind": "svg",
+   "w": 240,
+   "h": 200,
+   "group": "world",
+   "team": "dusk",
+   "pivot": [
+    120,
+    196
+   ],
+   "palette": "bluegold",
+   "base": "world.hearth_dusk"
+  },
+  {
+   "id": "world.beetle_gate_dusk@bluegold",
+   "path": "palettes/bluegold/world/beetle_gate_dusk.svg",
+   "kind": "svg",
+   "w": 120,
+   "h": 200,
+   "group": "world",
+   "team": "dusk",
+   "pivot": [
+    60,
+    200
+   ],
+   "palette": "bluegold",
+   "base": "world.beetle_gate_dusk"
+  },
+  {
+   "id": "world.moonstone_dusk@bluegold",
+   "path": "palettes/bluegold/world/moonstone_dusk.svg",
+   "kind": "svg",
+   "w": 70,
+   "h": 100,
+   "group": "world",
+   "team": "dusk",
+   "pivot": [
+    35,
+    100
+   ],
+   "palette": "bluegold",
+   "base": "world.moonstone_dusk"
+  },
+  {
+   "id": "world.kiln_dusk_lance@bluegold",
+   "path": "palettes/bluegold/world/kiln_dusk_lance.svg",
+   "kind": "svg",
+   "w": 100,
+   "h": 120,
+   "group": "world",
+   "team": "dusk",
+   "pivot": [
+    50,
+    120
+   ],
+   "palette": "bluegold",
+   "base": "world.kiln_dusk_lance"
+  },
+  {
+   "id": "world.kiln_dusk_flare@bluegold",
+   "path": "palettes/bluegold/world/kiln_dusk_flare.svg",
+   "kind": "svg",
+   "w": 100,
+   "h": 120,
+   "group": "world",
+   "team": "dusk",
+   "pivot": [
+    50,
+    120
+   ],
+   "palette": "bluegold",
+   "base": "world.kiln_dusk_flare"
+  },
+  {
+   "id": "world.kiln_dusk_gossamer@bluegold",
+   "path": "palettes/bluegold/world/kiln_dusk_gossamer.svg",
+   "kind": "svg",
+   "w": 100,
+   "h": 120,
+   "group": "world",
+   "team": "dusk",
+   "pivot": [
+    50,
+    120
+   ],
+   "palette": "bluegold",
+   "base": "world.kiln_dusk_gossamer"
+  },
+  {
+   "id": "fx.flare_bolt_dusk@bluegold",
+   "path": "palettes/bluegold/fx/flare_bolt_dusk.svg",
+   "kind": "svg",
+   "w": 48,
+   "h": 24,
+   "group": "fx",
+   "team": "dusk",
+   "palette": "bluegold",
+   "base": "fx.flare_bolt_dusk"
+  },
+  {
+   "id": "fx.transform_burst_dusk@bluegold",
+   "path": "palettes/bluegold/fx/transform_burst_dusk.svg",
+   "kind": "svg",
+   "w": 96,
+   "h": 96,
+   "group": "fx",
+   "team": "dusk",
+   "palette": "bluegold",
+   "base": "fx.transform_burst_dusk"
+  },
+  {
+   "id": "ui.crest_dusk@bluegold",
+   "path": "palettes/bluegold/ui/crest_dusk.svg",
+   "kind": "svg",
+   "w": 128,
+   "h": 128,
+   "group": "ui",
+   "team": "dusk",
+   "palette": "bluegold",
+   "base": "ui.crest_dusk"
+  },
+  {
+   "id": "characters.dawn.matriarch_idle@bluegold",
+   "path": "palettes/bluegold/characters/dawn/matriarch_idle.svg",
+   "kind": "svg",
+   "w": 96,
+   "h": 96,
+   "group": "characters",
+   "team": "dawn",
+   "role": "matriarch",
+   "pose": "idle",
+   "pivot": [
+    50,
+    90
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dawn.matriarch_idle"
+  },
+  {
+   "id": "characters.dawn.matriarch_flap@bluegold",
+   "path": "palettes/bluegold/characters/dawn/matriarch_flap.svg",
+   "kind": "svg",
+   "w": 96,
+   "h": 96,
+   "group": "characters",
+   "team": "dawn",
+   "role": "matriarch",
+   "pose": "flap",
+   "pivot": [
+    50,
+    90
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dawn.matriarch_flap"
+  },
+  {
+   "id": "characters.dawn.matriarch_dive@bluegold",
+   "path": "palettes/bluegold/characters/dawn/matriarch_dive.svg",
+   "kind": "svg",
+   "w": 96,
+   "h": 96,
+   "group": "characters",
+   "team": "dawn",
+   "role": "matriarch",
+   "pose": "dive",
+   "pivot": [
+    50,
+    90
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dawn.matriarch_dive"
+  },
+  {
+   "id": "characters.dawn.matriarch_hurt@bluegold",
+   "path": "palettes/bluegold/characters/dawn/matriarch_hurt.svg",
+   "kind": "svg",
+   "w": 96,
+   "h": 96,
+   "group": "characters",
+   "team": "dawn",
+   "role": "matriarch",
+   "pose": "hurt",
+   "pivot": [
+    50,
+    90
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dawn.matriarch_hurt"
+  },
+  {
+   "id": "characters.dawn.glimmer_idle@bluegold",
+   "path": "palettes/bluegold/characters/dawn/glimmer_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "glimmer",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "bluegold",
+   "base": "characters.dawn.glimmer_idle"
+  },
+  {
+   "id": "characters.dawn.glimmer_run@bluegold",
+   "path": "palettes/bluegold/characters/dawn/glimmer_run.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "glimmer",
+   "pose": "run",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "bluegold",
+   "base": "characters.dawn.glimmer_run"
+  },
+  {
+   "id": "characters.dawn.glimmer_jump@bluegold",
+   "path": "palettes/bluegold/characters/dawn/glimmer_jump.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "glimmer",
+   "pose": "jump",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "bluegold",
+   "base": "characters.dawn.glimmer_jump"
+  },
+  {
+   "id": "characters.dawn.glimmer_carry@bluegold",
+   "path": "palettes/bluegold/characters/dawn/glimmer_carry.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "glimmer",
+   "pose": "carry",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "bluegold",
+   "base": "characters.dawn.glimmer_carry"
+  },
+  {
+   "id": "characters.dawn.gossamer_run@bluegold",
+   "path": "palettes/bluegold/characters/dawn/gossamer_run.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "gossamer",
+   "pose": "run",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "bluegold",
+   "base": "characters.dawn.gossamer_run"
+  },
+  {
+   "id": "characters.dawn.gossamer_carry@bluegold",
+   "path": "palettes/bluegold/characters/dawn/gossamer_carry.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "gossamer",
+   "pose": "carry",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "bluegold",
+   "base": "characters.dawn.gossamer_carry"
+  },
+  {
+   "id": "characters.dawn.ember_lance_idle@bluegold",
+   "path": "palettes/bluegold/characters/dawn/ember_lance_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_lance",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dawn.ember_lance_idle"
+  },
+  {
+   "id": "characters.dawn.ember_lance_fly@bluegold",
+   "path": "palettes/bluegold/characters/dawn/ember_lance_fly.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_lance",
+   "pose": "fly",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dawn.ember_lance_fly"
+  },
+  {
+   "id": "characters.dawn.ember_lance_strike@bluegold",
+   "path": "palettes/bluegold/characters/dawn/ember_lance_strike.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_lance",
+   "pose": "strike",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dawn.ember_lance_strike"
+  },
+  {
+   "id": "characters.dawn.ember_flare_idle@bluegold",
+   "path": "palettes/bluegold/characters/dawn/ember_flare_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_flare",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dawn.ember_flare_idle"
+  },
+  {
+   "id": "characters.dawn.ember_flare_fly@bluegold",
+   "path": "palettes/bluegold/characters/dawn/ember_flare_fly.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_flare",
+   "pose": "fly",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dawn.ember_flare_fly"
+  },
+  {
+   "id": "characters.dawn.ember_flare_shoot@bluegold",
+   "path": "palettes/bluegold/characters/dawn/ember_flare_shoot.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_flare",
+   "pose": "shoot",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dawn.ember_flare_shoot"
+  },
+  {
+   "id": "characters.dawn.ember_lance_swift_idle@bluegold",
+   "path": "palettes/bluegold/characters/dawn/ember_lance_swift_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_lance",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dawn.ember_lance_swift_idle"
+  },
+  {
+   "id": "characters.dawn.ember_lance_swift_fly@bluegold",
+   "path": "palettes/bluegold/characters/dawn/ember_lance_swift_fly.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_lance",
+   "pose": "fly",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dawn.ember_lance_swift_fly"
+  },
+  {
+   "id": "characters.dawn.ember_lance_swift_strike@bluegold",
+   "path": "palettes/bluegold/characters/dawn/ember_lance_swift_strike.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_lance",
+   "pose": "strike",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dawn.ember_lance_swift_strike"
+  },
+  {
+   "id": "characters.dawn.ember_flare_swift_idle@bluegold",
+   "path": "palettes/bluegold/characters/dawn/ember_flare_swift_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_flare",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dawn.ember_flare_swift_idle"
+  },
+  {
+   "id": "characters.dawn.ember_flare_swift_fly@bluegold",
+   "path": "palettes/bluegold/characters/dawn/ember_flare_swift_fly.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_flare",
+   "pose": "fly",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dawn.ember_flare_swift_fly"
+  },
+  {
+   "id": "characters.dawn.ember_flare_swift_shoot@bluegold",
+   "path": "palettes/bluegold/characters/dawn/ember_flare_swift_shoot.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_flare",
+   "pose": "shoot",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "bluegold",
+   "base": "characters.dawn.ember_flare_swift_shoot"
+  },
+  {
+   "id": "world.hearth_dawn@bluegold",
+   "path": "palettes/bluegold/world/hearth_dawn.svg",
+   "kind": "svg",
+   "w": 240,
+   "h": 200,
+   "group": "world",
+   "team": "dawn",
+   "pivot": [
+    120,
+    196
+   ],
+   "palette": "bluegold",
+   "base": "world.hearth_dawn"
+  },
+  {
+   "id": "world.beetle_gate_dawn@bluegold",
+   "path": "palettes/bluegold/world/beetle_gate_dawn.svg",
+   "kind": "svg",
+   "w": 120,
+   "h": 200,
+   "group": "world",
+   "team": "dawn",
+   "pivot": [
+    60,
+    200
+   ],
+   "palette": "bluegold",
+   "base": "world.beetle_gate_dawn"
+  },
+  {
+   "id": "world.moonstone_dawn@bluegold",
+   "path": "palettes/bluegold/world/moonstone_dawn.svg",
+   "kind": "svg",
+   "w": 70,
+   "h": 100,
+   "group": "world",
+   "team": "dawn",
+   "pivot": [
+    35,
+    100
+   ],
+   "palette": "bluegold",
+   "base": "world.moonstone_dawn"
+  },
+  {
+   "id": "world.kiln_dawn_lance@bluegold",
+   "path": "palettes/bluegold/world/kiln_dawn_lance.svg",
+   "kind": "svg",
+   "w": 100,
+   "h": 120,
+   "group": "world",
+   "team": "dawn",
+   "pivot": [
+    50,
+    120
+   ],
+   "palette": "bluegold",
+   "base": "world.kiln_dawn_lance"
+  },
+  {
+   "id": "world.kiln_dawn_flare@bluegold",
+   "path": "palettes/bluegold/world/kiln_dawn_flare.svg",
+   "kind": "svg",
+   "w": 100,
+   "h": 120,
+   "group": "world",
+   "team": "dawn",
+   "pivot": [
+    50,
+    120
+   ],
+   "palette": "bluegold",
+   "base": "world.kiln_dawn_flare"
+  },
+  {
+   "id": "world.kiln_dawn_gossamer@bluegold",
+   "path": "palettes/bluegold/world/kiln_dawn_gossamer.svg",
+   "kind": "svg",
+   "w": 100,
+   "h": 120,
+   "group": "world",
+   "team": "dawn",
+   "pivot": [
+    50,
+    120
+   ],
+   "palette": "bluegold",
+   "base": "world.kiln_dawn_gossamer"
+  },
+  {
+   "id": "fx.flare_bolt_dawn@bluegold",
+   "path": "palettes/bluegold/fx/flare_bolt_dawn.svg",
+   "kind": "svg",
+   "w": 48,
+   "h": 24,
+   "group": "fx",
+   "team": "dawn",
+   "palette": "bluegold",
+   "base": "fx.flare_bolt_dawn"
+  },
+  {
+   "id": "fx.transform_burst_dawn@bluegold",
+   "path": "palettes/bluegold/fx/transform_burst_dawn.svg",
+   "kind": "svg",
+   "w": 96,
+   "h": 96,
+   "group": "fx",
+   "team": "dawn",
+   "palette": "bluegold",
+   "base": "fx.transform_burst_dawn"
+  },
+  {
+   "id": "ui.crest_dawn@bluegold",
+   "path": "palettes/bluegold/ui/crest_dawn.svg",
+   "kind": "svg",
+   "w": 128,
+   "h": 128,
+   "group": "ui",
+   "team": "dawn",
+   "palette": "bluegold",
+   "base": "ui.crest_dawn"
+  },
+  {
+   "id": "characters.dusk.matriarch_idle@tealred",
+   "path": "palettes/tealred/characters/dusk/matriarch_idle.svg",
+   "kind": "svg",
+   "w": 96,
+   "h": 96,
+   "group": "characters",
+   "team": "dusk",
+   "role": "matriarch",
+   "pose": "idle",
+   "pivot": [
+    50,
+    90
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dusk.matriarch_idle"
+  },
+  {
+   "id": "characters.dusk.matriarch_flap@tealred",
+   "path": "palettes/tealred/characters/dusk/matriarch_flap.svg",
+   "kind": "svg",
+   "w": 96,
+   "h": 96,
+   "group": "characters",
+   "team": "dusk",
+   "role": "matriarch",
+   "pose": "flap",
+   "pivot": [
+    50,
+    90
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dusk.matriarch_flap"
+  },
+  {
+   "id": "characters.dusk.matriarch_dive@tealred",
+   "path": "palettes/tealred/characters/dusk/matriarch_dive.svg",
+   "kind": "svg",
+   "w": 96,
+   "h": 96,
+   "group": "characters",
+   "team": "dusk",
+   "role": "matriarch",
+   "pose": "dive",
+   "pivot": [
+    50,
+    90
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dusk.matriarch_dive"
+  },
+  {
+   "id": "characters.dusk.matriarch_hurt@tealred",
+   "path": "palettes/tealred/characters/dusk/matriarch_hurt.svg",
+   "kind": "svg",
+   "w": 96,
+   "h": 96,
+   "group": "characters",
+   "team": "dusk",
+   "role": "matriarch",
+   "pose": "hurt",
+   "pivot": [
+    50,
+    90
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dusk.matriarch_hurt"
+  },
+  {
+   "id": "characters.dusk.glimmer_idle@tealred",
+   "path": "palettes/tealred/characters/dusk/glimmer_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "glimmer",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "tealred",
+   "base": "characters.dusk.glimmer_idle"
+  },
+  {
+   "id": "characters.dusk.glimmer_run@tealred",
+   "path": "palettes/tealred/characters/dusk/glimmer_run.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "glimmer",
+   "pose": "run",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "tealred",
+   "base": "characters.dusk.glimmer_run"
+  },
+  {
+   "id": "characters.dusk.glimmer_jump@tealred",
+   "path": "palettes/tealred/characters/dusk/glimmer_jump.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "glimmer",
+   "pose": "jump",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "tealred",
+   "base": "characters.dusk.glimmer_jump"
+  },
+  {
+   "id": "characters.dusk.glimmer_carry@tealred",
+   "path": "palettes/tealred/characters/dusk/glimmer_carry.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "glimmer",
+   "pose": "carry",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "tealred",
+   "base": "characters.dusk.glimmer_carry"
+  },
+  {
+   "id": "characters.dusk.gossamer_run@tealred",
+   "path": "palettes/tealred/characters/dusk/gossamer_run.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "gossamer",
+   "pose": "run",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "tealred",
+   "base": "characters.dusk.gossamer_run"
+  },
+  {
+   "id": "characters.dusk.gossamer_carry@tealred",
+   "path": "palettes/tealred/characters/dusk/gossamer_carry.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "gossamer",
+   "pose": "carry",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "tealred",
+   "base": "characters.dusk.gossamer_carry"
+  },
+  {
+   "id": "characters.dusk.ember_lance_idle@tealred",
+   "path": "palettes/tealred/characters/dusk/ember_lance_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_lance",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dusk.ember_lance_idle"
+  },
+  {
+   "id": "characters.dusk.ember_lance_fly@tealred",
+   "path": "palettes/tealred/characters/dusk/ember_lance_fly.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_lance",
+   "pose": "fly",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dusk.ember_lance_fly"
+  },
+  {
+   "id": "characters.dusk.ember_lance_strike@tealred",
+   "path": "palettes/tealred/characters/dusk/ember_lance_strike.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_lance",
+   "pose": "strike",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dusk.ember_lance_strike"
+  },
+  {
+   "id": "characters.dusk.ember_flare_idle@tealred",
+   "path": "palettes/tealred/characters/dusk/ember_flare_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_flare",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dusk.ember_flare_idle"
+  },
+  {
+   "id": "characters.dusk.ember_flare_fly@tealred",
+   "path": "palettes/tealred/characters/dusk/ember_flare_fly.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_flare",
+   "pose": "fly",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dusk.ember_flare_fly"
+  },
+  {
+   "id": "characters.dusk.ember_flare_shoot@tealred",
+   "path": "palettes/tealred/characters/dusk/ember_flare_shoot.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_flare",
+   "pose": "shoot",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dusk.ember_flare_shoot"
+  },
+  {
+   "id": "characters.dusk.ember_lance_swift_idle@tealred",
+   "path": "palettes/tealred/characters/dusk/ember_lance_swift_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_lance",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dusk.ember_lance_swift_idle"
+  },
+  {
+   "id": "characters.dusk.ember_lance_swift_fly@tealred",
+   "path": "palettes/tealred/characters/dusk/ember_lance_swift_fly.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_lance",
+   "pose": "fly",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dusk.ember_lance_swift_fly"
+  },
+  {
+   "id": "characters.dusk.ember_lance_swift_strike@tealred",
+   "path": "palettes/tealred/characters/dusk/ember_lance_swift_strike.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_lance",
+   "pose": "strike",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dusk.ember_lance_swift_strike"
+  },
+  {
+   "id": "characters.dusk.ember_flare_swift_idle@tealred",
+   "path": "palettes/tealred/characters/dusk/ember_flare_swift_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_flare",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dusk.ember_flare_swift_idle"
+  },
+  {
+   "id": "characters.dusk.ember_flare_swift_fly@tealred",
+   "path": "palettes/tealred/characters/dusk/ember_flare_swift_fly.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_flare",
+   "pose": "fly",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dusk.ember_flare_swift_fly"
+  },
+  {
+   "id": "characters.dusk.ember_flare_swift_shoot@tealred",
+   "path": "palettes/tealred/characters/dusk/ember_flare_swift_shoot.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_flare",
+   "pose": "shoot",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dusk.ember_flare_swift_shoot"
+  },
+  {
+   "id": "world.hearth_dusk@tealred",
+   "path": "palettes/tealred/world/hearth_dusk.svg",
+   "kind": "svg",
+   "w": 240,
+   "h": 200,
+   "group": "world",
+   "team": "dusk",
+   "pivot": [
+    120,
+    196
+   ],
+   "palette": "tealred",
+   "base": "world.hearth_dusk"
+  },
+  {
+   "id": "world.beetle_gate_dusk@tealred",
+   "path": "palettes/tealred/world/beetle_gate_dusk.svg",
+   "kind": "svg",
+   "w": 120,
+   "h": 200,
+   "group": "world",
+   "team": "dusk",
+   "pivot": [
+    60,
+    200
+   ],
+   "palette": "tealred",
+   "base": "world.beetle_gate_dusk"
+  },
+  {
+   "id": "world.moonstone_dusk@tealred",
+   "path": "palettes/tealred/world/moonstone_dusk.svg",
+   "kind": "svg",
+   "w": 70,
+   "h": 100,
+   "group": "world",
+   "team": "dusk",
+   "pivot": [
+    35,
+    100
+   ],
+   "palette": "tealred",
+   "base": "world.moonstone_dusk"
+  },
+  {
+   "id": "world.kiln_dusk_lance@tealred",
+   "path": "palettes/tealred/world/kiln_dusk_lance.svg",
+   "kind": "svg",
+   "w": 100,
+   "h": 120,
+   "group": "world",
+   "team": "dusk",
+   "pivot": [
+    50,
+    120
+   ],
+   "palette": "tealred",
+   "base": "world.kiln_dusk_lance"
+  },
+  {
+   "id": "world.kiln_dusk_flare@tealred",
+   "path": "palettes/tealred/world/kiln_dusk_flare.svg",
+   "kind": "svg",
+   "w": 100,
+   "h": 120,
+   "group": "world",
+   "team": "dusk",
+   "pivot": [
+    50,
+    120
+   ],
+   "palette": "tealred",
+   "base": "world.kiln_dusk_flare"
+  },
+  {
+   "id": "world.kiln_dusk_gossamer@tealred",
+   "path": "palettes/tealred/world/kiln_dusk_gossamer.svg",
+   "kind": "svg",
+   "w": 100,
+   "h": 120,
+   "group": "world",
+   "team": "dusk",
+   "pivot": [
+    50,
+    120
+   ],
+   "palette": "tealred",
+   "base": "world.kiln_dusk_gossamer"
+  },
+  {
+   "id": "fx.flare_bolt_dusk@tealred",
+   "path": "palettes/tealred/fx/flare_bolt_dusk.svg",
+   "kind": "svg",
+   "w": 48,
+   "h": 24,
+   "group": "fx",
+   "team": "dusk",
+   "palette": "tealred",
+   "base": "fx.flare_bolt_dusk"
+  },
+  {
+   "id": "fx.transform_burst_dusk@tealred",
+   "path": "palettes/tealred/fx/transform_burst_dusk.svg",
+   "kind": "svg",
+   "w": 96,
+   "h": 96,
+   "group": "fx",
+   "team": "dusk",
+   "palette": "tealred",
+   "base": "fx.transform_burst_dusk"
+  },
+  {
+   "id": "ui.crest_dusk@tealred",
+   "path": "palettes/tealred/ui/crest_dusk.svg",
+   "kind": "svg",
+   "w": 128,
+   "h": 128,
+   "group": "ui",
+   "team": "dusk",
+   "palette": "tealred",
+   "base": "ui.crest_dusk"
+  },
+  {
+   "id": "characters.dawn.matriarch_idle@tealred",
+   "path": "palettes/tealred/characters/dawn/matriarch_idle.svg",
+   "kind": "svg",
+   "w": 96,
+   "h": 96,
+   "group": "characters",
+   "team": "dawn",
+   "role": "matriarch",
+   "pose": "idle",
+   "pivot": [
+    50,
+    90
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dawn.matriarch_idle"
+  },
+  {
+   "id": "characters.dawn.matriarch_flap@tealred",
+   "path": "palettes/tealred/characters/dawn/matriarch_flap.svg",
+   "kind": "svg",
+   "w": 96,
+   "h": 96,
+   "group": "characters",
+   "team": "dawn",
+   "role": "matriarch",
+   "pose": "flap",
+   "pivot": [
+    50,
+    90
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dawn.matriarch_flap"
+  },
+  {
+   "id": "characters.dawn.matriarch_dive@tealred",
+   "path": "palettes/tealred/characters/dawn/matriarch_dive.svg",
+   "kind": "svg",
+   "w": 96,
+   "h": 96,
+   "group": "characters",
+   "team": "dawn",
+   "role": "matriarch",
+   "pose": "dive",
+   "pivot": [
+    50,
+    90
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dawn.matriarch_dive"
+  },
+  {
+   "id": "characters.dawn.matriarch_hurt@tealred",
+   "path": "palettes/tealred/characters/dawn/matriarch_hurt.svg",
+   "kind": "svg",
+   "w": 96,
+   "h": 96,
+   "group": "characters",
+   "team": "dawn",
+   "role": "matriarch",
+   "pose": "hurt",
+   "pivot": [
+    50,
+    90
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dawn.matriarch_hurt"
+  },
+  {
+   "id": "characters.dawn.glimmer_idle@tealred",
+   "path": "palettes/tealred/characters/dawn/glimmer_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "glimmer",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "tealred",
+   "base": "characters.dawn.glimmer_idle"
+  },
+  {
+   "id": "characters.dawn.glimmer_run@tealred",
+   "path": "palettes/tealred/characters/dawn/glimmer_run.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "glimmer",
+   "pose": "run",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "tealred",
+   "base": "characters.dawn.glimmer_run"
+  },
+  {
+   "id": "characters.dawn.glimmer_jump@tealred",
+   "path": "palettes/tealred/characters/dawn/glimmer_jump.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "glimmer",
+   "pose": "jump",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "tealred",
+   "base": "characters.dawn.glimmer_jump"
+  },
+  {
+   "id": "characters.dawn.glimmer_carry@tealred",
+   "path": "palettes/tealred/characters/dawn/glimmer_carry.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "glimmer",
+   "pose": "carry",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "tealred",
+   "base": "characters.dawn.glimmer_carry"
+  },
+  {
+   "id": "characters.dawn.gossamer_run@tealred",
+   "path": "palettes/tealred/characters/dawn/gossamer_run.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "gossamer",
+   "pose": "run",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "tealred",
+   "base": "characters.dawn.gossamer_run"
+  },
+  {
+   "id": "characters.dawn.gossamer_carry@tealred",
+   "path": "palettes/tealred/characters/dawn/gossamer_carry.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "gossamer",
+   "pose": "carry",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "tealred",
+   "base": "characters.dawn.gossamer_carry"
+  },
+  {
+   "id": "characters.dawn.ember_lance_idle@tealred",
+   "path": "palettes/tealred/characters/dawn/ember_lance_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_lance",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dawn.ember_lance_idle"
+  },
+  {
+   "id": "characters.dawn.ember_lance_fly@tealred",
+   "path": "palettes/tealred/characters/dawn/ember_lance_fly.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_lance",
+   "pose": "fly",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dawn.ember_lance_fly"
+  },
+  {
+   "id": "characters.dawn.ember_lance_strike@tealred",
+   "path": "palettes/tealred/characters/dawn/ember_lance_strike.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_lance",
+   "pose": "strike",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dawn.ember_lance_strike"
+  },
+  {
+   "id": "characters.dawn.ember_flare_idle@tealred",
+   "path": "palettes/tealred/characters/dawn/ember_flare_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_flare",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dawn.ember_flare_idle"
+  },
+  {
+   "id": "characters.dawn.ember_flare_fly@tealred",
+   "path": "palettes/tealred/characters/dawn/ember_flare_fly.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_flare",
+   "pose": "fly",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dawn.ember_flare_fly"
+  },
+  {
+   "id": "characters.dawn.ember_flare_shoot@tealred",
+   "path": "palettes/tealred/characters/dawn/ember_flare_shoot.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_flare",
+   "pose": "shoot",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dawn.ember_flare_shoot"
+  },
+  {
+   "id": "characters.dawn.ember_lance_swift_idle@tealred",
+   "path": "palettes/tealred/characters/dawn/ember_lance_swift_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_lance",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dawn.ember_lance_swift_idle"
+  },
+  {
+   "id": "characters.dawn.ember_lance_swift_fly@tealred",
+   "path": "palettes/tealred/characters/dawn/ember_lance_swift_fly.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_lance",
+   "pose": "fly",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dawn.ember_lance_swift_fly"
+  },
+  {
+   "id": "characters.dawn.ember_lance_swift_strike@tealred",
+   "path": "palettes/tealred/characters/dawn/ember_lance_swift_strike.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_lance",
+   "pose": "strike",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dawn.ember_lance_swift_strike"
+  },
+  {
+   "id": "characters.dawn.ember_flare_swift_idle@tealred",
+   "path": "palettes/tealred/characters/dawn/ember_flare_swift_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_flare",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dawn.ember_flare_swift_idle"
+  },
+  {
+   "id": "characters.dawn.ember_flare_swift_fly@tealred",
+   "path": "palettes/tealred/characters/dawn/ember_flare_swift_fly.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_flare",
+   "pose": "fly",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dawn.ember_flare_swift_fly"
+  },
+  {
+   "id": "characters.dawn.ember_flare_swift_shoot@tealred",
+   "path": "palettes/tealred/characters/dawn/ember_flare_swift_shoot.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_flare",
+   "pose": "shoot",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "tealred",
+   "base": "characters.dawn.ember_flare_swift_shoot"
+  },
+  {
+   "id": "world.hearth_dawn@tealred",
+   "path": "palettes/tealred/world/hearth_dawn.svg",
+   "kind": "svg",
+   "w": 240,
+   "h": 200,
+   "group": "world",
+   "team": "dawn",
+   "pivot": [
+    120,
+    196
+   ],
+   "palette": "tealred",
+   "base": "world.hearth_dawn"
+  },
+  {
+   "id": "world.beetle_gate_dawn@tealred",
+   "path": "palettes/tealred/world/beetle_gate_dawn.svg",
+   "kind": "svg",
+   "w": 120,
+   "h": 200,
+   "group": "world",
+   "team": "dawn",
+   "pivot": [
+    60,
+    200
+   ],
+   "palette": "tealred",
+   "base": "world.beetle_gate_dawn"
+  },
+  {
+   "id": "world.moonstone_dawn@tealred",
+   "path": "palettes/tealred/world/moonstone_dawn.svg",
+   "kind": "svg",
+   "w": 70,
+   "h": 100,
+   "group": "world",
+   "team": "dawn",
+   "pivot": [
+    35,
+    100
+   ],
+   "palette": "tealred",
+   "base": "world.moonstone_dawn"
+  },
+  {
+   "id": "world.kiln_dawn_lance@tealred",
+   "path": "palettes/tealred/world/kiln_dawn_lance.svg",
+   "kind": "svg",
+   "w": 100,
+   "h": 120,
+   "group": "world",
+   "team": "dawn",
+   "pivot": [
+    50,
+    120
+   ],
+   "palette": "tealred",
+   "base": "world.kiln_dawn_lance"
+  },
+  {
+   "id": "world.kiln_dawn_flare@tealred",
+   "path": "palettes/tealred/world/kiln_dawn_flare.svg",
+   "kind": "svg",
+   "w": 100,
+   "h": 120,
+   "group": "world",
+   "team": "dawn",
+   "pivot": [
+    50,
+    120
+   ],
+   "palette": "tealred",
+   "base": "world.kiln_dawn_flare"
+  },
+  {
+   "id": "world.kiln_dawn_gossamer@tealred",
+   "path": "palettes/tealred/world/kiln_dawn_gossamer.svg",
+   "kind": "svg",
+   "w": 100,
+   "h": 120,
+   "group": "world",
+   "team": "dawn",
+   "pivot": [
+    50,
+    120
+   ],
+   "palette": "tealred",
+   "base": "world.kiln_dawn_gossamer"
+  },
+  {
+   "id": "fx.flare_bolt_dawn@tealred",
+   "path": "palettes/tealred/fx/flare_bolt_dawn.svg",
+   "kind": "svg",
+   "w": 48,
+   "h": 24,
+   "group": "fx",
+   "team": "dawn",
+   "palette": "tealred",
+   "base": "fx.flare_bolt_dawn"
+  },
+  {
+   "id": "fx.transform_burst_dawn@tealred",
+   "path": "palettes/tealred/fx/transform_burst_dawn.svg",
+   "kind": "svg",
+   "w": 96,
+   "h": 96,
+   "group": "fx",
+   "team": "dawn",
+   "palette": "tealred",
+   "base": "fx.transform_burst_dawn"
+  },
+  {
+   "id": "ui.crest_dawn@tealred",
+   "path": "palettes/tealred/ui/crest_dawn.svg",
+   "kind": "svg",
+   "w": 128,
+   "h": 128,
+   "group": "ui",
+   "team": "dawn",
+   "palette": "tealred",
+   "base": "ui.crest_dawn"
+  },
+  {
+   "id": "characters.dusk.matriarch_idle@contrast",
+   "path": "palettes/contrast/characters/dusk/matriarch_idle.svg",
+   "kind": "svg",
+   "w": 96,
+   "h": 96,
+   "group": "characters",
+   "team": "dusk",
+   "role": "matriarch",
+   "pose": "idle",
+   "pivot": [
+    50,
+    90
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dusk.matriarch_idle"
+  },
+  {
+   "id": "characters.dusk.matriarch_flap@contrast",
+   "path": "palettes/contrast/characters/dusk/matriarch_flap.svg",
+   "kind": "svg",
+   "w": 96,
+   "h": 96,
+   "group": "characters",
+   "team": "dusk",
+   "role": "matriarch",
+   "pose": "flap",
+   "pivot": [
+    50,
+    90
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dusk.matriarch_flap"
+  },
+  {
+   "id": "characters.dusk.matriarch_dive@contrast",
+   "path": "palettes/contrast/characters/dusk/matriarch_dive.svg",
+   "kind": "svg",
+   "w": 96,
+   "h": 96,
+   "group": "characters",
+   "team": "dusk",
+   "role": "matriarch",
+   "pose": "dive",
+   "pivot": [
+    50,
+    90
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dusk.matriarch_dive"
+  },
+  {
+   "id": "characters.dusk.matriarch_hurt@contrast",
+   "path": "palettes/contrast/characters/dusk/matriarch_hurt.svg",
+   "kind": "svg",
+   "w": 96,
+   "h": 96,
+   "group": "characters",
+   "team": "dusk",
+   "role": "matriarch",
+   "pose": "hurt",
+   "pivot": [
+    50,
+    90
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dusk.matriarch_hurt"
+  },
+  {
+   "id": "characters.dusk.glimmer_idle@contrast",
+   "path": "palettes/contrast/characters/dusk/glimmer_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "glimmer",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "contrast",
+   "base": "characters.dusk.glimmer_idle"
+  },
+  {
+   "id": "characters.dusk.glimmer_run@contrast",
+   "path": "palettes/contrast/characters/dusk/glimmer_run.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "glimmer",
+   "pose": "run",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "contrast",
+   "base": "characters.dusk.glimmer_run"
+  },
+  {
+   "id": "characters.dusk.glimmer_jump@contrast",
+   "path": "palettes/contrast/characters/dusk/glimmer_jump.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "glimmer",
+   "pose": "jump",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "contrast",
+   "base": "characters.dusk.glimmer_jump"
+  },
+  {
+   "id": "characters.dusk.glimmer_carry@contrast",
+   "path": "palettes/contrast/characters/dusk/glimmer_carry.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "glimmer",
+   "pose": "carry",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "contrast",
+   "base": "characters.dusk.glimmer_carry"
+  },
+  {
+   "id": "characters.dusk.gossamer_run@contrast",
+   "path": "palettes/contrast/characters/dusk/gossamer_run.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "gossamer",
+   "pose": "run",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "contrast",
+   "base": "characters.dusk.gossamer_run"
+  },
+  {
+   "id": "characters.dusk.gossamer_carry@contrast",
+   "path": "palettes/contrast/characters/dusk/gossamer_carry.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "gossamer",
+   "pose": "carry",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "contrast",
+   "base": "characters.dusk.gossamer_carry"
+  },
+  {
+   "id": "characters.dusk.ember_lance_idle@contrast",
+   "path": "palettes/contrast/characters/dusk/ember_lance_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_lance",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dusk.ember_lance_idle"
+  },
+  {
+   "id": "characters.dusk.ember_lance_fly@contrast",
+   "path": "palettes/contrast/characters/dusk/ember_lance_fly.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_lance",
+   "pose": "fly",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dusk.ember_lance_fly"
+  },
+  {
+   "id": "characters.dusk.ember_lance_strike@contrast",
+   "path": "palettes/contrast/characters/dusk/ember_lance_strike.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_lance",
+   "pose": "strike",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dusk.ember_lance_strike"
+  },
+  {
+   "id": "characters.dusk.ember_flare_idle@contrast",
+   "path": "palettes/contrast/characters/dusk/ember_flare_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_flare",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dusk.ember_flare_idle"
+  },
+  {
+   "id": "characters.dusk.ember_flare_fly@contrast",
+   "path": "palettes/contrast/characters/dusk/ember_flare_fly.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_flare",
+   "pose": "fly",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dusk.ember_flare_fly"
+  },
+  {
+   "id": "characters.dusk.ember_flare_shoot@contrast",
+   "path": "palettes/contrast/characters/dusk/ember_flare_shoot.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_flare",
+   "pose": "shoot",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dusk.ember_flare_shoot"
+  },
+  {
+   "id": "characters.dusk.ember_lance_swift_idle@contrast",
+   "path": "palettes/contrast/characters/dusk/ember_lance_swift_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_lance",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dusk.ember_lance_swift_idle"
+  },
+  {
+   "id": "characters.dusk.ember_lance_swift_fly@contrast",
+   "path": "palettes/contrast/characters/dusk/ember_lance_swift_fly.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_lance",
+   "pose": "fly",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dusk.ember_lance_swift_fly"
+  },
+  {
+   "id": "characters.dusk.ember_lance_swift_strike@contrast",
+   "path": "palettes/contrast/characters/dusk/ember_lance_swift_strike.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_lance",
+   "pose": "strike",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dusk.ember_lance_swift_strike"
+  },
+  {
+   "id": "characters.dusk.ember_flare_swift_idle@contrast",
+   "path": "palettes/contrast/characters/dusk/ember_flare_swift_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_flare",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dusk.ember_flare_swift_idle"
+  },
+  {
+   "id": "characters.dusk.ember_flare_swift_fly@contrast",
+   "path": "palettes/contrast/characters/dusk/ember_flare_swift_fly.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_flare",
+   "pose": "fly",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dusk.ember_flare_swift_fly"
+  },
+  {
+   "id": "characters.dusk.ember_flare_swift_shoot@contrast",
+   "path": "palettes/contrast/characters/dusk/ember_flare_swift_shoot.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dusk",
+   "role": "ember_flare",
+   "pose": "shoot",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dusk.ember_flare_swift_shoot"
+  },
+  {
+   "id": "world.hearth_dusk@contrast",
+   "path": "palettes/contrast/world/hearth_dusk.svg",
+   "kind": "svg",
+   "w": 240,
+   "h": 200,
+   "group": "world",
+   "team": "dusk",
+   "pivot": [
+    120,
+    196
+   ],
+   "palette": "contrast",
+   "base": "world.hearth_dusk"
+  },
+  {
+   "id": "world.beetle_gate_dusk@contrast",
+   "path": "palettes/contrast/world/beetle_gate_dusk.svg",
+   "kind": "svg",
+   "w": 120,
+   "h": 200,
+   "group": "world",
+   "team": "dusk",
+   "pivot": [
+    60,
+    200
+   ],
+   "palette": "contrast",
+   "base": "world.beetle_gate_dusk"
+  },
+  {
+   "id": "world.moonstone_dusk@contrast",
+   "path": "palettes/contrast/world/moonstone_dusk.svg",
+   "kind": "svg",
+   "w": 70,
+   "h": 100,
+   "group": "world",
+   "team": "dusk",
+   "pivot": [
+    35,
+    100
+   ],
+   "palette": "contrast",
+   "base": "world.moonstone_dusk"
+  },
+  {
+   "id": "world.kiln_dusk_lance@contrast",
+   "path": "palettes/contrast/world/kiln_dusk_lance.svg",
+   "kind": "svg",
+   "w": 100,
+   "h": 120,
+   "group": "world",
+   "team": "dusk",
+   "pivot": [
+    50,
+    120
+   ],
+   "palette": "contrast",
+   "base": "world.kiln_dusk_lance"
+  },
+  {
+   "id": "world.kiln_dusk_flare@contrast",
+   "path": "palettes/contrast/world/kiln_dusk_flare.svg",
+   "kind": "svg",
+   "w": 100,
+   "h": 120,
+   "group": "world",
+   "team": "dusk",
+   "pivot": [
+    50,
+    120
+   ],
+   "palette": "contrast",
+   "base": "world.kiln_dusk_flare"
+  },
+  {
+   "id": "world.kiln_dusk_gossamer@contrast",
+   "path": "palettes/contrast/world/kiln_dusk_gossamer.svg",
+   "kind": "svg",
+   "w": 100,
+   "h": 120,
+   "group": "world",
+   "team": "dusk",
+   "pivot": [
+    50,
+    120
+   ],
+   "palette": "contrast",
+   "base": "world.kiln_dusk_gossamer"
+  },
+  {
+   "id": "fx.flare_bolt_dusk@contrast",
+   "path": "palettes/contrast/fx/flare_bolt_dusk.svg",
+   "kind": "svg",
+   "w": 48,
+   "h": 24,
+   "group": "fx",
+   "team": "dusk",
+   "palette": "contrast",
+   "base": "fx.flare_bolt_dusk"
+  },
+  {
+   "id": "fx.transform_burst_dusk@contrast",
+   "path": "palettes/contrast/fx/transform_burst_dusk.svg",
+   "kind": "svg",
+   "w": 96,
+   "h": 96,
+   "group": "fx",
+   "team": "dusk",
+   "palette": "contrast",
+   "base": "fx.transform_burst_dusk"
+  },
+  {
+   "id": "ui.crest_dusk@contrast",
+   "path": "palettes/contrast/ui/crest_dusk.svg",
+   "kind": "svg",
+   "w": 128,
+   "h": 128,
+   "group": "ui",
+   "team": "dusk",
+   "palette": "contrast",
+   "base": "ui.crest_dusk"
+  },
+  {
+   "id": "characters.dawn.matriarch_idle@contrast",
+   "path": "palettes/contrast/characters/dawn/matriarch_idle.svg",
+   "kind": "svg",
+   "w": 96,
+   "h": 96,
+   "group": "characters",
+   "team": "dawn",
+   "role": "matriarch",
+   "pose": "idle",
+   "pivot": [
+    50,
+    90
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dawn.matriarch_idle"
+  },
+  {
+   "id": "characters.dawn.matriarch_flap@contrast",
+   "path": "palettes/contrast/characters/dawn/matriarch_flap.svg",
+   "kind": "svg",
+   "w": 96,
+   "h": 96,
+   "group": "characters",
+   "team": "dawn",
+   "role": "matriarch",
+   "pose": "flap",
+   "pivot": [
+    50,
+    90
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dawn.matriarch_flap"
+  },
+  {
+   "id": "characters.dawn.matriarch_dive@contrast",
+   "path": "palettes/contrast/characters/dawn/matriarch_dive.svg",
+   "kind": "svg",
+   "w": 96,
+   "h": 96,
+   "group": "characters",
+   "team": "dawn",
+   "role": "matriarch",
+   "pose": "dive",
+   "pivot": [
+    50,
+    90
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dawn.matriarch_dive"
+  },
+  {
+   "id": "characters.dawn.matriarch_hurt@contrast",
+   "path": "palettes/contrast/characters/dawn/matriarch_hurt.svg",
+   "kind": "svg",
+   "w": 96,
+   "h": 96,
+   "group": "characters",
+   "team": "dawn",
+   "role": "matriarch",
+   "pose": "hurt",
+   "pivot": [
+    50,
+    90
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dawn.matriarch_hurt"
+  },
+  {
+   "id": "characters.dawn.glimmer_idle@contrast",
+   "path": "palettes/contrast/characters/dawn/glimmer_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "glimmer",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "contrast",
+   "base": "characters.dawn.glimmer_idle"
+  },
+  {
+   "id": "characters.dawn.glimmer_run@contrast",
+   "path": "palettes/contrast/characters/dawn/glimmer_run.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "glimmer",
+   "pose": "run",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "contrast",
+   "base": "characters.dawn.glimmer_run"
+  },
+  {
+   "id": "characters.dawn.glimmer_jump@contrast",
+   "path": "palettes/contrast/characters/dawn/glimmer_jump.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "glimmer",
+   "pose": "jump",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "contrast",
+   "base": "characters.dawn.glimmer_jump"
+  },
+  {
+   "id": "characters.dawn.glimmer_carry@contrast",
+   "path": "palettes/contrast/characters/dawn/glimmer_carry.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "glimmer",
+   "pose": "carry",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "contrast",
+   "base": "characters.dawn.glimmer_carry"
+  },
+  {
+   "id": "characters.dawn.gossamer_run@contrast",
+   "path": "palettes/contrast/characters/dawn/gossamer_run.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "gossamer",
+   "pose": "run",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "contrast",
+   "base": "characters.dawn.gossamer_run"
+  },
+  {
+   "id": "characters.dawn.gossamer_carry@contrast",
+   "path": "palettes/contrast/characters/dawn/gossamer_carry.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "gossamer",
+   "pose": "carry",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.8,
+   "palette": "contrast",
+   "base": "characters.dawn.gossamer_carry"
+  },
+  {
+   "id": "characters.dawn.ember_lance_idle@contrast",
+   "path": "palettes/contrast/characters/dawn/ember_lance_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_lance",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dawn.ember_lance_idle"
+  },
+  {
+   "id": "characters.dawn.ember_lance_fly@contrast",
+   "path": "palettes/contrast/characters/dawn/ember_lance_fly.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_lance",
+   "pose": "fly",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dawn.ember_lance_fly"
+  },
+  {
+   "id": "characters.dawn.ember_lance_strike@contrast",
+   "path": "palettes/contrast/characters/dawn/ember_lance_strike.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_lance",
+   "pose": "strike",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dawn.ember_lance_strike"
+  },
+  {
+   "id": "characters.dawn.ember_flare_idle@contrast",
+   "path": "palettes/contrast/characters/dawn/ember_flare_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_flare",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dawn.ember_flare_idle"
+  },
+  {
+   "id": "characters.dawn.ember_flare_fly@contrast",
+   "path": "palettes/contrast/characters/dawn/ember_flare_fly.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_flare",
+   "pose": "fly",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dawn.ember_flare_fly"
+  },
+  {
+   "id": "characters.dawn.ember_flare_shoot@contrast",
+   "path": "palettes/contrast/characters/dawn/ember_flare_shoot.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_flare",
+   "pose": "shoot",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dawn.ember_flare_shoot"
+  },
+  {
+   "id": "characters.dawn.ember_lance_swift_idle@contrast",
+   "path": "palettes/contrast/characters/dawn/ember_lance_swift_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_lance",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dawn.ember_lance_swift_idle"
+  },
+  {
+   "id": "characters.dawn.ember_lance_swift_fly@contrast",
+   "path": "palettes/contrast/characters/dawn/ember_lance_swift_fly.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_lance",
+   "pose": "fly",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dawn.ember_lance_swift_fly"
+  },
+  {
+   "id": "characters.dawn.ember_lance_swift_strike@contrast",
+   "path": "palettes/contrast/characters/dawn/ember_lance_swift_strike.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_lance",
+   "pose": "strike",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dawn.ember_lance_swift_strike"
+  },
+  {
+   "id": "characters.dawn.ember_flare_swift_idle@contrast",
+   "path": "palettes/contrast/characters/dawn/ember_flare_swift_idle.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_flare",
+   "pose": "idle",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dawn.ember_flare_swift_idle"
+  },
+  {
+   "id": "characters.dawn.ember_flare_swift_fly@contrast",
+   "path": "palettes/contrast/characters/dawn/ember_flare_swift_fly.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_flare",
+   "pose": "fly",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dawn.ember_flare_swift_fly"
+  },
+  {
+   "id": "characters.dawn.ember_flare_swift_shoot@contrast",
+   "path": "palettes/contrast/characters/dawn/ember_flare_swift_shoot.svg",
+   "kind": "svg",
+   "w": 64,
+   "h": 64,
+   "group": "characters",
+   "team": "dawn",
+   "role": "ember_flare",
+   "pose": "shoot",
+   "pivot": [
+    34,
+    58
+   ],
+   "worldScale": 0.9,
+   "palette": "contrast",
+   "base": "characters.dawn.ember_flare_swift_shoot"
+  },
+  {
+   "id": "world.hearth_dawn@contrast",
+   "path": "palettes/contrast/world/hearth_dawn.svg",
+   "kind": "svg",
+   "w": 240,
+   "h": 200,
+   "group": "world",
+   "team": "dawn",
+   "pivot": [
+    120,
+    196
+   ],
+   "palette": "contrast",
+   "base": "world.hearth_dawn"
+  },
+  {
+   "id": "world.beetle_gate_dawn@contrast",
+   "path": "palettes/contrast/world/beetle_gate_dawn.svg",
+   "kind": "svg",
+   "w": 120,
+   "h": 200,
+   "group": "world",
+   "team": "dawn",
+   "pivot": [
+    60,
+    200
+   ],
+   "palette": "contrast",
+   "base": "world.beetle_gate_dawn"
+  },
+  {
+   "id": "world.moonstone_dawn@contrast",
+   "path": "palettes/contrast/world/moonstone_dawn.svg",
+   "kind": "svg",
+   "w": 70,
+   "h": 100,
+   "group": "world",
+   "team": "dawn",
+   "pivot": [
+    35,
+    100
+   ],
+   "palette": "contrast",
+   "base": "world.moonstone_dawn"
+  },
+  {
+   "id": "world.kiln_dawn_lance@contrast",
+   "path": "palettes/contrast/world/kiln_dawn_lance.svg",
+   "kind": "svg",
+   "w": 100,
+   "h": 120,
+   "group": "world",
+   "team": "dawn",
+   "pivot": [
+    50,
+    120
+   ],
+   "palette": "contrast",
+   "base": "world.kiln_dawn_lance"
+  },
+  {
+   "id": "world.kiln_dawn_flare@contrast",
+   "path": "palettes/contrast/world/kiln_dawn_flare.svg",
+   "kind": "svg",
+   "w": 100,
+   "h": 120,
+   "group": "world",
+   "team": "dawn",
+   "pivot": [
+    50,
+    120
+   ],
+   "palette": "contrast",
+   "base": "world.kiln_dawn_flare"
+  },
+  {
+   "id": "world.kiln_dawn_gossamer@contrast",
+   "path": "palettes/contrast/world/kiln_dawn_gossamer.svg",
+   "kind": "svg",
+   "w": 100,
+   "h": 120,
+   "group": "world",
+   "team": "dawn",
+   "pivot": [
+    50,
+    120
+   ],
+   "palette": "contrast",
+   "base": "world.kiln_dawn_gossamer"
+  },
+  {
+   "id": "fx.flare_bolt_dawn@contrast",
+   "path": "palettes/contrast/fx/flare_bolt_dawn.svg",
+   "kind": "svg",
+   "w": 48,
+   "h": 24,
+   "group": "fx",
+   "team": "dawn",
+   "palette": "contrast",
+   "base": "fx.flare_bolt_dawn"
+  },
+  {
+   "id": "fx.transform_burst_dawn@contrast",
+   "path": "palettes/contrast/fx/transform_burst_dawn.svg",
+   "kind": "svg",
+   "w": 96,
+   "h": 96,
+   "group": "fx",
+   "team": "dawn",
+   "palette": "contrast",
+   "base": "fx.transform_burst_dawn"
+  },
+  {
+   "id": "ui.crest_dawn@contrast",
+   "path": "palettes/contrast/ui/crest_dawn.svg",
+   "kind": "svg",
+   "w": 128,
+   "h": 128,
+   "group": "ui",
+   "team": "dawn",
+   "palette": "contrast",
+   "base": "ui.crest_dawn"
+  },
+  {
    "id": "world.kiln_neutral_lance",
    "path": "world/kiln_neutral_lance.svg",
    "kind": "svg",

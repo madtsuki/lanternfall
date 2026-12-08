@@ -175,6 +175,67 @@ test('the beetle takes holding Down to board or tug; after hopping off there is 
   }
 });
 
+test('a rider under a low branch can be hit from below and from the side', () => {
+  // every map has a branch row just over the saddle; on Night Garden the beetle starts right under one
+  const TILE = 40 * 256;
+  for (const map of ['night_garden', 'toadstool_ring']) {
+    const w = makeWorld(map);
+    const ride = () => {
+      const s = createState(w, [
+        { team: 0, role: 'glimmer' },
+        { team: 1, role: 'matriarch' },
+        { team: 1, role: 'glimmer' },
+      ] as any);
+      const r = s.players[0];
+      // park the beetle under a branch in the row just over the rider's head
+      const rowOver = Math.floor((FLOOR - 80 * 256 - 1) / TILE);
+      const col = w.map.tiles[rowOver]
+        .split('')
+        .findIndex(
+          (t, c) => t === '=' && w.map.tiles[rowOver][c + 1] === '=' && w.map.tiles[rowOver][c - 1] === '=',
+        );
+      assert.ok(col > 0, `${map}: no branch over the saddle`);
+      s.beetle.x = col * TILE + TILE / 2;
+      r.x = s.beetle.x;
+      r.y = FLOOR;
+      r.vy = 0;
+      r.shield = 0;
+      for (let t = 0; t < 3; t++) step(s, [B.D, 0, 0], w);
+      assert.ok(r.riding, `${map}: did not board`);
+      for (const p of s.players) p.shield = 0;
+      return s;
+    };
+    // a Matriarch climbing from the floor beneath bumps the branch and her upward dive reaches the rider
+    let s = ride();
+    const m = s.players[1];
+    m.x = s.beetle.x;
+    m.y = FLOOR;
+    m.vy = 0;
+    let ev: any[] = [];
+    for (let t = 0; t < 40 && s.players[0].alive; t++)
+      ev.push(...step(s, [0, t < 30 ? B.U : B.U | B.ACT, 0], w));
+    assert.ok(
+      ev.some((e) => e.e === 'dive') && !s.players[0].alive,
+      `${map}: an upward dive from under the branch missed the rider`,
+    );
+    // a Flare at saddle height shoots it from the side, under the branch
+    s = ride();
+    const f = s.players[2];
+    f.form = 'flare';
+    f.x = s.beetle.x + 200 * 256;
+    f.y = FLOOR - 80 * 256;
+    f.vy = 0;
+    f.facing = -1;
+    ev = [];
+    for (let t = 0; t < 60 && s.players[0].alive; t++) {
+      f.y = FLOOR - 80 * 256;
+      f.vy = 0;
+      ev.push(...step(s, [0, 0, t === 0 ? B.ACT : 0], w));
+    }
+    assert.ok(!s.players[0].alive, `${map}: a level shot under the branch did not reach the rider`);
+  }
+});
+
 test('each pod keeps its own clock, restarted by every pick', () => {
   const w = makeWorld();
   const s = createState(w, [

@@ -177,8 +177,17 @@ export function makeWorld(mapOrId: GameMap | string = DEFAULT_MAP, tuning: Tunin
 
 /** stone and mushroom caps block from every side; branches only from above (and flyers' heads from below) */
 export const isSolid = (t: string) => t === '#' || t === '^';
-/** what stops a Flare bolt: anything solid, and branches from either side, so ledges give cover from shots */
-export const stopsBolt = (t: string) => isSolid(t) || t === '=';
+/**
+ * A branch ('=') is a slab this thick along the top of its tile (the art is 16 px tall), not the whole tile: you land
+ * on its top, a flyer bumps its head on its underside, and a bolt only stops when it meets the slab. The rest of the
+ * tile is open air, so a beetle rider just below a low branch can still be reached from the side and from below.
+ */
+export const BRANCH = 16 * FP;
+/** what stops a Flare bolt at (x, y): anything solid, and a branch's slab from either side, so ledges give cover from shots */
+export function stopsBolt(m: GameMap, x: number, y: number): boolean {
+  const t = tileAt(m, fdiv(x, TILE), fdiv(y, TILE));
+  return isSolid(t) || (t === '=' && y - fdiv(y, TILE) * TILE < BRANCH);
+}
 
 export function tileAt(m: GameMap, col: number, row: number): string {
   if (m.wrapY) row = ((row % m.height) + m.height) % m.height;

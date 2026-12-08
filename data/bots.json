@@ -10,10 +10,16 @@
     "objectives": "weights for snuff, harvest, procession, constellation",
     "adaptive": "re-weights objectives by each race's closeness to victory"
   },
+  "skillDoc": {
+    "reactionMs": "how late the bot sees the world (reflexes, dodges, counter-dives)",
+    "aimNoisePx": "aim error on dives, thrusts and shots",
+    "apm": "actions per minute (informational)",
+    "iq": "game sense, 0-1: how well it reads how close an enemy is to scoring and weighs that against its own risk (whether a Matriarch dives in past the rival to stop a moonstone, or holds back on her last wick). Low iq misjudges in both directions."
+  },
   "skillTiers": {
-    "bronze": { "reactionMs": 380, "aimNoisePx": 22, "apm": 110 },
-    "silver": { "reactionMs": 240, "aimNoisePx": 12, "apm": 170 },
-    "gold": { "reactionMs": 140, "aimNoisePx": 5, "apm": 240 }
+    "bronze": { "reactionMs": 380, "aimNoisePx": 22, "apm": 110, "iq": 0.3 },
+    "silver": { "reactionMs": 240, "aimNoisePx": 12, "apm": 170, "iq": 0.6 },
+    "gold": { "reactionMs": 140, "aimNoisePx": 5, "apm": 240, "iq": 0.9 }
   },
   "personalities": [
     {
@@ -150,7 +156,7 @@
       "objectives": { "snuff": 0.25, "harvest": 0.4, "procession": 0.25, "constellation": 0.1 },
       "adaptive": false,
       "roles": ["glimmer", "matriarch"],
-      "skillOverride": { "reactionMs": 520, "aimNoisePx": 34, "apm": 70 }
+      "skillOverride": { "reactionMs": 520, "aimNoisePx": 34, "apm": 70, "iq": 0.1 }
     },
     {
       "id": "chaos",

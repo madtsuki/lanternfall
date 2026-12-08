@@ -18,7 +18,7 @@ import {
 } from '../sim/sim';
 import { AIM } from '../sim/bits';
 import { World, FP, TILE, WIDTH, HEIGHT, wdx, wdy, isSolid, tileAt } from '../sim/world';
-import { options, teamCol } from './options';
+import { options, teamCol, onOptions, type Options } from './options';
 import { hatAnchor } from './cosmetics';
 
 export interface Asset {
@@ -32,6 +32,8 @@ export interface Asset {
   group?: string;
   desc?: string;
   team?: string;
+  palette?: string;
+  base?: string;
 }
 
 const px = (v: number) => v / FP;
@@ -73,6 +75,12 @@ export class Renderer {
   app = new Application();
   private tex = new Map<string, Texture>();
   private meta = new Map<string, Asset>();
+  /** team-coloured art: the classic texture per base id, and each palette's variant asset (loaded on first use) */
+  private classic = new Map<string, Texture>();
+  private variants = new Map<string, Asset>();
+  private variantTex = new Map<string, Texture>();
+  private base = '';
+  private paletteReq = 0;
   private root = new Container();
   private world!: World;
   private moon!: Sprite;
@@ -130,21 +138,68 @@ export class Renderer {
     });
     this.app.canvas.id = 'stage';
     el.appendChild(this.app.canvas);
-    const svgs = assets.filter((a) => a.kind === 'svg' && a.group !== 'maps');
+    this.base = base;
+    for (const a of assets) if (a.palette && a.base) this.variants.set(a.id, a);
+    // classic art for everything, plus the variants for the Team colours option in use; other palettes load when picked
+    const svgs = assets.filter(
+      (a) => a.kind === 'svg' && a.group !== 'maps' && (!a.palette || a.palette === options.palette),
+    );
     let done = 0;
     await Promise.all(
       svgs.map(async (a) => {
-        const t = await Assets.load<Texture>({
-          alias: a.id,
-          src: base + a.path,
-          data: { resolution: a.group === 'characters' || a.group === 'fx' ? 2 : 1 },
-        });
-        this.tex.set(a.id, t);
-        this.meta.set(a.id, a);
+        const t = await this.loadSvg(a);
+        if (a.palette) this.variantTex.set(a.id, t);
+        else {
+          this.tex.set(a.id, t);
+          this.meta.set(a.id, a);
+        }
         onProgress(++done / svgs.length);
       }),
     );
+    for (const a of this.variants.values())
+      if (this.tex.has(a.base!)) this.classic.set(a.base!, this.tex.get(a.base!)!);
+    onOptions((o) => void this.usePalette(o.palette));
     this.app.stage.addChild(this.root);
+  }
+
+  private loadSvg(a: Asset) {
+    return Assets.load<Texture>({
+      alias: a.id,
+      src: this.base + a.path,
+      data: { resolution: a.group === 'characters' || a.group === 'fx' ? 2 : 1 },
+    });
+  }
+
+  /** points every team-coloured id at the given palette's art and swaps it on the sprites already on stage */
+  private async usePalette(pal: Options['palette']) {
+    const req = ++this.paletteReq;
+    const want =
+      pal === 'classic'
+        ? []
+        : [...this.variants.values()].filter((a) => a.palette === pal && !this.variantTex.has(a.id));
+    const loaded = await Promise.all(want.map(async (a) => [a.id, await this.loadSvg(a)] as const));
+    for (const [id, t] of loaded) this.variantTex.set(id, t);
+    if (req !== this.paletteReq) return; // a later pick won
+    const swap = new Map<Texture, Texture>();
+    for (const [base, t0] of this.classic) {
+      const next = (pal !== 'classic' && this.variantTex.get(`${base}@${pal}`)) || t0,
+        cur = this.tex.get(base)!;
+      if (cur !== next) {
+        swap.set(cur, next);
+        this.tex.set(base, next);
+      }
+    }
+    if (!swap.size) return;
+    const walk = (c: Container) => {
+      for (const ch of c.children) {
+        if (ch instanceof Sprite) {
+          const n = swap.get(ch.texture);
+          if (n) ch.texture = n;
+        }
+        walk(ch as Container);
+      }
+    };
+    walk(this.app.stage);
   }
 
   private spr(id: string, scale = 1): Sprite {
