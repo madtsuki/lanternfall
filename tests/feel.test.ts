@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import { B, walkerControl, moveBody, dims } from '../src/sim/sim';
-import { TILE, fp, makeWorld, MAPS } from '../src/sim/world';
+import { TILE, BRANCH, fp, makeWorld, MAPS } from '../src/sim/world';
 
 const w = makeWorld();
 const body = (x: number, y: number) => ({
@@ -76,4 +76,32 @@ test('corner correction: a head that clips a ceiling corner slides past it', () 
       }
   }
   assert.ok(found, 'test map has a usable corner');
+});
+
+test('a flyer that slides sideways under a branch cannot rise through it', () => {
+  // Night Garden row 23 has a branch over cols 20-27: come in from col 18 with the head at every depth in that row
+  const w = makeWorld('night_garden');
+  for (const form of ['matriarch', 'lance'] as const)
+    for (const depth of [1, 8, 15, 16, 20, 30, 39]) {
+      const [hw, h] = dims(form);
+      const b = {
+        x: 18 * TILE + TILE / 2,
+        y: 23 * TILE + fp(depth) + h,
+        vx: 0,
+        vy: 0,
+        onGround: false,
+        drop: 0,
+      };
+      for (let i = 0; i < 40; i++) {
+        b.vx = fp(4.2);
+        b.vy = 0;
+        moveBody(w, b, hw, h, true);
+      }
+      for (let i = 0; i < 30; i++) {
+        b.vx = 0;
+        b.vy = fp(-6.8);
+        moveBody(w, b, hw, h, true);
+      }
+      assert.equal(b.y - h, 23 * TILE + BRANCH, `${form} with its head ${depth} px into the row`);
+    }
 });

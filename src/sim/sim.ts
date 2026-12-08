@@ -7,6 +7,7 @@ import {
   WIDTH,
   TILE,
   FLOOR,
+  BRANCH,
   fp,
   fdiv,
   tileAt,
@@ -21,7 +22,7 @@ import {
   strHash,
 } from './world';
 
-export const SIM_VERSION = '0.26.0';
+export const SIM_VERSION = '0.27.0';
 export { B } from './bits';
 import { B, AIM } from './bits';
 export const TEAM = ['dusk', 'dawn'] as const;
@@ -330,13 +331,18 @@ export function moveBody(w: World, b: Body, hw: number, h: number, ceil = false)
       }
     }
   } else {
-    const nr = fdiv(b.y - h, TILE),
-      or = fdiv(oldY - h, TILE);
-    if (nr < or) {
-      const blocks = (c: number) => {
-        const tt = tileAt(m, c, nr);
-        return isSolid(tt) || (ceil && tt === '=');
-      };
+    const nh = b.y - h,
+      oh = oldY - h;
+    const nr = fdiv(nh, TILE),
+      or = fdiv(oh, TILE);
+    // a branch stops a rising flyer where its head crosses the slab's underside (BRANCH below the tile top), not where
+    // it enters the tile row: a flyer that slid in sideways under a branch, head already inside that row, used to rise
+    // straight through it. sr is the head's row; a head that slid sideways into the slab itself is pushed back under it.
+    const sr = fdiv(oh, TILE),
+      slab = ceil && nh < sr * TILE + BRANCH;
+    if (nr < or || slab) {
+      const blocks = (c: number) =>
+        (nr < or && isSolid(tileAt(m, c, nr))) || (slab && tileAt(m, c, sr) === '=');
       let hitL = false,
         hitR = false,
         any = false;
@@ -362,7 +368,13 @@ export function moveBody(w: World, b: Body, hw: number, h: number, ceil = false)
         }
       }
       if (any) {
-        b.y = (nr + 1) * TILE + h;
+        // stop under whichever surface the head met first (the lower one)
+        let stop = nh;
+        for (let c = c0; c <= c1; c++) {
+          if (nr < or && isSolid(tileAt(m, c, nr))) stop = Math.max(stop, (nr + 1) * TILE);
+          if (slab && tileAt(m, c, sr) === '=') stop = Math.max(stop, sr * TILE + BRANCH);
+        }
+        b.y = stop + h;
         b.vy = 0;
       }
     }
@@ -559,7 +571,7 @@ export function boltClear(w: World, px: number, py: number, ax: number, ay: numb
     x = wrapX(x + vx);
     y += vy;
     if (w.map.wrapY) y = wrapY(y);
-    if (stopsBolt(tileAt(w.map, fdiv(x, TILE), fdiv(y, TILE)))) return false;
+    if (stopsBolt(w.map, x, y)) return false;
   }
   return true;
 }
@@ -992,7 +1004,7 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
     bo.x = wrapX(bo.x + bo.vx);
     bo.y += bo.vy;
     if (w.map.wrapY) bo.y = wrapY(bo.y);
-    let gone = --bo.ttl <= 0 || stopsBolt(tileAt(w.map, fdiv(bo.x, TILE), fdiv(bo.y, TILE)));
+    let gone = --bo.ttl <= 0 || stopsBolt(w.map, bo.x, bo.y);
     if (!gone)
       for (const b of live) {
         if (b.team === bo.team) continue;
