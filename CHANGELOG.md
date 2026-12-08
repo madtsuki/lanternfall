@@ -1,5 +1,11 @@
 # lanternfall
 
+## 0.7.3
+
+### Patch Changes
+
+- [#33](https://github.com/madtsuki/lanternfall/pull/33) [`d200e9e`](https://github.com/madtsuki/lanternfall/commit/d200e9e9cd7e74d8a8f7b37fcdddfb276e3ced00) Thanks [@dillonstreator](https://github.com/dillonstreator)! - Hardening pass: the server no longer goes down on a malformed or oversized message and limits how fast any one connection can use it, phones and screens recover from a dropped connection, shared match logs no longer contain player names, gamepads stay with their player when another one is unplugged, and reporting a problem works from a long press and on screens with no local player.
+
 ## 0.7.2
 
 ### Patch Changes
