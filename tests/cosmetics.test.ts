@@ -33,9 +33,9 @@ describe('wearables', () => {
     assert.equal(resolveHat('tophat'), 'none');
   });
   it('every character pose has a hat spot on its head, above the body and inside the art', () => {
-    const poses = (manifest.assets as { id: string; w?: number; h?: number }[]).filter((a) =>
-      a.id.startsWith('characters.'),
-    );
+    const poses = (manifest.assets as { id: string; w?: number; h?: number }[]).filter(
+      (a) => a.id.startsWith('characters.') && !a.id.includes('@'),
+    ); // palette variants share the classic shapes
     assert.ok(poses.length >= 40);
     for (const a of poses) {
       const h = hatAnchor(a.id),
