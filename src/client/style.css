@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 /* short viewports: landscape phones */
 @custom-variant short (@media (max-height: 520px));
@@ -12,31 +12,75 @@
   --color-seed: #c8ff3c;
   --color-night: #03070c;
   --color-deep: #0b1820;
-  --font-sans: "Nunito Sans", system-ui, sans-serif;
-  --font-display: Fredoka, "Trebuchet MS", sans-serif;
+  --font-sans: 'Nunito Sans', system-ui, sans-serif;
+  --font-display: Fredoka, 'Trebuchet MS', sans-serif;
   --animate-toast: toast 3.2s ease forwards;
   @keyframes toast {
-    0% { opacity: 0; transform: translateY(-4px); }
-    8% { opacity: 1; transform: none; }
-    80% { opacity: 1; }
-    100% { opacity: 0; }
+    0% {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+    8% {
+      opacity: 1;
+      transform: none;
+    }
+    80% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
   }
 }
 
 @layer base {
-  [hidden] { display: none !important; }
+  [hidden] {
+    display: none !important;
+  }
   /* iOS Safari ignores user-scalable=no: this is what stops a double tap from zooming (touch-none utilities still win) */
-  *, *::before, *::after { touch-action: manipulation; }
-  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-  #stage { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
+  *,
+  *::before,
+  *::after {
+    touch-action: manipulation;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  #stage {
+    position: absolute;
+    inset: 0;
+    width: 100% !important;
+    height: 100% !important;
+    display: block;
+  }
+  /* full-screen overlays are native modal <dialog>s (focus trap, inert background and top layer come from the
+     platform): undo the browser's small centred box so the utilities on each one lay it out as before */
+  dialog.overlay {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: inherit;
+  }
+  dialog.overlay::backdrop {
+    background: transparent;
+  }
 }
 
 /* shared pieces used by several screens */
 /* the brand lockup: lantern mark + wordmark; size it with a text-* utility */
 @utility logo {
   @apply flex items-center justify-center gap-[.25em] font-display font-bold leading-none tracking-wide select-none;
-  & img { @apply h-[1.45em] w-auto shrink-0 drop-shadow-[0_0_.35em_#ffe6a355]; }
-  & span { @apply bg-linear-to-r from-[#d6cbff] via-[#fff3cc] to-[#ffc477] bg-clip-text text-transparent [-webkit-text-stroke:0] drop-shadow-[0_.06em_0_#1c1345]; }
+  & img {
+    @apply h-[1.45em] w-auto shrink-0 drop-shadow-[0_0_.35em_#ffe6a355];
+  }
+  & span {
+    @apply bg-linear-to-r from-[#d6cbff] via-[#fff3cc] to-[#ffc477] bg-clip-text text-transparent [-webkit-text-stroke:0] drop-shadow-[0_.06em_0_#1c1345];
+  }
 }
 @utility btn {
   @apply w-full min-h-11 rounded-xl bg-[#1a3340] px-5 py-2.5 font-display text-lg font-semibold text-ink cursor-pointer transition hover:brightness-125 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-seed;
@@ -49,16 +93,38 @@
   & button {
     @apply min-h-9 rounded-lg px-3 py-1.5 text-sm font-bold text-ink cursor-pointer disabled:opacity-35 disabled:cursor-default focus-visible:outline-2 focus-visible:outline-seed;
     /* landscape phones: tighter, so the whole menu and its Play button fit on one screen */
-    @variant short { @apply min-h-7 px-2.5 py-1 text-xs; }
+    @variant short {
+      @apply min-h-7 px-2.5 py-1 text-xs;
+    }
   }
-  & button[aria-pressed="true"] { @apply bg-ink text-deep; }
+  & button[aria-pressed='true'] {
+    @apply bg-ink text-deep;
+  }
   /* the mode picker: five equal tiles (two lines each, so every tile is the same height whatever it says) */
-  &[data-k="mode"] { @apply grid w-full grid-cols-2 min-[440px]:grid-cols-3 sm:grid-cols-5 lg:grid-cols-3 xl:grid-cols-5; }
-  &[data-k="mode"] button { @apply flex min-h-14 flex-col items-center justify-center px-1.5 leading-tight; @variant short { @apply min-h-10; } }
-  &[data-k="mode"] button small { @apply block text-[11px] font-normal opacity-75; @variant short { @apply hidden; } }
-  &[data-k="mode"] button:last-child { @apply max-[439px]:col-span-2; }
-  &[data-k="team"] button[data-v="0"][aria-pressed="true"] { @apply bg-dusk text-[#120a33]; }
-  &[data-k="team"] button[data-v="1"][aria-pressed="true"] { @apply bg-dawn text-[#2a1300]; }
+  &[data-k='mode'] {
+    @apply grid w-full grid-cols-2 min-[440px]:grid-cols-3 sm:grid-cols-5 lg:grid-cols-3 xl:grid-cols-5;
+  }
+  &[data-k='mode'] button {
+    @apply flex min-h-14 flex-col items-center justify-center px-1.5 leading-tight;
+    @variant short {
+      @apply min-h-10;
+    }
+  }
+  &[data-k='mode'] button small {
+    @apply block text-[11px] font-normal opacity-75;
+    @variant short {
+      @apply hidden;
+    }
+  }
+  &[data-k='mode'] button:last-child {
+    @apply max-[439px]:col-span-2;
+  }
+  &[data-k='team'] button[data-v='0'][aria-pressed='true'] {
+    @apply bg-dusk text-[#120a33];
+  }
+  &[data-k='team'] button[data-v='1'][aria-pressed='true'] {
+    @apply bg-dawn text-[#2a1300];
+  }
 }
 @utility panel {
   @apply rounded-2xl border border-white/12 bg-[#08121a]/90 backdrop-blur-md shadow-2xl;
@@ -68,18 +134,42 @@
    the scroller, so wrappers between it and the panel may need `contents` on phones. --dlg-bg is what it covers. */
 @utility dlg-actions {
   @apply sticky bottom-0 z-10 -mx-2 flex flex-col gap-2 bg-linear-to-t from-(--dlg-bg,#08121a) from-70% to-transparent px-2 pt-5 pb-[max(.75rem,env(safe-area-inset-bottom))];
-  &:not(:has(> :not([hidden]))) { @apply hidden; }
+  &:not(:has(> :not([hidden]))) {
+    @apply hidden;
+  }
 }
 
 /* the menu's live preview: the game frame itself, moved into the menu's preview card (src/client/main.ts syncFrame) */
-#frame.in-preview { width: 100% !important; aspect-ratio: 16 / 9 !important; border-radius: 0; box-shadow: none; }
+#frame.in-preview {
+  width: 100% !important;
+  aspect-ratio: 16 / 9 !important;
+  border-radius: 0;
+  box-shadow: none;
+}
 
 /* a tip card on the phone controller (src/pad/main.ts showNote) */
-.note-in { animation: note-in .25s ease-out; }
-@keyframes note-in { from { opacity: 0; transform: translate(-50%, -6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.note-in {
+  animation: note-in 0.25s ease-out;
+}
+@keyframes note-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-toast, .note-in { animation: none; }
+  .animate-toast,
+  .note-in {
+    animation: none;
+  }
 }
 /* Options → Reduce motion (src/client/options.ts) does the same as the OS setting */
-:root.reduce-motion .animate-toast, :root.reduce-motion .note-in { animation: none; }
+:root.reduce-motion .animate-toast,
+:root.reduce-motion .note-in {
+  animation: none;
+}

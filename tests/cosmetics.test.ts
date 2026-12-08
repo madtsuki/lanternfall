@@ -8,7 +8,10 @@ const d = (m: number, day: number) => new Date(2026, m - 1, day);
 describe('wearables', () => {
   it('ids are unique and every hat has a name and icon', () => {
     assert.equal(new Set(WEARABLES.map((w) => w.id)).size, WEARABLES.length);
-    for (const w of WEARABLES) { assert.ok(w.name); assert.ok(w.icon); }
+    for (const w of WEARABLES) {
+      assert.ok(w.name);
+      assert.ok(w.icon);
+    }
   });
   it('Seasonal follows the calendar', () => {
     assert.equal(seasonalHat(d(12, 7)), 'santa');
@@ -30,10 +33,13 @@ describe('wearables', () => {
     assert.equal(resolveHat('tophat'), 'none');
   });
   it('every character pose has a hat spot on its head, above the body and inside the art', () => {
-    const poses = (manifest.assets as { id: string; w?: number; h?: number }[]).filter((a) => a.id.startsWith('characters.'));
+    const poses = (manifest.assets as { id: string; w?: number; h?: number }[]).filter((a) =>
+      a.id.startsWith('characters.'),
+    );
     assert.ok(poses.length >= 40);
     for (const a of poses) {
-      const h = hatAnchor(a.id), big = a.id.includes('.matriarch_');
+      const h = hatAnchor(a.id),
+        big = a.id.includes('.matriarch_');
       assert.ok(h.x > 0 && h.x < a.w! && h.y > 0 && h.y < a.h!, `${a.id} inside the art`);
       // the head sits in the top part of the art: y 18-27 of 64 for fireflies, 31-41 of 96 for the Matriarch
       assert.ok(h.y < (big ? 45 : 26), `${a.id}: hat at y ${h.y.toFixed(1)} is down on the body`);

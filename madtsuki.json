@@ -33,8 +33,16 @@
   "license": "AGPL-3.0-only",
   "links": [
     { "kind": "play", "url": "https://lanternfall.madtsuki.com" },
-    { "kind": "docs", "url": "https://github.com/madtsuki/lanternfall/blob/main/docs/GDD.md", "label": "Game design doc" },
-    { "kind": "docs", "url": "https://github.com/madtsuki/lanternfall#run-with-docker-game--relay-one-port", "label": "Host your own server" },
+    {
+      "kind": "docs",
+      "url": "https://github.com/madtsuki/lanternfall/blob/main/docs/GDD.md",
+      "label": "Game design doc"
+    },
+    {
+      "kind": "docs",
+      "url": "https://github.com/madtsuki/lanternfall#run-with-docker-game--relay-one-port",
+      "label": "Host your own server"
+    },
     { "kind": "changelog", "url": "https://github.com/madtsuki/lanternfall/blob/main/CHANGELOG.md" },
     { "kind": "issues", "url": "https://github.com/madtsuki/lanternfall/issues" },
     { "kind": "download", "url": "https://github.com/madtsuki/lanternfall/releases", "label": "Releases" }
@@ -46,15 +54,57 @@
   },
   "images": [
     { "kind": "og", "src": "assets/og.png", "alt": "Lanternfall", "width": 1200, "height": 630 },
-    { "kind": "gif", "src": "docs/media/gameplay.gif", "alt": "A purple Matriarch dives through the Night Garden while orange Embers fight back over a glowing moonstone", "width": 640, "height": 360 },
-    { "kind": "screenshot", "src": "docs/media/night-garden.jpg", "alt": "The whole Night Garden early in a 4v4 match: Dusk's purple hearth top left, Dawn's orange hearth top right, kilns, moonstones and the Lamp Beetle below", "width": 1920, "height": 1080 },
-    { "kind": "screenshot", "src": "docs/media/ember-fight.jpg", "alt": "Close-up of a fight: an orange Flare Ember bursts into a purple Matriarch beside a moonstone", "width": 1920, "height": 1080 },
-    { "kind": "screenshot", "src": "docs/media/lamp-beetle.jpg", "alt": "A Glimmer rides the Lamp Beetle along the garden floor as the Matriarchs fly overhead", "width": 1920, "height": 1080 },
-    { "kind": "screenshot", "src": "docs/media/hollow-oak-constellation.jpg", "alt": "Hollow Oak: Dawn holds all three moonstones and counts down to a Constellation win", "width": 1920, "height": 1080 },
-    { "kind": "screenshot", "src": "docs/media/firefly-steps.jpg", "alt": "Firefly Steps late in a match, both hearths filling with glowseeds", "width": 1920, "height": 1080 }
+    {
+      "kind": "gif",
+      "src": "docs/media/gameplay.gif",
+      "alt": "A purple Matriarch dives through the Night Garden while orange Embers fight back over a glowing moonstone",
+      "width": 640,
+      "height": 360
+    },
+    {
+      "kind": "screenshot",
+      "src": "docs/media/night-garden.jpg",
+      "alt": "The whole Night Garden early in a 4v4 match: Dusk's purple hearth top left, Dawn's orange hearth top right, kilns, moonstones and the Lamp Beetle below",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "kind": "screenshot",
+      "src": "docs/media/ember-fight.jpg",
+      "alt": "Close-up of a fight: an orange Flare Ember bursts into a purple Matriarch beside a moonstone",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "kind": "screenshot",
+      "src": "docs/media/lamp-beetle.jpg",
+      "alt": "A Glimmer rides the Lamp Beetle along the garden floor as the Matriarchs fly overhead",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "kind": "screenshot",
+      "src": "docs/media/hollow-oak-constellation.jpg",
+      "alt": "Hollow Oak: Dawn holds all three moonstones and counts down to a Constellation win",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "kind": "screenshot",
+      "src": "docs/media/firefly-steps.jpg",
+      "alt": "Firefly Steps late in a match, both hearths filling with glowseeds",
+      "width": 1920,
+      "height": 1080
+    }
   ],
   "videos": [
-    { "kind": "gameplay", "title": "Lanternfall gameplay", "src": "docs/media/gameplay.mp4", "poster": "docs/media/gameplay-poster.jpg", "durationSec": 28 }
+    {
+      "kind": "gameplay",
+      "title": "Lanternfall gameplay",
+      "src": "docs/media/gameplay.mp4",
+      "poster": "docs/media/gameplay-poster.jpg",
+      "durationSec": 28
+    }
   ],
   "colors": {
     "primary": "#7a5cff",
@@ -62,7 +112,5 @@
     "background": "#07101e",
     "foreground": "#efe9d8"
   },
-  "credits": [
-    { "name": "Dillon Streator", "roles": ["Design", "Code"], "github": "dillonstreator" }
-  ]
+  "credits": [{ "name": "Dillon Streator", "roles": ["Design", "Code"], "github": "dillonstreator" }]
 }

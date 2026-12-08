@@ -15,19 +15,24 @@ function claimTicks(seed: number, map: string, ticks: number) {
       const b = m.bots[q.slot];
       if (!b || q.form !== 'matriarch' || !q.alive || !b.intent.startsWith('claim:')) continue;
       const k = m.s.kilns[Number(b.intent.slice(6))];
-      const own = m.w.hearths[q.team], their = m.w.hearths[1 - q.team];
-      if (Math.abs(wdx(k.x, own.x)) < Math.abs(wdx(k.x, their.x))) out.ownHalf++; else out.enemyHalf++;
+      const own = m.w.hearths[q.team],
+        their = m.w.hearths[1 - q.team];
+      if (Math.abs(wdx(k.x, own.x)) < Math.abs(wdx(k.x, their.x))) out.ownHalf++;
+      else out.enemyHalf++;
     }
   }
   return out;
 }
 
 test('bot Matriarchs keep their own half lit and seldom fly over to flip the other half', () => {
-  let own = 0, enemy = 0;
-  for (const map of ['night_garden', 'hollow_oak', 'toadstool_ring']) for (const seed of [1, 2]) {
-    const r = claimTicks(seed, map, 60 * 60);
-    own += r.ownHalf; enemy += r.enemyHalf;
-  }
+  let own = 0,
+    enemy = 0;
+  for (const map of ['night_garden', 'hollow_oak', 'toadstool_ring'])
+    for (const seed of [1, 2]) {
+      const r = claimTicks(seed, map, 60 * 60);
+      own += r.ownHalf;
+      enemy += r.enemyHalf;
+    }
   assert.ok(own > 0, 'never claimed a kiln on her own half');
   assert.ok(enemy < own * 0.5, `claims on the enemy half ${enemy} vs own half ${own}`);
 });

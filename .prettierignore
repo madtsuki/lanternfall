@@ -1,0 +1,11 @@
+dist
+build
+node_modules
+assets
+docs/media
+design
+tests/golden
+data/event-log.sample.*
+package-lock.json
+CHANGELOG.md
+.changeset/*.md

@@ -1,0 +1,117 @@
+# Nightly (AGENTS.md §7, §8): bot tournaments across the roster x every map x each skill tier, a balance report
+# against data/balance-targets.json, and the fuzz run scaled to 10k random-input matches. The reports go to the
+# run's summary and to a `nightly-report` artifact. Balance misses are reported, not failed: tuning changes are a
+# human's call (`npm run cli -- tune sweep` proposes them). A fuzz failure fails the run and names the seed.
+name: nightly
+
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+    inputs:
+      games:
+        description: tournament matches per map and tier
+        default: '12'
+      fuzz_matches:
+        description: fuzz matches in total (split over 4 shards)
+        default: '10000'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  tournament:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [bronze, silver, gold]
+    env:
+      GAMES: ${{ inputs.games || '12' }}
+      TIER: ${{ matrix.tier }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Tournament, every personality on every map (${{ matrix.tier }})
+        run: |
+          mkdir -p report
+          npm run -s cli -- bots tournament --roster all --maps all --size 4 --games "$GAMES" --seed "$GITHUB_RUN_NUMBER" --tiers "$TIER,$TIER" > "report/tournament-roster-$TIER.json"
+      - name: Tournament, the standard line-ups at 5v5 (${{ matrix.tier }})
+        run: npm run -s cli -- bots tournament --maps all --size 5 --games "$GAMES" --seed "$GITHUB_RUN_NUMBER" --tiers "$TIER,$TIER" > "report/tournament-default-$TIER.json"
+      # the full balance report (comeback rate, first blood -> win) and per-match event averages; neither takes a
+      # tier, so they run once, at silver
+      - name: Balance targets and event averages
+        if: matrix.tier == 'silver'
+        run: |
+          npx tsx tools/tune-sweep.ts --games "$GAMES" --maps all --size 4 --seed "$GITHUB_RUN_NUMBER" > report/balance-targets.txt
+          npx tsx tools/stats.ts 30 > report/event-averages.txt
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## Tournament: $TIER"
+            for f in report/*.json; do
+              [ -f "$f" ] || continue
+              echo "### $(basename "$f" .json)"
+              echo '```json'; cat "$f"; echo '```'
+              node -e 'const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); console.log(r.targetMisses.length ? "Balance targets missed: " + r.targetMisses.join("; ") : "Balance targets met (win shares, median length).")' "$f"
+            done
+            for f in report/*.txt; do
+              [ -f "$f" ] || continue
+              echo "### $(basename "$f" .txt)"
+              echo '```'; cat "$f"; echo '```'
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: nightly-report-${{ matrix.tier }}
+          path: report/
+          if-no-files-found: warn
+          retention-days: 30
+
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    env:
+      TOTAL: ${{ inputs.fuzz_matches || '10000' }}
+      SHARD: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      # new seeds every night; a failure prints the match's seed and FUZZ_SEED, which reproduce it locally
+      - name: Fuzz (shard ${{ matrix.shard }} of 4)
+        run: |
+          set -o pipefail
+          export FUZZ_MATCHES=$(( (TOTAL + 3) / 4 ))
+          export FUZZ_SEED=$(( GITHUB_RUN_NUMBER * 100000 + SHARD * 25000 ))
+          echo "FUZZ_MATCHES=$FUZZ_MATCHES FUZZ_SEED=$FUZZ_SEED"
+          npm run -s test:fuzz 2>&1 | tee fuzz.txt
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## Fuzz shard $SHARD"
+            echo '```'; grep -E '^(fuzz:|✔|✖|ℹ (pass|fail))' fuzz.txt || tail -n 40 fuzz.txt; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

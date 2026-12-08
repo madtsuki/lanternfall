@@ -6,7 +6,8 @@
 import type { IceServer, PadView } from './protocol';
 
 /** what travels over the link: the phone's buttons (n: sequence number) or the screen's feedback */
-export type PadMsg = { t: 'p'; b: number; n: number } | { t: 'fb'; d: PadView; buzz?: number; note?: string } | { t: 'hb' };
+export type PadMsg =
+  { t: 'p'; b: number; n: number } | { t: 'fb'; d: PadView; buzz?: number; note?: string } | { t: 'hb' };
 /** `g`: which link of this phone it belongs to, so a late message for a link that was replaced is ignored */
 export type Sig = ({ sdp: RTCSessionDescriptionInit } | { ice: RTCIceCandidateInit | null }) & { g: number };
 
@@ -41,7 +42,9 @@ export class PadInbox {
     this.last.set(pid, n);
     return true;
   }
-  forget(pid: number) { this.last.delete(pid); }
+  forget(pid: number) {
+    this.last.delete(pid);
+  }
 }
 
 /** wait before retry `n` (0-based): 1 s, 2 s, 4 s... capped at RETRY_MAX_MS */
@@ -64,14 +67,29 @@ export class PadLink {
   onClose: () => void = () => {};
 
   /** `offerer`: the phone starts the link; the screen answers. `signal` sends to the other side through the relay. */
-  constructor(offerer: boolean, ice: IceServer[] | undefined, readonly gen: number, private signal: (d: Sig) => void) {
+  constructor(
+    offerer: boolean,
+    ice: IceServer[] | undefined,
+    readonly gen: number,
+    private signal: (d: Sig) => void,
+  ) {
     this.pc = new RTCPeerConnection({ iceServers: ice ?? DEFAULT_ICE });
-    this.pad = this.pc.createDataChannel('pad', { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 });
+    this.pad = this.pc.createDataChannel('pad', {
+      negotiated: true,
+      id: 0,
+      ordered: false,
+      maxRetransmits: 0,
+    });
     this.fb = this.pc.createDataChannel('fb', { negotiated: true, id: 1 });
     for (const ch of [this.pad, this.fb]) {
       ch.onmessage = (e) => {
         this.lastRx = Date.now();
-        let m: PadMsg; try { m = JSON.parse(String(e.data)) as PadMsg; } catch { return; }
+        let m: PadMsg;
+        try {
+          m = JSON.parse(String(e.data)) as PadMsg;
+        } catch {
+          return;
+        }
         if (m.t !== 'hb') this.onMessage(m);
       };
       ch.onclose = () => this.close();
@@ -86,16 +104,33 @@ export class PadLink {
     this.pc.onconnectionstatechange = () => {
       const st = this.pc.connectionState;
       if (st === 'failed' || st === 'closed') this.close();
-      else if (st === 'disconnected') { if (!this.grace) this.grace = setTimeout(() => { if (this.pc.connectionState !== 'connected') this.close(); }, DISCONNECT_GRACE_MS); }
-      else if (st === 'connected') { clearTimeout(this.grace); this.grace = undefined; }
+      else if (st === 'disconnected') {
+        if (!this.grace)
+          this.grace = setTimeout(() => {
+            if (this.pc.connectionState !== 'connected') this.close();
+          }, DISCONNECT_GRACE_MS);
+      } else if (st === 'connected') {
+        clearTimeout(this.grace);
+        this.grace = undefined;
+      }
     };
-    this.timer = setTimeout(() => { if (!this.open) this.close(); }, LINK_TIMEOUT_MS);
-    if (offerer) this.run(async () => { await this.pc.setLocalDescription(); this.signal({ sdp: this.pc.localDescription!.toJSON(), g: gen }); });
+    this.timer = setTimeout(() => {
+      if (!this.open) this.close();
+    }, LINK_TIMEOUT_MS);
+    if (offerer)
+      this.run(async () => {
+        await this.pc.setLocalDescription();
+        this.signal({ sdp: this.pc.localDescription!.toJSON(), g: gen });
+      });
   }
 
-  get open() { return !this.closed && this.pad.readyState === 'open'; }
+  get open() {
+    return !this.closed && this.pad.readyState === 'open';
+  }
   /** open, and heard from lately: trust it alone. Open but quiet: it may be dead, so send through the relay as well. */
-  get healthy() { return this.open && Date.now() - this.lastRx < LINK_STALE_MS; }
+  get healthy() {
+    return this.open && Date.now() - this.lastRx < LINK_STALE_MS;
+  }
 
   /** a signaling message from the other side */
   receive(d: Sig) {
@@ -103,10 +138,14 @@ export class PadLink {
     this.run(async () => {
       if ('sdp' in d && d.sdp) {
         await this.pc.setRemoteDescription(d.sdp);
-        if (d.sdp.type === 'offer') { await this.pc.setLocalDescription(); this.signal({ sdp: this.pc.localDescription!.toJSON(), g: this.gen }); }
+        if (d.sdp.type === 'offer') {
+          await this.pc.setLocalDescription();
+          this.signal({ sdp: this.pc.localDescription!.toJSON(), g: this.gen });
+        }
         for (const c of this.queue.splice(0)) await this.pc.addIceCandidate(c).catch(() => {});
       } else if ('ice' in d && d.ice) {
-        if (this.pc.remoteDescription) await this.pc.addIceCandidate(d.ice).catch(() => {}); else this.queue.push(d.ice);
+        if (this.pc.remoteDescription) await this.pc.addIceCandidate(d.ice).catch(() => {});
+        else this.queue.push(d.ice);
       }
     });
   }
@@ -114,18 +153,32 @@ export class PadLink {
   /** send over the link; false when it is not open (send it through the relay instead) */
   send(m: PadMsg): boolean {
     const ch = m.t === 'p' ? this.pad : this.fb;
-    if (this.closed || ch.readyState !== 'open' || (m.t !== 'fb' && ch.bufferedAmount > MAX_BUFFERED)) return false;
-    try { ch.send(JSON.stringify(m)); return true; } catch { return false; }
+    if (this.closed || ch.readyState !== 'open' || (m.t !== 'fb' && ch.bufferedAmount > MAX_BUFFERED))
+      return false;
+    try {
+      ch.send(JSON.stringify(m));
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   close() {
     if (this.closed) return;
     this.closed = true;
-    clearTimeout(this.timer); clearTimeout(this.grace); clearInterval(this.beat);
-    try { this.pc.close(); } catch { /* already gone */ }
+    clearTimeout(this.timer);
+    clearTimeout(this.grace);
+    clearInterval(this.beat);
+    try {
+      this.pc.close();
+    } catch {
+      /* already gone */
+    }
     this.onClose();
   }
 
   /** signaling steps run one at a time, in order */
-  private run(f: () => Promise<void>) { this.chain = this.chain.then(f).catch(() => this.close()); }
+  private run(f: () => Promise<void>) {
+    this.chain = this.chain.then(f).catch(() => this.close());
+  }
 }

@@ -1,4 +1,5 @@
-# CI on every pull request and on main: typecheck, the tests (golden replays included), a build of
+# CI on every pull request and on main: typecheck, the tests (golden replays, fuzz and perf budgets included), the
+# golden replays again in a real browser (headless Chromium, AGENTS.md §8) with a headless render, a build of
 # the Docker image (not pushed; release.yml publishes it from a version tag), and on PRs a check that
 # the PR carries a changeset (.changeset/README.md).
 name: ci
@@ -30,10 +31,31 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
+      - run: npm run format:check
       - run: npm test
       # a PR that changes the game must say what changed (npm run changeset); others add an empty one
       - if: github.event_name == 'pull_request' && github.head_ref != 'changeset-release/main'
         run: npx changeset status --since=origin/main
+
+  # the same sim in a browser engine: every golden log must reproduce its hashes there too, and the real renderer
+  # must draw one headless (tools/render.ts, what `replay render` and `match observe --format png` use)
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      - run: npx tsx --test tests/tools-render.test.ts
+        env:
+          REQUIRE_BROWSER: 1
 
   image:
     runs-on: ubuntu-latest

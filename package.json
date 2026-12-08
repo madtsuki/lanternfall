@@ -11,14 +11,19 @@
     "preview": "vite preview",
     "assets": "node tools/gen-sfx.mjs && node tools/gen-assets.mjs && node tools/gen-icons.mjs",
     "cli": "tsx tools/cli.ts",
+    "mcp": "tsx tools/mcp.ts",
     "test": "tsx --test tests/*.test.ts",
+    "test:browser": "tsx tools/browser-golden.ts",
+    "test:fuzz": "tsx --test tests/fuzz.test.ts",
     "typecheck": "tsc --noEmit",
     "relay": "tsx apps/server/relay.ts",
     "build:relay": "node tools/build-relay.mjs",
     "start": "node build/relay.js",
     "changeset": "changeset",
     "release:version": "changeset version && npm install --package-lock-only --no-audit --no-fund",
-    "release:tag": "sh scripts/release-tag.sh"
+    "release:tag": "sh scripts/release-tag.sh",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "pixi.js": "^8.23.0",
@@ -27,14 +32,22 @@
   "devDependencies": {
     "@changesets/changelog-github": "^1.0.1",
     "@changesets/cli": "^3.1.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.11",
     "@types/ws": "^8.18.2",
     "esbuild": "^0.28.2",
+    "microdiff": "^1.6.0",
+    "playwright": "^1.65.2",
+    "prettier": "3.10.2",
+    "rate-limiter-flexible": "^11.7.1",
+    "simple-statistics": "^8.0.0",
+    "sirv": "^3.0.2",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
-    "ws": "^8.23.1"
+    "ws": "^8.23.1",
+    "zod": "^4.6.7"
   }
 }

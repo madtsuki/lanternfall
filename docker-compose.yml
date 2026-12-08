@@ -5,7 +5,7 @@ services:
     build: .
     image: lanternfall
     ports:
-      - "${HOST_PORT:-8787}:8787"
+      - '${HOST_PORT:-8787}:8787'
     environment:
       LAN_HOST: ${LAN_HOST:-}
     volumes:
