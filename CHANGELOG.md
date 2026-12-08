@@ -1,5 +1,15 @@
 # lanternfall
 
+## 0.7.4
+
+### Patch Changes
+
+- [#35](https://github.com/madtsuki/lanternfall/pull/35) [`bda996d`](https://github.com/madtsuki/lanternfall/commit/bda996ddae4d4b48e5a0bdd11823b692cde38f5c) Thanks [@dillonstreator](https://github.com/dillonstreator)! - Bots now play smarter at higher difficulty. Matriarchs no longer hover back and forth beside the rival Matriarch while a Glimmer lights a moonstone under them: they judge how close the enemy is to scoring against the risk to their own wicks, and dive in when it's worth it. Gold Matriarchs dive back at a rival who dives at them, and come in from the side away from her. Bronze bots misjudge more often, so the gap between tiers is wider. Glimmers also step back onto their own moonstone when the enemy is flipping it.
+
+- [#35](https://github.com/madtsuki/lanternfall/pull/35) [`0463ef6`](https://github.com/madtsuki/lanternfall/commit/0463ef60e4e35b1b4de6aa650b5f9e7b60fed2b6) Thanks [@dillonstreator](https://github.com/dillonstreator)! - Branches are now thin slabs along the top of their tile, matching the art. Matriarchs and Embers can no longer fly up through a branch after sliding under it sideways, and a beetle rider under a low branch can now be hit by a level Flare bolt or a dive from beside or below (still covered from straight above).
+
+- [#35](https://github.com/madtsuki/lanternfall/pull/35) [`723b169`](https://github.com/madtsuki/lanternfall/commit/723b169b8198d39410d4a4725c8f3ec3c58ccca1) Thanks [@dillonstreator](https://github.com/dillonstreator)! - The Team colours option now recolours the whole picture, not just glows, rings and name tags. Before, fireflies, Matriarchs, kilns, moonstones, hearths, gates, crests and bolts stayed violet and orange whatever palette you picked. Each palette has its own sprites now, and switching palettes mid-match swaps them straight away.
+
 ## 0.7.3
 
 ### Patch Changes
