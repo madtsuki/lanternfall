@@ -1,5 +1,11 @@
 # lanternfall
 
+## 0.8.0
+
+### Minor Changes
+
+- [#37](https://github.com/madtsuki/lanternfall/pull/37) [`fe10c41`](https://github.com/madtsuki/lanternfall/commit/fe10c41b45840df23e42200730a79e961a63db7b) Thanks [@dillonstreator](https://github.com/dillonstreator)! - Five more languages. Every word in the game and on the phone controller now comes from one strings file, so translations can be added without touching code; the game now comes in German, Spanish, Brazilian Portuguese, Russian and Simplified Chinese as well as English. It picks your device's language, and you can change it in Options. These first translations are machine-made and not yet checked by native speakers, so tell us where one reads wrong. Messages from the game server ("No room with that code", "That room is full") follow your language too. Counts read correctly ("1 seed to go", not "1 seeds").
+
 ## 0.7.4
 
 ### Patch Changes
