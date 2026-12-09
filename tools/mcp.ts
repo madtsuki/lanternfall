@@ -318,9 +318,13 @@ server.registerTool(
       size: z.number().int().min(1).max(5).optional(),
       seed: z.number().int().optional(),
       tiers: tiersField,
+      lineup: z
+        .enum(['default', 'human'])
+        .optional()
+        .describe('"human": gold Matriarchs and fight-minded Glimmers, closer to how people play'),
     },
   },
-  async ({ roster, games, maps, size, seed, tiers }) =>
+  async ({ roster, games, maps, size, seed, tiers, lineup }) =>
     textResult(
       tournament({
         games,
@@ -329,6 +333,7 @@ server.registerTool(
         tiers: tiers ? parseTiers(tiers) : undefined,
         maps: parseMaps(maps),
         roster: parseRoster(roster),
+        lineup,
       }),
     ),
 );
@@ -350,6 +355,10 @@ server.registerTool(
       maps: z.string().optional(),
       size: z.number().int().min(1).max(5).optional(),
       seed: z.number().int().optional(),
+      lineup: z
+        .enum(['default', 'human'])
+        .optional()
+        .describe('"human": gold Matriarchs and fight-minded Glimmers, closer to how people play'),
     },
   },
   async (request) => textResult(tuneSweep(request)),

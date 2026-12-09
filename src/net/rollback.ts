@@ -2,7 +2,7 @@
 // is fed S2C 'in' messages. Bots run inside the session on every peer, rewound with the state, so only human
 // inputs travel. The log is written for *confirmed* ticks only, so it is the same log the relay writes.
 // Slots can change hands mid-match (docs/GDD.md §12): a handover names the tick, and every peer applies it there.
-import { World, makeWorld } from '../sim/world';
+import { World, worldFor } from '../sim/world';
 import { State, Ev, createState, step, hashState, cloneState, TEAM } from '../sim/sim';
 import { Bot, BotMem } from '../ai/bot';
 import type { Header, LogLine } from './match';
@@ -88,7 +88,7 @@ export class RollbackSession {
     local: number[],
     opts: SessionOpts,
   ) {
-    this.w = makeWorld(header.map);
+    this.w = worldFor(header.map, header.tune);
     this.s = createState(this.w, header.slots, header.seed);
     this.bots = header.slots.map((sl, i) =>
       sl.kind === 'bot' ? new Bot(i, sl.bot ?? 'opportunist', sl.tier ?? 'silver', header.seed) : null,

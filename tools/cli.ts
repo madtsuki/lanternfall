@@ -16,6 +16,7 @@ import type { World } from '../src/sim/world';
 import { Session, observe, parseInputs, parseMaps, parseMask, parseTiers, parseViewer } from './session';
 import { readLog, replayDiff, replayLoad, replaySeek } from './replay-tools';
 import { parseRoster, tournament, tuneSweep } from './tournament';
+import { parseLineup } from './tune-sweep';
 
 const STATE_DIR = '.lanternfall';
 const DEFAULT_SESSION = path.join(STATE_DIR, 'session.ndjson');
@@ -52,6 +53,7 @@ const TOURNAMENT: OptionSpecs = {
   ...SIZE,
   ...SEED,
   ...TIERS,
+  lineup: { type: 'string', help: 'default, or human: gold Matriarchs and fight-minded Glimmers' },
   verbose: { type: 'boolean', help: 'print a line per match' },
 };
 
@@ -144,6 +146,7 @@ function runTournament(flags: Flags): void {
     tiers: parseTiers(flags.text('tiers')),
     maps: parseMaps(flags.text('maps') ?? flags.text('map')),
     roster: parseRoster(flags.text('roster')),
+    lineup: parseLineup(flags.text('lineup')),
     onGame: flags.has('verbose') ? (line) => console.log(line) : undefined,
   });
   print(result);
@@ -386,6 +389,7 @@ const commands: Record<string, Command> = {
       maps: { type: 'string', help: 'all (default), or map ids joined by commas' },
       size: { type: 'string', help: 'players per team (default 4)' },
       seed: { type: 'string', help: 'first seed (default 300)' },
+      lineup: { type: 'string', help: 'default, or human: gold Matriarchs and fight-minded Glimmers' },
     },
     run(flags) {
       const sets = flags.list('set');
@@ -401,6 +405,7 @@ const commands: Record<string, Command> = {
         size: flags.number('size'),
         seed: flags.number('seed'),
         maps: flags.text('maps'),
+        lineup: parseLineup(flags.text('lineup')),
       });
       console.log(report);
     },

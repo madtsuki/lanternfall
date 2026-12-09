@@ -1,5 +1,5 @@
 // PixiJS renderer. Reads State only (AGENTS.md §3): never writes it.
-import { Application, Assets, Container, Sprite, Graphics, Texture, Text } from 'pixi.js';
+import { Application, Assets, Container, Sprite, Graphics, Rectangle, Texture, Text } from 'pixi.js';
 import {
   State,
   Player,
@@ -73,6 +73,14 @@ interface Feel {
   lift: number;
   flash: number;
 }
+
+/** the tallest hat reaches this far above its brim, in hat units (the bunny ears and party hat: about 21) */
+const HAT_HEIGHT = 23;
+/** clear air between the top of a hat and the marker over this screen's player */
+const MARKER_GAP = 8;
+/** the wardrobe's firefly: drawn this many times the art's size, with this much room above the art for a tall hat */
+const PREVIEW_SCALE = 2;
+const PREVIEW_HEADROOM = 16;
 
 export class Renderer {
   app = new Application();
@@ -1126,28 +1134,11 @@ export class Renderer {
     // hats from the wardrobe (this screen's players): anchored to the head in the art of each pose (src/client/hats
     // below), so they follow its tilt, lift, facing and squash, sized to the head, and kept clear of the cues that sit
     // on a head: an Ember's plume, the Matriarch's crown and a carried seed
-    s.players.forEach((p, i) => {
-      const hat = this.cosmetics[i]?.hat,
-        sp = this.players[i];
-      if (!hat || hat === 'none' || !sp.visible) return;
-      const id = this.pose(p, s),
-        m = this.meta.get(id);
-      if (!m?.pivot) return;
-      const a = hatAnchor(id),
-        lx = (a.x - m.pivot[0]) * sp.scale.x,
-        ly = (a.y - m.pivot[1]) * sp.scale.y;
-      const c = Math.cos(sp.rotation),
-        sn = Math.sin(sp.rotation);
-      const sway = calm ? 0 : Math.max(-0.15, Math.min(0.15, -p.vx / FP / 24));
-      this.hat(
-        g,
-        hat,
-        sp.x + lx * c - ly * sn,
-        sp.y + lx * sn + ly * c,
-        a.k * Math.abs(sp.scale.y),
-        sp.rotation + p.facing * a.r + sway,
-        p.facing,
-      );
+    s.players.forEach((player, slot) => {
+      const place = this.hatPlace(player, slot, s);
+      if (!place) return;
+      const sway = calm ? 0 : Math.max(-0.15, Math.min(0.15, -player.vx / FP / 24));
+      this.hat(g, place.hat, place.x, place.y, place.scale, place.rotation + sway, player.facing);
     });
     // team emblems ride on each firefly's back: moon for Dusk, sun for Dawn
     s.players.forEach((p, i) => {
@@ -1191,7 +1182,11 @@ export class Renderer {
       const sp = this.players[i],
         p = s.players[i];
       if (!sp?.visible) continue;
-      const top = sp.y - px(dims(p.form)[1]) - 26 - (calm ? 0 : Math.abs(Math.sin(s.tick / 12)) * 6);
+      const bob = calm ? 0 : Math.abs(Math.sin(s.tick / 12)) * 6;
+      // the marker floats over the head, and over the hat when there is one, so it never covers the hat
+      const place = this.hatPlace(p, i, s);
+      const overHat = place ? place.y - HAT_HEIGHT * place.scale - MARKER_GAP : Infinity;
+      const top = Math.min(sp.y - px(dims(p.form)[1]) - 26, overHat) - bob;
       g.poly([sp.x - 11, top - 14, sp.x + 11, top - 14, sp.x, top])
         .fill({ color: teamCol(p.team) })
         .stroke({ width: 3, color: 0xffffff });
@@ -1359,6 +1354,70 @@ export class Renderer {
     arr.forEach((s, i) => {
       s.visible = i < n;
     });
+  }
+
+  /**
+   * Where slot `slot`'s hat sits this frame: its brim's centre on screen, its scale and its rotation (without the
+   * sway of running). Null when the firefly wears none, is not drawn, or its pose has no pivot.
+   */
+  private hatPlace(
+    player: Player,
+    slot: number,
+    s: State,
+  ): { hat: string; x: number; y: number; scale: number; rotation: number } | null {
+    const hat = this.cosmetics[slot]?.hat;
+    const sprite = this.players[slot];
+    if (!hat || hat === 'none' || !sprite?.visible) return null;
+    const id = this.pose(player, s);
+    const pivot = this.meta.get(id)?.pivot;
+    if (!pivot) return null;
+    const anchor = hatAnchor(id);
+    const localX = (anchor.x - pivot[0]) * sprite.scale.x;
+    const localY = (anchor.y - pivot[1]) * sprite.scale.y;
+    const cos = Math.cos(sprite.rotation);
+    const sin = Math.sin(sprite.rotation);
+    return {
+      hat,
+      x: sprite.x + localX * cos - localY * sin,
+      y: sprite.y + localX * sin + localY * cos,
+      scale: anchor.k * Math.abs(sprite.scale.y),
+      rotation: sprite.rotation + player.facing * anchor.r,
+    };
+  }
+
+  /**
+   * A standing firefly of `team` and `role` wearing `hat`, as a PNG data URL for the wardrobe: the same art and
+   * the same hat drawing as in a match. '' until the character art has loaded.
+   */
+  hatPreview(hat: string, team: number, role: 'glimmer' | 'matriarch'): string {
+    const id = `characters.${TEAM[team]}.${role}_idle`;
+    const art = this.meta.get(id);
+    if (!this.tex.has(id) || !art?.pivot || !art.w || !art.h) return '';
+    const figure = new Container();
+    const sprite = this.spr(id, PREVIEW_SCALE);
+    // the sprite's anchor is its pivot, so this puts the art's top-left corner under the room kept for a tall hat
+    sprite.position.set(art.pivot[0] * PREVIEW_SCALE, PREVIEW_HEADROOM + art.pivot[1] * PREVIEW_SCALE);
+    figure.addChild(sprite);
+    if (hat !== 'none') {
+      const anchor = hatAnchor(id);
+      const drawing = new Graphics();
+      this.hat(
+        drawing,
+        hat,
+        sprite.x + (anchor.x - art.pivot[0]) * PREVIEW_SCALE,
+        sprite.y + (anchor.y - art.pivot[1]) * PREVIEW_SCALE,
+        anchor.k * PREVIEW_SCALE,
+        anchor.r,
+      );
+      figure.addChild(drawing);
+    }
+    const canvas = this.app.renderer.extract.canvas({
+      target: figure,
+      frame: new Rectangle(0, 0, art.w * PREVIEW_SCALE, PREVIEW_HEADROOM + art.h * PREVIEW_SCALE),
+      resolution: 2,
+    });
+    figure.destroy({ children: true });
+    return canvas.toDataURL?.() ?? '';
   }
 
   private pose(p: Player, s: State): string {

@@ -481,6 +481,33 @@ test('PadInbox keeps only the newest button state from each phone', async () => 
   assert.ok(box.accept(undefined, undefined) && box.accept(5, undefined), 'unnumbered messages pass');
 });
 
+test("a room's Advanced rules: any member sets them, the relay cleans them, and the match header carries them", async () => {
+  const host = new NetClient(url);
+  const guest = new NetClient(url);
+  host.create('Ada', 2);
+  await until(() => !!host.room);
+  guest.join(host.room!.code, 'Bo');
+  await until(() => !!guest.room);
+  assert.equal(host.room!.tune, undefined, 'a new room starts on the shipped rules');
+  // an unknown key and a value far outside its range: dropped and clamped
+  guest.tune({ 'matriarch.wicks': 500, 'glimmer.run': 99, 'beetle.speed': 0.4 });
+  const wanted = { 'matriarch.wicks': 12, 'beetle.speed': 0.4 };
+  await until(() => !!host.room!.tune);
+  assert.deepEqual(host.room!.tune, wanted);
+  host.start();
+  await until(() => !!host.session && !!guest.session);
+  assert.deepEqual(host.session!.header.tune, wanted);
+  assert.equal(host.session!.w.tuningHash, host.session!.header.tuningHash);
+  assert.equal(guest.session!.w.tun.wicks, 12);
+  // mid-match the rules are locked
+  host.tune({});
+  host.claim(0);
+  await until(() => host.room!.slots[0].mine === true);
+  assert.deepEqual(host.room!.tune, wanted);
+  host.close();
+  guest.close();
+});
+
 test('hosting again keeps the last room code if it is free, and gets a new one if it is taken', async () => {
   const a = new NetClient(url);
   a.create('Ada', 2);

@@ -3,6 +3,7 @@
 // The same class serves displays (which run the match) and phones (which only send buttons).
 import { RollbackSession } from './rollback';
 import type { C2S, S2C, PadView, Kind, ErrCode } from './protocol';
+import type { TuneOverrides } from '../sim/world';
 
 export type RoomMsg = Extract<S2C, { t: 'room' }>;
 
@@ -93,6 +94,10 @@ export class NetClient {
   }
   map(map: string) {
     this.send({ t: 'map', map });
+  }
+  /** the room's Advanced rules for its next match: tuning overrides by key */
+  tune(tune: TuneOverrides) {
+    this.send({ t: 'tune', tune });
   }
   /** between matches: swap the two teams, or shuffle every player into a random slot */
   arrange(how: 'swap' | 'shuffle') {

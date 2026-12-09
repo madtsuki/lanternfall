@@ -7,7 +7,7 @@ import { TEAM } from '../src/sim/sim';
 import { DEFAULT_MAP, MAPS } from '../src/sim/world';
 import type { Tier } from '../src/ai/bot';
 import { BOT_ROLES, ROSTER } from './session';
-import { formatSweep, runSweep, type SweepOptions } from './tune-sweep';
+import { formatSweep, humanLikeLineup, runSweep, type LineupKind, type SweepOptions } from './tune-sweep';
 
 export interface TournamentOptions {
   /** matches per map */
@@ -18,6 +18,8 @@ export interface TournamentOptions {
   maps?: string[];
   /** personality ids to draw line-ups from; without it each seed's usual line-up plays */
   roster?: string[];
+  /** "human": the human-like line-up (tools/tune-sweep.ts) in place of each seed's usual one; a roster wins */
+  lineup?: LineupKind;
   maxTicks?: number;
   /** called with one line per finished match */
   onGame?: (line: string) => void;
@@ -114,9 +116,12 @@ export function tournament(options: TournamentOptions = {}) {
     perMap[map] = {};
     for (let game = 0; game < games; game++) {
       const seed = firstSeed + game;
-      const slots = options.roster
-        ? rosterLineup(seed, game, size, tiers, options.roster)
-        : lineup(seed, size, [], tiers);
+      let slots = lineup(seed, size, [], tiers);
+      if (options.roster) {
+        slots = rosterLineup(seed, game, size, tiers, options.roster);
+      } else if (options.lineup === 'human') {
+        slots = humanLikeLineup(seed, game, size);
+      }
       const match = Match.create(seed, slots, 'node', map);
       while (match.s.winner < 0 && match.s.tick < maxTicks) {
         match.tick();
@@ -155,7 +160,7 @@ export function tournament(options: TournamentOptions = {}) {
     size,
     tiers,
     maps,
-    roster: options.roster ?? 'default',
+    roster: options.roster ?? (options.lineup === 'human' ? 'human-like' : 'default'),
     winShare: Object.fromEntries(
       Object.entries(winsBy).map(([winBy, count]) => [winBy, Number((count / matches).toFixed(2))]),
     ),
@@ -184,6 +189,7 @@ export interface TuneSweepRequest {
   size?: number;
   seed?: number;
   maps?: string;
+  lineup?: LineupKind;
 }
 
 const MAX_RANGE_VALUES = 200;
@@ -237,6 +243,7 @@ export function tuneSweep(request: TuneSweepRequest): string {
     size: request.size ?? 4,
     seed: request.seed ?? 300,
     maps: mapNames === 'all' ? Object.keys(MAPS) : mapNames.split(','),
+    lineup: request.lineup,
   };
   const results = runSweep(options);
   const report = results.map((result) => formatSweep(result, options));

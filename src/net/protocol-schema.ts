@@ -84,6 +84,9 @@ export const c2sSchema = z.discriminatedUnion('t', [
   z.object({ t: z.literal('size'), size: z.number() }),
   // pick the room's map (before the match starts)
   z.object({ t: z.literal('map'), map: z.string() }),
+  // the room's Advanced rules (before the match starts): tuning overrides by key; the relay keeps only known knobs,
+  // each inside its range (cleanOverrides)
+  z.object({ t: z.literal('tune'), tune: z.record(z.string().max(48), z.number()) }),
   // between matches: swap the two teams, or shuffle every player
   z.object({ t: z.literal('arrange'), how: z.enum(['swap', 'shuffle']) }),
   z.object({ t: z.literal('start') }),
