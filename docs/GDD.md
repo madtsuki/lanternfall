@@ -167,6 +167,12 @@ Options (main menu and pause; `src/client/options.ts`, saved per device, never i
 - **Instant replay and clips**: the end screen replays the match from its log with a caption, and **Save clip** records it (picture and sound) to a video file in the browser.
 - **Joining from a phone**: the TV shows its QR code in a corner while an online match has bot slots; a scanned code skips the room-code step, and a phone that joins is seated on the team with fewer people. Errors are plain language ("That room has closed", "This screen is on an older version: reload it").
 
+## 9d. Languages
+
+Every string a player reads is in `data/strings/en.json`, looked up by key through i18next (`src/client/i18n.ts`); code and markup hold keys, and `npm run typecheck` rejects a key the file lacks. The pages' elements name their key (`data-i18n`, `data-i18n-html`, `data-i18n-attr`) and keep the English inline, so the first paint and crawlers have text; `tests/i18n.test.ts` holds the two in step and fails on text with no key. The language is a setting of the device, never part of a match or its log: `?lang=`, then the player's choice (Options), then the device's languages, then English. The relay names a refusal with a code (`err.<code>`) and each client says it in its own language. English is the source; German, Spanish, Brazilian Portuguese, Russian and Simplified Chinese ship as machine translations that no native speaker has reviewed yet (`data/strings/locales.json` lists them). Two generated test languages find untranslated text and layouts that clip: `?lang=en-XA` (accented, longer) and `?lang=ar-XB` (right-to-left). How to add text or a language, the glossary and what is never translated: `data/strings/README.md`.
+
+Known gaps: a tip sent from a screen to a phone arrives in the screen's language; the web manifest and store text are English; the fonts cover Latin (and Cyrillic in body text), other scripts fall back to the system's; the test language shows long words overflowing the menu's win-condition tiles.
+
 ## 10. Milestones
 
 1. Sim core + headless CLI + ASCII observe + 2 bots (Forager, Harrier). Golden replay in CI.

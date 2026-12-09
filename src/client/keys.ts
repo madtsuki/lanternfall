@@ -1,15 +1,17 @@
 // Keyboard bindings: remappable per keyboard player, saved on this device (never part of a match or its log).
 // Solo play listens to both keyboard players' keys plus Z / X, so one player can use either hand.
 import { B } from '../sim/bits';
+import { t, tKey, onLocale } from './i18n';
 
+/** each action's name is a string key: `control.<action>` (data/strings) */
 export const ACTIONS = [
-  ['left', 'Left', B.L],
-  ['right', 'Right', B.R],
-  ['up', 'Up', B.U],
-  ['down', 'Down', B.D],
-  ['jump', 'Jump / flap', B.JUMP],
-  ['act', 'Action', B.ACT],
-  ['ping', 'Ping Matriarch', B.PING],
+  ['left', B.L],
+  ['right', B.R],
+  ['up', B.U],
+  ['down', B.D],
+  ['jump', B.JUMP],
+  ['act', B.ACT],
+  ['ping', B.PING],
 ] as const;
 export type Action = (typeof ACTIONS)[number][0];
 export type Binds = Record<Action, string[]>;
@@ -57,7 +59,7 @@ export const maps = { kb1: {} as KeyMap, kb2: {} as KeyMap, solo: {} as KeyMap }
 function rebuild() {
   const mk = (b: Binds) => {
     const m: KeyMap = {};
-    for (const [a, , bit] of ACTIONS) for (const k of b[a]) m[k] = (m[k] ?? 0) | bit;
+    for (const [a, bit] of ACTIONS) for (const k of b[a]) m[k] = (m[k] ?? 0) | bit;
     return m;
   };
   maps.kb1 = mk(binds[0]);
@@ -90,54 +92,54 @@ function save() {
 
 /** "KeyA" -> "A", "ArrowLeft" -> "←" */
 export function keyName(code: string): string {
-  const named: Record<string, string> = {
+  const symbols: Record<string, string> = {
     ArrowLeft: '←',
     ArrowRight: '→',
     ArrowUp: '↑',
     ArrowDown: '↓',
-    Space: 'Space',
-    Enter: 'Enter',
-    ShiftRight: 'Right Shift',
-    ShiftLeft: 'Left Shift',
     Period: '.',
     Slash: '/',
     Quote: "'",
     Comma: ',',
     Semicolon: ';',
-    ControlLeft: 'Left Ctrl',
-    ControlRight: 'Right Ctrl',
-    AltLeft: 'Left Alt',
-    AltRight: 'Right Alt',
-    Backspace: 'Backspace',
-    Tab: 'Tab',
   };
-  if (named[code]) return named[code];
+  if (symbols[code]) return symbols[code];
+  // keys with a word on them (Space, Right Shift): `key.<code>` in data/strings
+  const named = tKey(`key.${code}`, undefined, '');
+  if (named) return named;
   if (code.startsWith('Key')) return code.slice(3);
   if (code.startsWith('Digit')) return code.slice(5);
-  if (code.startsWith('Numpad')) return `Num ${code.slice(6)}`;
+  if (code.startsWith('Numpad')) return t('key.numpad', { key: code.slice(6) });
   return code;
 }
 
 /** the remapping table, built into `el`: click a key, press the new one (Esc cancels) */
 export function mountKeys(el: HTMLElement) {
   const draw = () => {
+    const cell = (who: 0 | 1, action: Action) =>
+      `<td><button type="button" class="key-btn min-h-8 w-full rounded-lg border border-white/15 bg-deep px-2 text-ink hover:bg-white/5" data-who="${who}" data-a="${action}">${binds[who][action].map(keyName).join(' / ') || '—'}</button></td>`;
+    const rows = ACTIONS.map(
+      ([action]) =>
+        `<tr><th scope="row">${t(`control.${action}`)}</th>${cell(0, action)}${cell(1, action)}</tr>`,
+    );
     el.innerHTML = `<table class="w-full border-collapse text-sm [&_td]:py-0.5 [&_th]:py-1 [&_th]:text-left [&_th]:font-normal [&_th]:text-mute">
-      <tr><th>Keyboard</th><th>Player 1 (solo too)</th><th>Player 2</th></tr>
-      ${ACTIONS.map(([a, label]) => `<tr><th scope="row">${label}</th>${[0, 1].map((who) => `<td><button type="button" class="key-btn min-h-8 w-full rounded-lg border border-white/15 bg-deep px-2 text-ink hover:bg-white/5" data-who="${who}" data-a="${a}">${binds[who as 0 | 1][a].map(keyName).join(' / ') || '—'}</button></td>`).join('')}</tr>`).join('')}
+      <tr><th>${t('keys.header')}</th><th>${t('keys.p1')}</th><th>${t('rules.row.p2')}</th></tr>
+      ${rows.join('')}
     </table>
-    <button type="button" class="btn mt-2 min-h-8 py-1 text-sm" data-reset>Reset keys</button>`;
+    <button type="button" class="btn mt-2 min-h-8 py-1 text-sm" data-reset>${t('keys.reset')}</button>`;
   };
   draw();
+  onLocale(draw);
   el.addEventListener('click', (e) => {
-    const t = e.target as HTMLElement;
-    if (t.closest('[data-reset]')) {
+    const target = e.target as HTMLElement;
+    if (target.closest('[data-reset]')) {
       resetBinds();
       draw();
       return;
     }
-    const b = t.closest<HTMLButtonElement>('.key-btn');
+    const b = target.closest<HTMLButtonElement>('.key-btn');
     if (!b) return;
-    b.textContent = 'Press a key…';
+    b.textContent = t('keys.press');
     const onKey = (k: KeyboardEvent) => {
       k.preventDefault();
       k.stopImmediatePropagation();

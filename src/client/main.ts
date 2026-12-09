@@ -7,7 +7,9 @@ import { Sfx } from './audio';
 import { options, mountOptions, setOption, mergeSaved } from './options';
 import { mountKeys } from './keys';
 import { FirstNight } from './firstnight';
-import { WEARABLES, SEASONAL, resolveHat, wearable } from './cosmetics';
+import { WEARABLES, SEASONAL, resolveHat, hatName, hatNote, hatGroupName } from './cosmetics';
+import { t, tKey, tList, onLocale } from './i18n';
+import { startLocale, setPageVars, mountLanguage } from './locale';
 import { parseLog, Replayer } from '../net/replay';
 import { awards } from './awards';
 import { Match, lineup, SlotSpec, simBuild } from '../net/match';
@@ -41,7 +43,7 @@ import { BUILD_LABEL, GIT_COMMIT } from '../version';
 const BASE = import.meta.env.BASE_URL;
 for (const el of document.querySelectorAll<HTMLElement>('.build-label')) {
   el.textContent = `v${BUILD_LABEL}`;
-  el.title = `commit ${GIT_COMMIT}`;
+  el.title = `commit ${GIT_COMMIT}`; // i18n-exempt: a build id for bug reports, the same in every language
 }
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 /** on-screen buttons only while a human is playing, never over menus */
@@ -258,8 +260,10 @@ async function boot() {
   await ren.init($('#stageHost'), manifest.assets, BASE, (f) => {
     $('#loadBar').style.width = `${Math.round(f * 100)}%`;
   });
+  await startLocale();
   $('#loading').hidden = true;
   bindMenu();
+  onLocale(redrawText);
   startAttract();
   showMenu();
   if (new URLSearchParams(location.search).get('room')) openLobby(); // invite link
@@ -386,6 +390,7 @@ function bindMenu() {
     .querySelectorAll<HTMLButtonElement>('[data-act]')
     .forEach((b) => b.addEventListener('click', () => act(b.dataset.act!, b)));
   mountOptions($('#optionsForm'));
+  mountLanguage($('#optionsForm'));
   mountKeys($('#keysForm'));
   $('#wardrobe').addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-hat]');
@@ -439,7 +444,7 @@ function bindMenu() {
     if (code === 'F8' && match && !attract) openReport();
     if (watchingBots() && !attract && ['Digit1', 'Digit2', 'Digit3'].includes(code)) {
       speed = [1, 2, 4][Number(code.slice(5)) - 1];
-      toast(`Speed ×${speed}`);
+      toast(t('toast.speed', { speed }));
     }
     if (
       (code === 'Enter' || code === 'Space') &&
@@ -450,7 +455,7 @@ function bindMenu() {
   };
   input.onPadLost = (k) => {
     if (!match || attract || endShown || !locals.some((l) => l.devs.includes(`pad${k}` as Device))) return;
-    toast(`Gamepad ${k + 1} disconnected: plug it back in to carry on`);
+    toast(t('toast.padLost', { n: k + 1 }));
     if (!isOnline() && !paused) pause(); // an online match can't wait; its player stands still until the gamepad is back
   };
   // long press on the playfield (touch): report a problem (AGENTS.md §6). The on-screen buttons sit outside the
@@ -540,35 +545,33 @@ function syncMenu() {
   });
   $('#mapRandom').setAttribute('aria-pressed', String(random));
   const shown = random ? (match?.header.map ?? MAP_IDS[0]) : settings.map;
-  $('#mapTitle').textContent = room
-    ? 'Rooms pick a map in the lobby'
-    : random
-      ? `Random map`
-      : (MAPS[shown]?.name ?? shown);
-  $('#mapBlurb').textContent = room
-    ? ''
-    : random
-      ? `A new map every match · showing ${MAPS[shown]?.name ?? shown}`
-      : (MAP_BLURB[shown] ?? '');
-  $('#play').textContent = watch
-    ? 'Watch'
-    : settings.mode === 'couch'
-      ? 'Play versus'
-      : settings.mode === 'coop'
-        ? 'Play co-op'
-        : room
-          ? 'Host or join a room'
-          : 'Play';
+  $('#mapTitle').textContent = mapTitle(room, random, shown);
+  $('#mapBlurb').textContent = mapBlurb(room, random, shown);
+  $('#play').textContent = t(PLAY_LABEL[settings.mode]);
   onlineUi(room);
 }
+/** a map's name in the player's language (`map.<id>.name` in data/strings), else the name its file gives */
+const mapName = (id: string) => tKey(`map.${id}.name`, undefined, MAPS[id]?.name ?? id);
+/** the heading over the map picker */
+function mapTitle(room: boolean, random: boolean, shown: string): string {
+  if (room) return t('menu.map.room');
+  if (random) return t('menu.map.randomTitle');
+  return mapName(shown);
+}
 /** one line on what makes each map itself, under its name in the menu */
-const MAP_BLURB: Record<string, string> = {
-  night_garden: 'The open sky: no walls, and the screen edge is a lane',
-  hollow_oak: 'Three lanes: cross the trunk at the top or the floor',
-  firefly_steps: 'Staggered walls up to a moonstone tower',
-  rootfall: 'Drop down the well; roots roof the beetle lane',
-  toadstool_ring: 'Bounce over the centre wall on mushrooms',
-};
+function mapBlurb(room: boolean, random: boolean, shown: string): string {
+  if (room) return '';
+  if (random) return t('menu.map.randomBlurb', { map: mapName(shown) });
+  return tKey(`map.${shown}.blurb`, undefined, '');
+}
+/** what the big button says in each mode */
+const PLAY_LABEL = {
+  solo: 'play.default',
+  couch: 'play.couch',
+  coop: 'play.coop',
+  room: 'play.room',
+  watch: 'play.watch',
+} as const satisfies Record<Mode, string>;
 /** while the menu is open the game frame sits in its preview card (smaller, beside the setup); otherwise full screen */
 function syncFrame() {
   const f = $('#frame'),
@@ -599,23 +602,23 @@ function syncFirstNight() {
     b = $('#firstNight');
   b.classList.toggle('btn-primary', !done);
   $('#play').classList.toggle('btn-primary', done);
-  b.innerHTML = `First Night<small class="block font-sans text-xs font-normal opacity-80 short:hidden">${done ? 'Replay the guided match' : 'New here? A guided first match'}</small>`;
+  b.innerHTML = `${t('firstNight.name')}<small class="block font-sans text-xs font-normal opacity-80 short:hidden">${done ? t('menu.firstNight.again') : t('menu.firstNight.new')}</small>`;
 }
 /** the wardrobe: every hat, free to wear, on shelves by season; Seasonal says what it wears today */
 function renderWardrobe() {
-  const today = wearable(resolveHat(SEASONAL))!;
+  const today = resolveHat(SEASONAL);
   const btn = (id: string, icon: string, name: string, sub: string) =>
     `<button type="button" data-hat="${id}" aria-pressed="${options.hat === id}" class="flex min-h-14 items-center gap-2 rounded-xl border border-white/12 bg-deep px-2.5 py-1.5 text-left text-sm font-bold leading-tight text-ink hover:bg-white/5 aria-pressed:border-seed aria-pressed:bg-seed/15 focus-visible:outline-2 focus-visible:outline-seed"><span class="w-6 shrink-0 text-center text-xl" aria-hidden="true">${icon}</span><span class="min-w-0">${name}<small class="block truncate text-[11px] font-normal text-mute">${sub}</small></span></button>`;
   const groups = [...new Set(WEARABLES.map((w) => w.group))];
   $('#wardrobe').innerHTML =
-    `<div class="grid grid-cols-2 gap-2 sm:grid-cols-3">${btn(SEASONAL, '📅', 'Seasonal', today.id === 'none' ? 'Nothing today' : `Today: ${today.name}`)}</div>` +
+    `<div class="grid grid-cols-2 gap-2 sm:grid-cols-3">${btn(SEASONAL, '📅', t('wardrobe.seasonal'), today === 'none' ? t('wardrobe.nothingToday') : t('wardrobe.today', { hat: hatName(today) }))}</div>` +
     groups
       .map(
         (g) =>
-          `<h3 class="m-0 mt-1 text-xs font-bold tracking-wider text-mute uppercase">${g}</h3><div class="grid grid-cols-2 gap-2 sm:grid-cols-3">${WEARABLES.filter(
+          `<h3 class="m-0 mt-1 text-xs font-bold tracking-wider text-mute uppercase">${hatGroupName(g)}</h3><div class="grid grid-cols-2 gap-2 sm:grid-cols-3">${WEARABLES.filter(
             (w) => w.group === g,
           )
-            .map((w) => btn(w.id, w.icon, w.name, w.note ?? ''))
+            .map((w) => btn(w.id, w.icon, hatName(w.id), hatNote(w.id)))
             .join('')}</div>`,
       )
       .join('');
@@ -631,6 +634,18 @@ const hats = (n: number) => {
     return hat ? { hat, trail: 0 } : null;
   });
 };
+/** the language changed: build again everything whose text is made in code (the page's own text follows by itself) */
+function redrawText() {
+  mountOptions($('#optionsForm'));
+  mountLanguage($('#optionsForm'));
+  syncFirstNight();
+  renderWardrobe();
+  syncMenu();
+  resetButtons();
+  guide?.render();
+  if (net?.room && !$('#lobby').hidden) renderRoom();
+  hudKey = '';
+}
 function showMenu() {
   syncFirstNight();
   renderWardrobe();
@@ -645,7 +660,7 @@ function showMenu() {
 
 function act(a: string, btn?: HTMLButtonElement) {
   if (rejoin && (a === 'restart' || a === 'roomOpen' || a === 'resumeMatch' || a === 'netStart')) {
-    toast('Reconnecting to the room…');
+    toast(t('toast.reconnecting'));
     return;
   }
   if (a === 'resume') {
@@ -662,7 +677,7 @@ function act(a: string, btn?: HTMLButtonElement) {
       rematchWanted = true;
       startAttract(net.room?.map);
       openLobby();
-      netMsg('Starting the rematch…');
+      netMsg(t('net.rematchStarting'));
       tryRematch();
     } else startMatch(lastKind);
   }
@@ -720,7 +735,7 @@ function act(a: string, btn?: HTMLButtonElement) {
     const code = $<HTMLInputElement>('#netCode').value.trim().toUpperCase();
     if (!n) return;
     if (code.length !== 4) {
-      netMsg('Room codes are 4 letters.');
+      netMsg(t('net.codeLength'));
       return;
     }
     // a phone joins as a controller unless asked to be a screen of its own
@@ -734,7 +749,7 @@ function act(a: string, btn?: HTMLButtonElement) {
   }
   if (a === 'addPlayer') {
     const r = net?.room;
-    seatName = `Player ${(r ? r.slots.filter((x) => x.mine && !x.phone).length : 0) + 1}`;
+    seatName = t('room.playerN', { n: (r ? r.slots.filter((x) => x.mine && !x.phone).length : 0) + 1 });
     renderRoom();
   }
   if (a === 'watchOnly' && net?.room) {
@@ -750,9 +765,9 @@ function act(a: string, btn?: HTMLButtonElement) {
     const link = invite.toString();
     copyText(link).then(
       () => {
-        if (btn) btn.textContent = 'Link copied';
+        if (btn) btn.textContent = t('lobby.inviteCopied');
       },
-      () => netMsg(`Share this link: ${link}`),
+      () => netMsg(t('net.shareLink', { link })),
     );
   }
   if (a === 'lobbyBack') {
@@ -764,10 +779,10 @@ function act(a: string, btn?: HTMLButtonElement) {
   if (a === 'copy' && match) {
     copyText(match.ndjson()).then(
       () => {
-        if (btn) btn.textContent = 'Copied';
+        if (btn) btn.textContent = t('log.copied');
       },
       () => {
-        if (btn) btn.textContent = 'Copy blocked here: use Download';
+        if (btn) btn.textContent = t('log.copyBlocked');
       },
     );
   }
@@ -791,7 +806,7 @@ function pause() {
 function resetButtons() {
   document
     .querySelectorAll<HTMLButtonElement>('[data-act=copy]')
-    .forEach((b) => (b.textContent = 'Copy match log'));
+    .forEach((b) => (b.textContent = t('log.copy')));
 }
 
 // ------------------------------------------------------------------ matches
@@ -1030,16 +1045,16 @@ function advance(now: number) {
   if (isOnline() && countdown === 0 && session().behind() > 30) {
     if (!catching) {
       catching = true;
-      banner('Catching up…');
+      banner(t('banner.catchingUp'));
     }
     const t0 = performance.now();
     while (session().behind() > 0 && performance.now() - t0 < 30) tick();
   } else if (catching && isOnline() && session().behind() === 0) {
     catching = false;
     banner('');
-    if (rejoined) toast('Reconnected.');
-    else if ($('#lobby').hidden) toast('Caught up. Pause, then Room: change slot to take over a bot.');
-    else netMsg('Caught up with the match. Tap a bot to take it over, or Back to match to watch.');
+    if (rejoined) toast(t('toast.reconnected'));
+    else if ($('#lobby').hidden) toast(t('toast.caughtUp'));
+    else netMsg(t('net.caughtUp'));
   }
 }
 
@@ -1096,7 +1111,7 @@ function tick() {
       sfx.play('countdown_tick');
     }
     if (--countdown === 0) {
-      banner('Go!', 600);
+      banner(t('banner.go'), 600);
       sfx.play('countdown_go');
     }
     return;
@@ -1158,6 +1173,21 @@ const ICON = {
   constellation: 'ui/icon_win_constellation.svg',
 };
 const COLORS = ['var(--color-dusk)', 'var(--color-dawn)'];
+/** stands in for the room code while a sentence around it is escaped; the badge then takes its place */
+const CODE_SLOT = '\u0001';
+/** the line under the clock: a constellation counting down, else the phase of the night */
+function hudLine(m: Game): string {
+  const s = m.s,
+    w = m.w;
+  if (s.cTeam >= 0) {
+    const seconds = Math.ceil((holdFor(w, s.players, s.cTeam) - s.cT) / 60);
+    return t('hud.constellation', { team: teamName(s.cTeam), seconds });
+  }
+  if (s.tick >= w.tun.daybreak) return t('hud.overtime');
+  if (s.tick >= w.tun.moonsetStart) return t('hud.moonset', { time: fmtTime(w.tun.daybreak) });
+  if (watchingBots() && !filming) return t('hud.watching', { speed });
+  return '';
+}
 let hudKey = '';
 function hud() {
   const m = match!;
@@ -1170,38 +1200,26 @@ function hud() {
   if (key === hudKey) return;
   hudKey = key;
   $('#clock').textContent = fmtTime(s.tick);
-  const sub =
-    s.tick >= w.tun.daybreak
-      ? 'Overtime: the first team to pull ahead wins'
-      : s.tick >= w.tun.moonsetStart
-        ? `Moonset: deposits count double · at ${fmtTime(w.tun.daybreak)} the team furthest ahead wins`
-        : watchingBots() && !filming
-          ? `Watching · speed ×${speed}`
-          : '';
-  const subText =
-    s.cTeam >= 0
-      ? `${TEAM[s.cTeam] === 'dusk' ? 'Dusk' : 'Dawn'} constellation ${Math.ceil((holdFor(w, s.players, s.cTeam) - s.cT) / 60)}s`
-      : sub;
+  const subText = hudLine(m);
   // in a room the code is always up there, as a badge: phones can join (and take over a bot) at any time
   const code = isOnline() && !filming ? net!.room?.code : undefined;
-  $('#sub').innerHTML =
-    (code
-      ? `<span class="whitespace-nowrap">Join with code <b class="rounded-[.3cqw] bg-seed px-[.4cqw] font-display tracking-[.15em] text-deep">${esc(code)}</b></span>${subText ? ' · ' : ''}`
-      : '') + esc(subText);
+  const badge = `<b class="rounded-[.3cqw] bg-seed px-[.4cqw] font-display tracking-[.15em] text-deep">${esc(code ?? '')}</b>`;
+  const joinWith = `<span class="whitespace-nowrap">${esc(t('hud.joinCode', { code: CODE_SLOT })).replace(CODE_SLOT, badge)}</span>`;
+  $('#sub').innerHTML = (code ? `${joinWith}${subText ? ' · ' : ''}` : '') + esc(subText);
   document.querySelectorAll<HTMLElement>('#hud .side').forEach((el) => {
-    const t = Number(el.dataset.team);
+    const team = Number(el.dataset.team);
     el.querySelector('.wicks')!.innerHTML = Array.from(
-      { length: wicksFor(w, s.players, t) },
+      { length: wicksFor(w, s.players, team) },
       (_, i) =>
-        `<img class="h-[1.95cqw] w-[1.3cqw]" src="ui/${i < s.wicks[t] ? 'wick_lit' : 'wick_out'}.svg" alt="">`,
+        `<img class="h-[1.95cqw] w-[1.3cqw]" src="ui/${i < s.wicks[team] ? 'wick_lit' : 'wick_out'}.svg" alt="">`,
     ).join('');
-    const p = pr[t];
+    const p = pr[team];
     const race = (k: keyof typeof ICON, v: number, label: string) =>
-      `<span class="flex items-center gap-[.3cqw] whitespace-nowrap font-display text-[clamp(9px,1.15cqw,17px)] font-semibold${v >= 0.75 ? ' text-seed' : ''}" title="${k}"><img class="size-[1.6cqw] opacity-90" src="${ICON[k]}" alt="${k}"><span class="h-[.55cqw] w-[4.2cqw] overflow-hidden rounded-full bg-[#1b2d36] @max-3xl:hidden"><i class="block h-full" style="width:${Math.round(v * 100)}%;background:${COLORS[t]}"></i></span>${label}</span>`;
+      `<span class="flex items-center gap-[.3cqw] whitespace-nowrap font-display text-[clamp(9px,1.15cqw,17px)] font-semibold${v >= 0.75 ? ' text-seed' : ''}" title="${t(`race.${k}.name`)}"><img class="size-[1.6cqw] opacity-90" src="${ICON[k]}" alt="${t(`race.${k}.name`)}"><span class="h-[.55cqw] w-[4.2cqw] overflow-hidden rounded-full bg-[#1b2d36] @max-3xl:hidden"><i class="block h-full" style="width:${Math.round(v * 100)}%;background:${COLORS[team]}"></i></span>${label}</span>`;
     el.querySelector('.races')!.innerHTML = [
-      race('harvest', p.harvest, `${s.hearth[t]}/${socketsFor(w, s.players, t)}`),
+      race('harvest', p.harvest, `${s.hearth[team]}/${socketsFor(w, s.players, team)}`),
       race('procession', p.procession, `${Math.round(p.procession * 100)}%`),
-      race('constellation', p.constellation, `${s.stones.filter((x) => x.owner === t).length}/3`),
+      race('constellation', p.constellation, `${s.stones.filter((x) => x.owner === team).length}/3`),
     ].join('');
   });
 }
@@ -1290,7 +1308,7 @@ function tip(key: string, text: string, slot = -1) {
 }
 /** ticks -> seconds for player-facing text (3.5, 12) */
 const secs = (ticks: number) => String(Math.round(ticks / 30) / 2);
-/** the rules text in the menu quotes tuning numbers: fill them from data/tuning.json so they never drift */
+/** the rules text in the menu quotes tuning numbers: its placeholders are filled from data/tuning.json so they never drift */
 function fillRuleNumbers() {
   const t = compileTuning(tuningJson);
   const v: Record<string, string> = {
@@ -1305,15 +1323,12 @@ function fillRuleNumbers() {
     moonset: fmtTime(t.moonsetStart),
     daybreak: fmtTime(t.daybreak),
   };
-  document.querySelectorAll<HTMLElement>('[data-tun]').forEach((el) => {
-    el.textContent = v[el.dataset.tun!] ?? el.textContent;
-  });
+  setPageVars(v);
 }
 fillRuleNumbers();
 function roleTip(m: Game, slot: number) {
-  return m.header.slots[slot].role === 'matriarch'
-    ? `You are the Matriarch: hold up or flap to fly, let go to float, Down to drop; action dives (push the attack stick, or hold a direction, to aim it). Touch kilns to claim them for your Glimmers. Lose ${wicksFor(m.w, m.s.players, m.s.players[slot].team)} wicks and your team loses.`
-    : 'You are a Glimmer: grab seeds from pods, deposit at your hearth, ride the beetle to your gate, or stand on moonstones to light them.';
+  if (m.header.slots[slot].role !== 'matriarch') return t('tip.role.glimmer');
+  return t('tip.role.matriarch', { count: wicksFor(m.w, m.s.players, m.s.players[slot].team) });
 }
 function tipsForTick() {
   const m = match!;
@@ -1329,27 +1344,18 @@ function tipsForTick() {
         Math.abs(st.x - p.x) < 40 * 256 &&
         Math.abs(st.y - p.y) < 30 * 256,
     );
-    if (onStone)
-      tip(
-        'stone',
-        `Lighting a moonstone: stay on it for ${secs(m.w.tun.stoneLight)} seconds. Light all three and hold them for ${secs(holdFor(m.w, s.players, p.team))} seconds to win (constellation).`,
-        slot,
-      );
-    if (p.carrying)
-      tip(
-        'seed',
-        `Got a seed! Bring it to your hearth (${socketsFor(m.w, s.players, p.team)} fill it and win), or stand still at a kiln your Matriarch claimed to become an Ember.`,
-        slot,
-      );
-    if (p.riding)
-      tip(
-        'ride',
-        'Riding the beetle: it carries you toward your gate (getting there wins). Press Jump to hop off.',
-        slot,
-      );
+    if (onStone) {
+      const light = secs(m.w.tun.stoneLight);
+      tip('stone', t('tip.stone', { light, hold: secs(holdFor(m.w, s.players, p.team)) }), slot);
+    }
+    if (p.carrying) tip('seed', t('tip.seed', { sockets: socketsFor(m.w, s.players, p.team) }), slot);
+    if (p.riding) tip('ride', t('tip.ride'), slot);
   }
 }
-const NAME = ['Dusk', 'Dawn'];
+/** a team's name in the player's language */
+const teamName = (team: number) => t(team === 0 ? 'team.0' : 'team.1');
+/** a role's name in the player's language */
+const roleName = (role: string) => t(role === 'matriarch' ? 'role.matriarch' : 'role.glimmer');
 /**
  * "They're about to win!": the moment a race nears its finish the whole room hears it, sees it in the event feed, and the
  * phones of the team about to lose buzz. This is how new players learn the four races matter (and how comebacks start).
@@ -1360,51 +1366,36 @@ function stakes() {
     s = m.s,
     w = m.w;
   if (s.winner >= 0) return;
-  for (const t of [0, 1] as const) {
-    const foe = 1 - t,
-      who = NAME[t];
-    const raise = (key: string, title: string, small: string) => {
+  for (const team of [0, 1] as const) {
+    const foe = 1 - team,
+      who = teamName(team);
+    const raise = (key: string, text: string) => {
       if (stakesSeen.has(key)) return;
       stakesSeen.add(key);
-      toast(`${title} ${small}`, t, true);
+      toast(text, team, true);
       sfx.play('alert', 0.8);
       sfx.music?.duck(0.55, 0.6);
       for (const i of phoneSlots)
         if (s.players[i].team === foe) padBuzz.set(i, Math.max(padBuzz.get(i) ?? 0, 160));
     };
-    const full = socketsFor(w, s.players, t);
-    if (s.hearth[t] >= full - 5)
-      raise(`h${t}`, `${who} hearth nearly full!`, `${full - s.hearth[t]} seeds to go: stop their carriers`);
-    const proc = progress(s, w)[t].procession;
-    if (proc >= 0.8 && s.beetle.rider >= 0 && s.players[s.beetle.rider].team === t)
-      raise(`p${t}`, `${who} beetle nears the gate!`, 'Hold Down on it to pull the rider off');
-    if (s.wicks[foe] === 1)
-      raise(`s${t}`, `${NAME[foe]} Matriarch on her last wick!`, `One more dive and ${who} wins`);
-    if (s.cTeam === t)
-      raise(
-        `c${t}`,
-        `${who} holds all three moonstones!`,
-        `Stand on one for ${secs(w.tun.stoneLight)} s to break it`,
-      );
-    else stakesSeen.delete(`c${t}`); // a constellation can be broken and rebuilt: warn every time
+    const full = socketsFor(w, s.players, team);
+    if (s.hearth[team] >= full - 5)
+      raise(`h${team}`, t('stakes.hearth', { team: who, count: full - s.hearth[team] }));
+    const proc = progress(s, w)[team].procession;
+    if (proc >= 0.8 && s.beetle.rider >= 0 && s.players[s.beetle.rider].team === team)
+      raise(`p${team}`, t('stakes.beetle', { team: who }));
+    if (s.wicks[foe] === 1) raise(`s${team}`, t('stakes.wick', { foe: teamName(foe), team: who }));
+    if (s.cTeam === team) raise(`c${team}`, t('stakes.stones', { team: who, light: secs(w.tun.stoneLight) }));
+    else stakesSeen.delete(`c${team}`); // a constellation can be broken and rebuilt: warn every time
   }
 }
-const BUSY: Record<string, string> = {
-  down: 'taken out',
-  answering: 'answering another call',
-  diving: 'mid-dive',
-  dueling: 'fighting the rival Matriarch',
-};
-const this_name = (slot: number) =>
-  ren.labels[slot] ??
-  `A ${NAME[match!.s.players[slot].team]} ${match!.s.players[slot].form === 'glimmer' ? 'Glimmer' : match!.s.players[slot].form === 'gossamer' ? 'Gossamer' : 'Ember'}`;
-const CAUSE: Record<string, string> = {
-  dive: 'a Matriarch dive',
-  lance: 'a Lance thrust',
-  flare: 'a Flare bolt',
-  tug: 'a beetle tug',
-};
-const KILN = { lance: 'Lance kiln', flare: 'Flare kiln', gossamer: 'Gossamer kiln' };
+/** a player with no name on screen: "A Dusk Ember" */
+function anonName(slot: number): string {
+  const player = match!.s.players[slot];
+  const form = player.form === 'glimmer' || player.form === 'gossamer' ? player.form : 'ember';
+  return t('who.anon', { team: teamName(player.team), form: t(`form.${form}`) });
+}
+const this_name = (slot: number) => ren.labels[slot] ?? anonName(slot);
 function narrate(ev: Ev[]) {
   const s = match!.s;
   const you = (slot: number) => locals.some((l) => l.slot === slot) || phoneSlots.has(slot);
@@ -1416,98 +1407,98 @@ function narrate(ev: Ev[]) {
   for (const e of ev) {
     const team = (slot: number) => s.players[slot].team;
     switch (e.e) {
-      case 'kiln_claimed':
-        toast(
-          `${e.team === 'dusk' ? 'Dusk' : 'Dawn'} claimed the ${KILN[s.kilns[e.kiln as number].type]}`,
-          e.team === 'dusk' ? 0 : 1,
-        );
+      case 'kiln_claimed': {
+        const kiln = t(`kiln.${s.kilns[e.kiln as number].type}`);
+        toast(t('feed.kilnClaimed', { team: evTeamName(e.team), kiln }), evTeam(e.team));
         break;
+      }
       case 'whiff':
-        if (you(e.slot as number))
-          tip(
-            'whiff',
-            'Missed dive: until you can dive again you have no answer, and any dive from the rival Matriarch lands. Land your dives or keep your distance.',
-            e.slot as number,
-          );
+        if (you(e.slot as number)) tip('whiff', t('tip.whiff'), e.slot as number);
         break;
       case 'stone_lit':
-        toast(`${e.team === 'dusk' ? 'Dusk' : 'Dawn'} lit a moonstone`, e.team === 'dusk' ? 0 : 1);
+        toast(t('feed.stoneLit', { team: evTeamName(e.team) }), evTeam(e.team));
         break;
       case 'wick_lost':
-        toast(
-          `${e.team === 'dusk' ? 'Dusk' : 'Dawn'} Matriarch snuffed: ${e.left} wick${e.left === 1 ? '' : 's'} left`,
-          e.team === 'dusk' ? 0 : 1,
-        );
+        toast(t('feed.wickLost', { team: evTeamName(e.team), count: e.left as number }), evTeam(e.team));
         break;
-      case 'beetle_mount':
-        toast(
-          `${NAME[team(e.slot as number)]} rides the beetle${locals.some((l) => l.slot === e.slot) ? ' (you)' : ''}`,
-          team(e.slot as number),
-        );
+      case 'beetle_mount': {
+        const rider = e.slot as number;
+        const mine = locals.some((l) => l.slot === rider);
+        toast(t(mine ? 'feed.rideYou' : 'feed.ride', { team: teamName(team(rider)) }), team(rider));
         break;
+      }
       case 'transform':
-        if (you(e.slot as number)) {
-          const sl = e.slot as number,
-            seen = (k: string) => tipsShown.has(k) || tipsShown.has(`${sl}:${k}`);
-          if (e.form === 'gossamer')
-            tip(
-              'gossamer',
-              'Gossamer: you run faster and still carry seeds. Take a seed to a Lance or Flare kiln to add a weapon and keep the speed.',
-              sl,
-            );
-          else if (e.swift && seen('ember')) tip('swift-ember', 'Swift Ember: weapon and speed stacked.', sl);
-          else
-            tip(
-              'ember',
-              `${e.form === 'lance' ? 'Lance' : 'Flare'} Ember: you fly and fight. You can still grab seeds: bring them home, or spend one at a kiln for speed or the other weapon (you fly slower while carrying, but can still fight). Hold Down on the beetle to ride it, and hover over a moonstone to light it.${e.swift ? ' You kept your speed.' : ''} Taken out, you start over as a Glimmer.`,
-              sl,
-            );
-        }
+        if (you(e.slot as number)) transformTip(e);
         break;
       case 'kill':
-        if (you(e.victim as number))
-          say(e.victim as number, `You were taken out by ${CAUSE[e.cause as string] ?? e.cause}`);
+        if (you(e.victim as number)) {
+          const cause = tKey(`cause.${e.cause}`, undefined, String(e.cause));
+          say(e.victim as number, t('feed.killed', { cause }));
+        }
         break;
       case 'moonset':
-        banner('Moonset', 2200, 'Deposits count double, the beetle hurries');
+        banner(t('banner.moonset'), 2200, t('banner.moonsetNote'));
         break;
       case 'overtime':
-        banner('Overtime', 2200, 'Dead even at daybreak: the first team to pull ahead wins');
+        banner(t('banner.overtime'), 2200, t('banner.overtimeNote'));
         break;
       case 'ping':
-        {
-          const sl = e.slot as number,
-            tm = team(sl);
-          const queenIsYou = s.players.some((q) => q.team === tm && q.form === 'matriarch' && you(q.slot));
-          if (you(sl))
-            say(
-              sl,
-              e.busy
-                ? `Pinged, but your Matriarch is busy (${BUSY[e.busy as string] ?? e.busy})`
-                : e.auto
-                  ? 'Called your Matriarch to claim this kiln'
-                  : 'Pinged your Matriarch',
-              tm,
-            );
-          else if (queenIsYou)
-            toast(
-              e.auto
-                ? `${this_name(sl)} is waiting at a kiln for you to claim`
-                : `${this_name(sl)} needs you`,
-              tm,
-            );
-        }
+        pingText(e, you, say);
         break;
       case 'ping_end':
         if (you(e.slot as number) && e.why === 'expired')
-          say(e.slot as number, 'Your ping ran out', team(e.slot as number));
+          say(e.slot as number, t('ping.expired'), team(e.slot as number));
         break;
       case 'report':
-        if (you(e.slot as number))
-          say(e.slot as number, `Report marked at ${fmtTime(s.tick)} in the match log.`);
+        if (you(e.slot as number)) say(e.slot as number, t('report.marked', { time: fmtTime(s.tick) }));
         break;
     }
   }
+}
+/** an event's team ('dusk' or 'dawn') as a team number, and as its name in the player's language */
+const evTeam = (team: unknown) => (team === 'dusk' ? 0 : 1);
+const evTeamName = (team: unknown) => teamName(evTeam(team));
+/** the one-time explanation a player gets when a kiln changes them */
+function transformTip(e: Ev) {
+  const slot = e.slot as number;
+  const seen = (key: string) => tipsShown.has(key) || tipsShown.has(`${slot}:${key}`);
+  if (e.form === 'gossamer') {
+    tip('gossamer', t('tip.gossamer'), slot);
+    return;
+  }
+  if (e.swift && seen('ember')) {
+    tip('swift-ember', t('tip.swiftEmber'), slot);
+    return;
+  }
+  const form = t(e.form === 'lance' ? 'form.lance' : 'form.flare');
+  tip('ember', t(e.swift ? 'tip.emberSwift' : 'tip.ember', { form }), slot);
+}
+/** a ping, told to the Glimmer who sent it and to a Matriarch played on this screen */
+function pingText(
+  e: Ev,
+  you: (slot: number) => boolean,
+  say: (slot: number, text: string, team?: number) => void,
+) {
+  const s = match!.s;
+  const slot = e.slot as number;
+  const team = s.players[slot].team;
+  if (you(slot)) {
+    const why = tKey(`busy.${e.busy}`, undefined, String(e.busy));
+    const text = e.busy ? t('ping.busy', { why }) : e.auto ? t('ping.auto') : t('ping.sent');
+    say(slot, text, team);
+    return;
+  }
+  const queenIsYou = s.players.some((q) => q.team === team && q.form === 'matriarch' && you(q.slot));
+  if (queenIsYou) toast(t(e.auto ? 'ping.waiting' : 'ping.needsYou', { name: this_name(slot) }), team);
+}
+
+/** how the match was won, as the last part of an `end.sub.<reason>` key: a race, or how daybreak settled it */
+function endReason(m: Game) {
+  const s = m.s;
+  if (s.winBy === '') return 'daybreak'; // never shown: the end screen only opens on a win
+  if (s.winBy !== 'daybreak') return s.winBy;
+  if (s.endTick >= m.w.tun.daybreak + m.w.tun.overtime) return 'coinToss';
+  return s.endTick > m.w.tun.daybreak ? 'overtime' : 'daybreak';
 }
 
 function showEnd(m: Game) {
@@ -1517,22 +1508,10 @@ function showEnd(m: Game) {
   banner('');
   guide?.close();
   const win = s.winner as Team;
-  const how: Record<string, string> = {
-    snuff: 'snuffed the rival Matriarch',
-    harvest: 'filled their hearth',
-    procession: 'rode the beetle home',
-    constellation: 'held every moonstone',
-    daybreak:
-      s.endTick >= m.w.tun.daybreak + m.w.tun.overtime
-        ? 'won the coin toss after a dead-even overtime'
-        : s.endTick > m.w.tun.daybreak
-          ? 'pulled ahead in overtime'
-          : 'was furthest ahead at daybreak',
-  };
   $<HTMLImageElement>('#endCrest').src = `ui/crest_${TEAM[win]}.svg`;
-  const mine = viewerTeam >= 0 ? (win === viewerTeam ? 'You win! ' : 'You lose. ') : '';
-  $('#endTitle').textContent = `${mine}${NAME[win]} wins`;
-  $('#endSub').textContent = `${NAME[win]} ${how[s.winBy]} at ${fmtTime(s.tick)}`;
+  const titleKey = viewerTeam < 0 ? 'end.title' : win === viewerTeam ? 'end.titleWin' : 'end.titleLose';
+  $('#endTitle').textContent = t(titleKey, { team: teamName(win) });
+  $('#endSub').textContent = t(`end.sub.${endReason(m)}`, { team: teamName(win), time: fmtTime(s.tick) });
   const count = (f: (l: Record<string, unknown>) => boolean) =>
     [0, 1].map(
       (t) =>
@@ -1554,33 +1533,38 @@ function showEnd(m: Game) {
   );
   const deps = count((l) => l.e === 'deposit');
   const stones = count((l) => l.e === 'stone_lit');
+  const statRow = (label: string, values: number[]) =>
+    `<tr><th>${esc(label)}</th><td>${values[0]}</td><td>${values[1]}</td></tr>`;
   $('#endStats').innerHTML =
-    `<tr><th></th><th style="color:var(--color-dusk)">Dusk</th><th style="color:var(--color-dawn)">Dawn</th></tr>
-    <tr><th>Takedowns</th><td>${kills[0]}</td><td>${kills[1]}</td></tr>
-    <tr><th>Seeds deposited</th><td>${deps[0]}</td><td>${deps[1]}</td></tr>
-    <tr><th>Moonstones lit</th><td>${stones[0]}</td><td>${stones[1]}</td></tr>
-    <tr><th>Wicks left</th><td>${s.wicks[0]}</td><td>${s.wicks[1]}</td></tr>`;
+    `<tr><th></th><th style="color:var(--color-dusk)">${esc(teamName(0))}</th><th style="color:var(--color-dawn)">${esc(teamName(1))}</th></tr>` +
+    statRow(t('end.stat.takedowns'), kills) +
+    statRow(t('end.stat.deposits'), deps) +
+    statRow(t('end.stat.stones'), stones) +
+    statRow(t('end.stat.wicks'), s.wicks);
   // awards: everyone who earned one gets a line, MVP first (from the log's events: src/client/awards.ts)
   const mineSlots = new Set([...locals.map((l) => l.slot), ...phoneSlots]);
   const nameOf = (slot: number) => {
     const sl = m.header.slots[slot],
       p = s.players[slot];
+    const label = ren.labels[slot];
+    if (label) return label;
+    const team = teamName(p.team);
     const base =
-      ren.labels[slot] ?? `${NAME[p.team]} ${sl.role === 'matriarch' ? 'Matriarch' : `Glimmer ${p.idx + 1}`}`;
-    return locals.some((l) => l.slot === slot) && !ren.labels[slot] ? `${base} (you)` : base;
+      sl.role === 'matriarch'
+        ? t('who.role', { team, role: roleName(sl.role) })
+        : t('who.glimmerN', { team, n: p.idx + 1 });
+    return locals.some((l) => l.slot === slot) ? t('who.you', { name: base }) : base;
   };
   const list = awards(m.log, m.header.slots, win);
   $('#endAwards').innerHTML = list
     .map(
       (a) =>
-        `<li class="flex items-center gap-2 rounded-xl bg-deep px-3 py-1.5 text-left${mineSlots.has(a.slot) ? ' ring-2 ring-seed/70' : ''}"><span class="text-xl" aria-hidden="true">${a.icon}</span><span class="min-w-0 flex-1"><b class="font-display text-ink">${a.title}</b> <span style="color:${COLORS[s.players[a.slot].team]}">${esc(nameOf(a.slot))}</span><small class="block text-mute">${a.why}</small></span></li>`,
+        `<li class="flex items-center gap-2 rounded-xl bg-deep px-3 py-1.5 text-left${mineSlots.has(a.slot) ? ' ring-2 ring-seed/70' : ''}"><span class="text-xl" aria-hidden="true">${a.icon}</span><span class="min-w-0 flex-1"><b class="font-display text-ink">${esc(a.title)}</b> <span style="color:${COLORS[s.players[a.slot].team]}">${esc(nameOf(a.slot))}</span><small class="block text-mute">${esc(a.why)}</small></span></li>`,
     )
     .join('');
   resetButtons();
   setOverlay('#lobby', false); // the match may end while this screen has the room open over it
-  $('#endNote').textContent = isOnline()
-    ? 'Rematch starts again with the same map and positions, for everyone in the room.'
-    : '';
+  $('#endNote').textContent = isOnline() ? t('end.rematchNote') : '';
   setOverlay('#end', true);
   $<HTMLButtonElement>('#end [data-act=restart]').focus({ preventScroll: true });
 }
@@ -1607,7 +1591,8 @@ function startReplay(record: boolean) {
   ren.setup(r.w, r.s);
   ren.locals = locals.map((l) => l.slot);
   const win = m.s.winner;
-  ren.setCaption(win >= 0 ? `Replay · ${NAME[win]} wins by ${m.s.winBy}` : 'Replay');
+  const race = m.s.winBy ? t(`race.${m.s.winBy}.name`) : '';
+  ren.setCaption(win >= 0 ? t('replay.captionWin', { team: teamName(win), race }) : t('replay.caption'));
   setOverlay('#end', false);
   $('#hud').hidden = true;
   $('#replayBar').hidden = false;
@@ -1634,11 +1619,8 @@ function startReplay(record: boolean) {
       rec = null;
     }
   }
-  $('#replayMsg').textContent = rec
-    ? 'Recording a clip…'
-    : record
-      ? 'This browser can’t record clips; showing the replay'
-      : 'Instant replay';
+  const replayMsg = rec ? 'replay.recording' : record ? 'replay.noRecord' : 'replay.instant';
+  $('#replayMsg').textContent = t(replayMsg);
   rp = { r, end, acc: 0, last: performance.now(), hold: 0, rec, chunks, stopAudio };
 }
 function replayFrame(now: number) {
@@ -1684,7 +1666,7 @@ function stopReplay() {
       l.download = `lanternfall-clip-${match?.header.seed ?? 0}.${blob.type.includes('mp4') ? 'mp4' : 'webm'}`;
       l.click();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
-      $('#endNote').textContent = 'Clip saved to your downloads: share it!';
+      $('#endNote').textContent = t('end.clipSaved');
     };
     rec.stop();
   }
@@ -1707,7 +1689,8 @@ function saveLog(m: Game) {
 function shareLog(m: Game) {
   if (!settings.share) return;
   void uploadLog(httpBase(), m.ndjson()).then((id) => {
-    if (id && endShown) $('#endNote').textContent += ' Match log shared, thanks.';
+    if (id && endShown)
+      $('#endNote').textContent = `${$('#endNote').textContent} ${t('end.logShared')}`.trim();
   });
 }
 
@@ -1736,12 +1719,7 @@ function sendReport(note: string) {
   if (isOnline() && !net!.closed) net!.report(note, slot);
   else m.mark(slot, 'report', note);
   if (settings.share) void uploadLog(httpBase(), m.ndjson());
-  if (!isOnline())
-    toast(
-      settings.share
-        ? 'Thanks: report sent with the match log.'
-        : 'Thanks: report saved in the match log (copy it from the pause menu).',
-    );
+  if (!isOnline()) toast(t(settings.share ? 'report.thanksShared' : 'report.thanksSaved'));
 }
 
 // crashes (AGENTS.md §6): an uncaught error or rejection during a match leaves a `crash` marker with its stack in the
@@ -1780,7 +1758,7 @@ function netMsg(text: string) {
 function netName(): string {
   const v = $<HTMLInputElement>('#netName').value.trim().slice(0, 16);
   if (!v) {
-    netMsg('Pick a name first.');
+    netMsg(t('net.pickName'));
     $<HTMLInputElement>('#netName').focus();
     return '';
   }
@@ -1840,7 +1818,7 @@ function bindLobby() {
       sl = r.slots[i];
     if (sl.mine)
       net!.claim(i); // give it back
-    else if (!sl.owner) net!.claim(i, seatName || savedStr('name') || 'Player'); // seat (or move) a player of this screen
+    else if (!sl.owner) net!.claim(i, seatName || savedStr('name') || t('room.defaultName')); // seat (or move) a player of this screen
   });
   $('#reportForm').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -1872,13 +1850,11 @@ function connect(): NetClient {
   const c = new NetClient(url);
   net = c;
   seatName = '';
-  netMsg('Connecting…');
+  netMsg(t('net.connecting'));
   c.onRoom = (r) => {
     if (net !== c) return;
     if (r.sim !== simBuild()) {
-      netMsg(
-        `This room runs a different version of the game than this page. Reload the page to update; if that doesn't help, the server needs updating too. (Room: ${r.sim ?? 'old'}, page: ${simBuild()})`,
-      );
+      netMsg(t('net.versionMismatch', { room: r.sim ?? 'old', page: simBuild() }));
       if (rejoin) {
         const why = $('#netMsg').textContent ?? '';
         connectionLost(why);
@@ -1901,7 +1877,7 @@ function connect(): NetClient {
         paused = false;
         startAttract(r.map);
         openLobby();
-        netMsg('Reconnected to the room.');
+        netMsg(t('net.reconnected'));
       } // else the 'start' that follows this message ends the rejoin
     }
     if (r.host) store.set('roomCode', r.code); // host again later (or after the relay restarts) and the room gets this code back
@@ -1971,8 +1947,10 @@ function connect(): NetClient {
     l?.receive(d);
   };
   // the relay said no. While rejoining that is final (the room closed while this screen was away)
-  c.onError = (msg) => {
+  c.onError = (message, code) => {
     if (net !== c) return;
+    // the relay names what went wrong; its own English sentence is the fallback for a code this page does not know
+    const msg = code ? t(`err.${code}`) : message;
     if (rejoin) {
       connectionLost(msg);
       return;
@@ -1984,36 +1962,28 @@ function connect(): NetClient {
   c.onClose = () => {
     if (net !== c) return;
     if (c.room || rejoin) lostRoom(c);
-    else
-      netMsg(
-        import.meta.env.DEV
-          ? `Can't reach the relay at ${relayUrl()}. Start it with npm run relay.`
-          : `Can't reach the game server. Check the internet connection and try again in a moment.`,
-      );
+    else netMsg(import.meta.env.DEV ? t('net.unreachableDev', { url: relayUrl() }) : t('net.unreachable'));
   };
   c.onDrop = (slot, name) => {
-    if (isOnline()) toast(`${name} left: a bot takes over`, match!.s.players[slot]?.team ?? -1);
+    if (isOnline()) toast(t('toast.left', { name }), match!.s.players[slot]?.team ?? -1);
   };
   c.onHand = (slot, human, _mine, name) => {
-    if (human && name && isOnline())
-      toast(
-        `${name} takes over the ${NAME[match!.s.players[slot].team]} ${match!.header.slots[slot].role === 'matriarch' ? 'Matriarch' : 'Glimmer'}`,
-        match!.s.players[slot].team,
-      );
+    if (!human || !name || !isOnline()) return;
+    const team = match!.s.players[slot].team;
+    const who = t('who.role', { team: teamName(team), role: roleName(match!.header.slots[slot].role) });
+    toast(t('toast.takesOver', { name, who }), team);
   };
   c.onDesync = (tick) => {
     desyncSeen = true;
-    toast(
-      `The screens disagreed about the match (tick ${tick}). It was saved so we can fix it; start a rematch to play on.`,
-    );
+    toast(t('toast.desync', { tick: String(tick) }));
     tryRematch();
   };
   c.onReport = (tick, slot, kind) => {
     if (kind === 'report' && phoneSlots.has(slot))
-      toast(`${ren.labels[slot] ?? 'A phone player'} reported a problem at ${fmtTime(tick)}`);
+      toast(t('toast.phoneReport', { name: ren.labels[slot] ?? t('who.phonePlayer'), time: fmtTime(tick) }));
   };
   c.onSaved = (what) => {
-    if (what === 'report') toast('The relay saved your report.');
+    if (what === 'report') toast(t('toast.reportSaved'));
   };
   return c;
 }
@@ -2039,12 +2009,12 @@ function lostRoom(c: NetClient) {
     setOverlay('#pause', false);
     paused = false;
     if (!$('#report').hidden) closeReport();
-    if (!attract && $('#lobby').hidden && !endShown) banner('Reconnecting…');
-    else netMsg('Lost the connection: reconnecting…');
+    if (!attract && $('#lobby').hidden && !endShown) banner(t('banner.reconnecting'));
+    else netMsg(t('net.lostReconnecting'));
   }
   const rj = rejoin;
   if (performance.now() - rj.since > REJOIN_MS) {
-    connectionLost('Lost the connection to the room.');
+    connectionLost(t('net.lost'));
     return;
   }
   clearTimeout(rejoinTimer);
@@ -2052,9 +2022,9 @@ function lostRoom(c: NetClient) {
     () => {
       if (rejoin !== rj) return;
       const n = connect();
-      n.join(rj.code, savedStr('name') || 'Player', 'display', undefined, undefined, PLAYER_ID);
+      n.join(rj.code, savedStr('name') || t('room.defaultName'), 'display', undefined, undefined, PLAYER_ID);
       n.hat(resolveHat(options.hat));
-      if (!$('#lobby').hidden) netMsg('Lost the connection: reconnecting…');
+      if (!$('#lobby').hidden) netMsg(t('net.lostReconnecting'));
     },
     Math.min(4000, 400 * 2 ** rj.tries++),
   );
@@ -2069,7 +2039,7 @@ function connectionLost(msg: string) {
   if (!$('#report').hidden) closeReport();
   startAttract();
   openLobby();
-  netMsg(`${msg} Host or join again to carry on.`);
+  netMsg(t('net.hostAgain', { reason: msg }));
 }
 
 /** Rematch: start once the relay has closed the last match (it does so when every input up to the win is in) */
@@ -2078,7 +2048,7 @@ function tryRematch() {
   if (!rematchWanted || !r || (r.playing && !desyncSeen)) return;
   rematchWanted = false;
   if (r.slots.some((x) => x.owner)) net!.start();
-  else netMsg('Take a slot, or scan with a phone, to start.');
+  else netMsg(t('net.takeSlot'));
 }
 
 /** this screen's players: keyboard and gamepad players get devices, phone players get their phone's buttons */
@@ -2106,14 +2076,13 @@ function devicesFor(k: number, n: number): Device[] {
   if (n === 1) return ['kbAny', 'pad0', 'touch'];
   return k === 0 ? ['kb1', 'pad0'] : k === 1 ? ['kb2', 'pad1'] : [`pad${k}` as Device];
 }
-const DEVICE_NAME = (k: number, n: number) =>
-  n === 1
-    ? 'keyboard or gamepad'
-    : k === 0
-      ? 'WASD or gamepad 1'
-      : k === 1
-        ? 'arrows or gamepad 2'
-        : `gamepad ${k + 1}`;
+/** what player `k` of `n` on this screen plays with, in words */
+function deviceName(k: number, n: number): string {
+  if (n === 1) return t('device.any');
+  if (k === 0) return t('device.wasd');
+  if (k === 1) return t('device.arrows');
+  return t('device.pad', { n: k + 1 });
+}
 
 function renderRoom() {
   const r = net?.room;
@@ -2132,9 +2101,8 @@ function renderRoom() {
   $('#roomQrUrl').textContent = url.replace(/^https?:\/\//, '');
   const screen = (id?: number) => {
     const d = r.displays.find((x) => x.id === id);
-    return d ? (d.me ? 'this screen' : d.label) : '';
+    return d ? (d.me ? t('room.thisScreen') : d.label) : '';
   };
-  const roleName = (role: string) => (role === 'matriarch' ? 'Matriarch' : 'Glimmer');
   const col = (team: number) =>
     r.slots
       .map((sl, i) => ({ sl, i }))
@@ -2142,25 +2110,36 @@ function renderRoom() {
       .map(
         ({ sl, i }) =>
           `<button type="button" data-slot="${i}" class="flex min-h-12 items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-left text-sm cursor-pointer ${sl.mine ? 'border-seed bg-seed/15 text-ink' : sl.owner ? 'border-white/15 bg-deep text-ink cursor-default' : 'border-dashed border-white/20 bg-transparent text-mute hover:bg-white/5'}" ${sl.owner && !sl.mine ? 'disabled' : ''}>
-      <span class="shrink-0 font-bold" style="color:${COLORS[team]}">${roleName(sl.role)}</span>
-      <span class="min-w-0 text-right">${sl.owner ? `<span class="block truncate">${esc(sl.owner)}</span><span class="block truncate text-xs text-mute">${sl.phone ? '📱 ' : ''}${esc(screen(sl.display))}</span>` : 'Bot · take slot'}</span></button>`,
+      <span class="shrink-0 font-bold" style="color:${COLORS[team]}">${esc(roleName(sl.role))}</span>
+      <span class="min-w-0 text-right">${sl.owner ? `<span class="block truncate">${esc(sl.owner)}</span><span class="block truncate text-xs text-mute">${sl.phone ? '📱 ' : ''}${esc(screen(sl.display))}</span>` : esc(t('room.botSlot'))}</span></button>`,
       )
       .join('');
   $('#slots').innerHTML =
-    `<div class="flex flex-col gap-2"><b class="font-display text-dusk">Dusk</b>${col(0)}</div><div class="flex flex-col gap-2"><b class="font-display text-dawn">Dawn</b>${col(1)}</div>`;
+    `<div class="flex flex-col gap-2"><b class="font-display text-dusk">${esc(teamName(0))}</b>${col(0)}</div><div class="flex flex-col gap-2"><b class="font-display text-dawn">${esc(teamName(1))}</b>${col(1)}</div>`;
   // players on this screen
   const mine = r.slots.map((sl, i) => ({ sl, i })).filter(({ sl }) => sl.mine && !sl.phone);
-  const you = savedStr('name') || 'Player';
+  const you = savedStr('name') || t('room.defaultName');
   if (!seatName) seatName = you;
   const moving = mine.some(({ sl }) => sl.owner === seatName);
-  $('#seatHint').textContent = r.playing
-    ? `A match is on: tap a bot to take it over as ${seatName} right now, or tap your slot to give it back to its bot. Map, size and positions change after the match.`
+  const players = tList(
+    mine.map(({ sl }, k) =>
+      t('room.hint.player', { name: sl.owner ?? '', device: deviceName(k, mine.length) }),
+    ),
+  );
+  const hintKey = r.playing
+    ? 'room.hint.playing'
     : !mine.length
-      ? `Tap a free slot to play on this screen as ${seatName}. With no players here, this screen just shows the match (a TV).`
-      : `On this screen: ${mine.map(({ sl }, k) => `${sl.owner} (${DEVICE_NAME(k, mine.length)})`).join(', ')}. Tap a free slot to ${moving ? 'move' : 'seat'} ${seatName}; tap a player's slot to give it back.`;
+      ? 'room.hint.empty'
+      : moving
+        ? 'room.hint.move'
+        : 'room.hint.seat';
+  $('#seatHint').textContent = t(hintKey, { name: seatName, players });
   $('[data-act=watchOnly]').hidden = !mine.length;
-  $('#roomScreens').textContent =
-    `Screens: ${r.displays.map((d) => `${d.label}${d.me ? ' (this one)' : ''}`).join(', ')} · Phones: ${r.players.join(', ') || 'none yet'}`;
+  const screens = tList(r.displays.map((d) => (d.me ? t('room.screenMe', { label: d.label }) : d.label)));
+  $('#roomScreens').textContent = t('room.screens', {
+    screens,
+    phones: r.players.length ? tList(r.players) : t('room.noPhones'),
+  });
   // map, size and positions change between matches; mid-match only taking over a bot (or giving a slot back) does
   const live = r.playing;
   const watching = isOnline() && !session().ended; // this screen runs the match that is on
@@ -2179,15 +2158,14 @@ function renderRoom() {
   const start = $<HTMLButtonElement>('#netStart');
   if (live) {
     start.disabled = !watching;
-    start.textContent = watching ? 'Back to match' : 'A match is on: joining it…';
+    start.textContent = t(watching ? 'lobby.start.back' : 'lobby.start.joining');
     start.dataset.act = 'resumeMatch';
   } else {
     start.disabled = !r.slots.some((s) => s.owner);
-    start.textContent = start.disabled ? 'Take a slot, or scan with a phone, to start' : 'Start match';
+    start.textContent = t(start.disabled ? 'lobby.start.needSlot' : 'lobby.start');
     start.dataset.act = 'netStart';
   }
-  if (['localhost', '127.0.0.1'].includes(location.hostname) && !r.lan)
-    netMsg('Phones may not be able to reach this computer: it found no Wi-Fi or network address to share.');
+  if (['localhost', '127.0.0.1'].includes(location.hostname) && !r.lan) netMsg(t('net.noLan'));
 }
 // HTML built as strings (slot lists, awards, HUD) escapes player-typed text here; everything else uses textContent
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -2352,6 +2330,6 @@ if (import.meta.env.DEV)
   };
 
 boot().catch((e) => {
-  $('#loadMsg').textContent = `Failed to load: ${e instanceof Error ? e.message : String(e)}`;
+  $('#loadMsg').textContent = t('load.failed', { error: e instanceof Error ? e.message : String(e) });
   console.error(e);
 });

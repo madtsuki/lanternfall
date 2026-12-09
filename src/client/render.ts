@@ -19,6 +19,9 @@ import {
 import { AIM } from '../sim/bits';
 import { World, FP, TILE, WIDTH, HEIGHT, wdx, wdy, isSolid, tileAt } from '../sim/world';
 import { options, teamCol, onOptions, type Options } from './options';
+import { t as translate } from './i18n';
+/** in-canvas text: the display face, then system faces that cover the scripts it lacks (Cyrillic, CJK, Arabic) */
+const TEXT_FONT = 'Fredoka, Trebuchet MS, system-ui, sans-serif';
 import { hatAnchor } from './cosmetics';
 
 export interface Asset {
@@ -408,7 +411,7 @@ export class Renderer {
     this.beetleTip = new Text({
       text: '',
       style: {
-        fontFamily: 'Fredoka, Trebuchet MS, sans-serif',
+        fontFamily: TEXT_FONT,
         fontWeight: '700',
         fontSize: 24,
         fill: 0xffffff,
@@ -570,7 +573,7 @@ export class Renderer {
       this.captionT = new Text({
         text: '',
         style: {
-          fontFamily: 'Fredoka, Trebuchet MS, sans-serif',
+          fontFamily: TEXT_FONT,
           fontWeight: '700',
           fontSize: 44,
           fill: 0xffffff,
@@ -1219,7 +1222,7 @@ export class Renderer {
     if (tip) {
       const bx = px(bt.x),
         by = 1040 - 128 - (calm ? 0 : Math.abs(Math.sin(s.tick / 10)) * 6);
-      const text = tip.act === 'ride' ? 'Hold down to ride' : 'Hold down to pull off';
+      const text = translate(tip.act === 'ride' ? 'beetle.ride' : 'beetle.tug');
       if (this.beetleTip.text !== text) this.beetleTip.text = text;
       this.beetleTip.style.fill = teamCol(tip.team);
       this.beetleTip.position.set(bx, by - 18);
@@ -1240,7 +1243,7 @@ export class Renderer {
         tag = new Text({
           text: '',
           style: {
-            fontFamily: 'Fredoka, Trebuchet MS, sans-serif',
+            fontFamily: TEXT_FONT,
             fontWeight: '700',
             fontSize: 26,
             fill: teamCol(p.team),

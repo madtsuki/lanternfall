@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
-import { WEARABLES, seasonalHat, resolveHat, SEASONAL, hatAnchor } from '../src/client/cosmetics';
+import { WEARABLES, seasonalHat, resolveHat, SEASONAL, hatAnchor, hatName } from '../src/client/cosmetics';
 import manifest from '../assets/manifest.json' with { type: 'json' };
 
 const d = (m: number, day: number) => new Date(2026, m - 1, day);
@@ -9,7 +9,7 @@ describe('wearables', () => {
   it('ids are unique and every hat has a name and icon', () => {
     assert.equal(new Set(WEARABLES.map((w) => w.id)).size, WEARABLES.length);
     for (const w of WEARABLES) {
-      assert.ok(w.name);
+      assert.notEqual(hatName(w.id), `hat.${w.id}.name`, `${w.id} has a name in data/strings/en.json`);
       assert.ok(w.icon);
     }
   });

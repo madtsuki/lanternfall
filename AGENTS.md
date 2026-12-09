@@ -47,7 +47,7 @@ audio/       reacts to domain events
 net/         transport-agnostic rollback session (relay | p2p | local | replay)
 input/       devices -> InputMask per player per tick
 sim/         PURE: step(state, inputs[], world) advances state in place and returns events[]; clone the state to keep a rollback point
-data/        tuning.json, maps/, bots.json, palette.json (all versioned + hashed)
+data/        tuning.json, maps/, bots.json, palette.json (all versioned + hashed), strings/ (player-facing text by key)
 ```
 
 Rules for `sim/`:
@@ -142,6 +142,7 @@ AGENTS.md  docs/GDD.md  data/  assets/  src/{sim,net,input,render,audio,ai}/  to
 - [ ] New events emitted for anything a player would notice.
 - [ ] Bots can use the feature; tournament run shows no balance target broken.
 - [ ] Observable via `match observe` (JSON + ASCII).
+- [ ] New player-facing text is a key in `data/strings/en.json`, never a literal in code or markup (`data/strings/README.md`).
 - [ ] GDD and tuning updated.
 
 ## 12. Code style: write for the next reader

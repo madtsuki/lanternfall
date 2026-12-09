@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#03070c" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <title>Lanternfall controller</title>
+    <title data-i18n="pad.title">Lanternfall controller</title>
     <link rel="icon" href="favicon.ico" sizes="32x32" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
@@ -42,15 +42,15 @@
     <!-- 1. join -->
     <section id="join" class="fixed inset-0 overflow-y-auto touch-auto">
       <form id="joinForm" class="mx-auto flex min-h-full max-w-sm flex-col justify-center gap-4 p-6">
-        <div class="logo text-4xl" role="img" aria-label="Lanternfall">
+        <div class="logo text-4xl" role="img" aria-label="Lanternfall" translate="no">
           <img src="ui/mark.svg" alt="" /><span aria-hidden="true">Lanternfall</span>
         </div>
         <p class="build-label m-0 -mt-2 text-center text-xs text-mute/70"></p>
-        <p class="m-0 text-center text-mute">
+        <p class="m-0 text-center text-mute" data-i18n="pad.intro">
           Your phone is the controller. The match plays on the big screen.
         </p>
         <label class="grid gap-1 text-sm text-mute"
-          >Your name
+          ><span data-i18n="lobby.yourName">Your name</span>
           <input
             id="name"
             maxlength="16"
@@ -60,11 +60,15 @@
           />
         </label>
         <p id="roomKnown" hidden class="m-0 text-center text-mute">
-          Joining room <b id="roomKnownCode" class="font-display text-2xl tracking-[.15em] text-seed"></b> ·
-          <button type="button" id="roomChange" class="underline">other room</button>
+          <span data-i18n="pad.joiningRoom">Joining room</span>
+          <b id="roomKnownCode" translate="no" class="font-display text-2xl tracking-[.15em] text-seed"></b>
+          <span aria-hidden="true" translate="no">·</span>
+          <button type="button" id="roomChange" class="underline" data-i18n="pad.otherRoom">
+            other room
+          </button>
         </p>
         <label id="codeRow" class="grid gap-1 text-sm text-mute"
-          >Room code
+          ><span data-i18n="lobby.join.code">Room code</span>
           <input
             id="code"
             maxlength="4"
@@ -72,10 +76,11 @@
             autocapitalize="characters"
             spellcheck="false"
             placeholder="ABCD"
+            translate="no"
             class="w-full min-w-0 min-h-12 rounded-xl border border-white/15 bg-deep px-3 text-center font-display text-3xl tracking-[.3em] text-ink uppercase focus-visible:outline-2 focus-visible:outline-seed"
           />
         </label>
-        <button class="btn btn-primary min-h-14 text-xl" type="submit">Join</button>
+        <button class="btn btn-primary min-h-14 text-xl" type="submit" data-i18n="common.join">Join</button>
         <p id="joinMsg" role="status" class="m-0 min-h-5 text-center text-sm text-dawn"></p>
       </form>
     </section>
@@ -85,32 +90,41 @@
       <div class="mx-auto flex min-h-full max-w-xl flex-col gap-3 p-4">
         <div class="flex items-center justify-between gap-2">
           <span class="text-sm text-mute"
-            >Room <b id="room" class="font-display text-2xl tracking-[.15em] text-seed"></b
+            ><span data-i18n="lobby.title">Room</span>
+            <b id="room" translate="no" class="font-display text-2xl tracking-[.15em] text-seed"></b
           ></span>
           <span class="min-w-0 truncate text-right"
             ><span id="me" class="font-display text-lg"></span
             ><span class="block truncate text-xs text-mute"
-              >playing on <b id="screen" class="text-ink"></b></span
+              ><span data-i18n="pad.playingOn">playing on</span> <b id="screen" class="text-ink"></b></span
           ></span>
         </div>
-        <p id="lobbyHint" class="m-0 text-sm text-mute">Tap a slot to play it. Bots play the rest.</p>
+        <p id="lobbyHint" class="m-0 text-sm text-mute" data-i18n="pad.hint.default">
+          Tap a slot to play it. Bots play the rest.
+        </p>
         <div id="slots" class="grid grid-cols-2 gap-2"></div>
         <div id="between" class="flex flex-col gap-3">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="text-sm text-mute">Team size</span>
+            <span class="text-sm text-mute" data-i18n="menu.size">Team size</span>
             <div class="seg" id="size">
-              <button type="button" data-v="2">2v2</button><button type="button" data-v="3">3v3</button
-              ><button type="button" data-v="4">4v4</button><button type="button" data-v="5">5v5</button>
+              <button type="button" data-v="2" translate="no">2v2</button
+              ><button type="button" data-v="3" translate="no">3v3</button
+              ><button type="button" data-v="4" translate="no">4v4</button
+              ><button type="button" data-v="5" translate="no">5v5</button>
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <span class="text-sm text-mute">Map</span>
+            <span class="text-sm text-mute" data-i18n="lobby.map">Map</span>
             <div class="seg flex-wrap" id="map">
-              <button type="button" data-v="night_garden">Night Garden</button
-              ><button type="button" data-v="hollow_oak">Hollow Oak</button
-              ><button type="button" data-v="firefly_steps">Firefly Steps</button
-              ><button type="button" data-v="rootfall">Rootfall</button
-              ><button type="button" data-v="toadstool_ring">Toadstool Ring</button>
+              <button type="button" data-v="night_garden" data-i18n="map.night_garden.name">
+                Night Garden</button
+              ><button type="button" data-v="hollow_oak" data-i18n="map.hollow_oak.name">Hollow Oak</button
+              ><button type="button" data-v="firefly_steps" data-i18n="map.firefly_steps.name">
+                Firefly Steps</button
+              ><button type="button" data-v="rootfall" data-i18n="map.rootfall.name">Rootfall</button
+              ><button type="button" data-v="toadstool_ring" data-i18n="map.toadstool_ring.name">
+                Toadstool Ring
+              </button>
             </div>
           </div>
           <div class="flex flex-wrap gap-2">
@@ -118,6 +132,7 @@
               type="button"
               data-arrange="swap"
               class="min-h-11 rounded-xl bg-white/10 px-3 text-sm font-bold disabled:opacity-45"
+              data-i18n="lobby.swap"
             >
               ⇄ Swap teams
             </button>
@@ -125,6 +140,7 @@
               type="button"
               data-arrange="shuffle"
               class="min-h-11 rounded-xl bg-white/10 px-3 text-sm font-bold disabled:opacity-45"
+              data-i18n="lobby.shuffle"
             >
               Shuffle players
             </button>
@@ -133,17 +149,24 @@
         <!-- wardrobe: a hat for this phone's firefly, shown on every screen in the room (src/pad/main.ts renderHats) -->
         <details id="hatBox" class="rounded-xl bg-deep px-3 py-2">
           <summary class="flex min-h-9 cursor-pointer list-none items-center gap-2 text-sm">
-            <span class="text-mute">Your hat</span
+            <span class="text-mute" data-i18n="pad.hat">Your hat</span
             ><span id="hatNow" class="min-w-0 flex-1 truncate font-bold"></span
-            ><span class="text-mute" aria-hidden="true">▾</span>
+            ><span class="text-mute" aria-hidden="true" translate="no">▾</span>
           </summary>
-          <p class="m-0 mt-1 text-xs text-mute">
+          <p class="m-0 mt-1 text-xs text-mute" data-i18n="pad.hatNote">
             Just for fun: it never changes how a match plays. Seasonal wears the holiday that fits today.
           </p>
           <div id="hats" class="mt-2 flex flex-col gap-2"></div>
         </details>
         <div class="dlg-actions [--dlg-bg:var(--color-night)]">
-          <button id="start" class="btn btn-primary disabled:opacity-45" type="button">Start match</button>
+          <button
+            id="start"
+            class="btn btn-primary disabled:opacity-45"
+            type="button"
+            data-i18n="lobby.start"
+          >
+            Start match
+          </button>
         </div>
         <p id="lobbyMsg" role="status" class="m-0 min-h-5 text-sm text-dawn"></p>
       </div>
@@ -166,14 +189,16 @@
           type="button"
           aria-label="Report a problem"
           title="Report a problem"
+          data-i18n-attr="aria-label:report.title,title:report.title"
           class="min-h-10 shrink-0 rounded-xl bg-white/10 px-3 text-sm font-bold"
         >
-          ⚑
+          <span aria-hidden="true" translate="no">⚑</span>
         </button>
         <button
           id="slotsBtn"
           type="button"
           class="min-h-10 shrink-0 rounded-xl bg-white/10 px-3 text-sm font-bold"
+          data-i18n="lobby.title"
         >
           Room
         </button>
@@ -199,6 +224,7 @@
         <p
           id="stickHint"
           class="pointer-events-none absolute bottom-[max(12px,env(safe-area-inset-bottom))] left-0 w-full px-3 text-center text-xs text-white/40 sm:text-sm"
+          data-i18n="pad.stickHint"
         >
           Drag anywhere here to move. Flyers: push up to climb, let go to float
         </p>
@@ -212,6 +238,7 @@
             <span id="actArrow" hidden class="absolute inset-0"
               ><span
                 class="absolute top-1/2 -right-10 -translate-y-1/2 text-4xl leading-none text-white drop-shadow"
+                translate="no"
                 >➤</span
               ></span
             >
@@ -219,12 +246,13 @@
               id="atkKnob"
               class="absolute top-1/2 left-1/2 grid size-[60%] -translate-1/2 place-items-center rounded-full border-4 border-white/40 bg-[#e5484d]/90 font-display text-lg font-bold shadow-xl sm:text-xl"
             >
-              <span id="actLabel">Act</span>
+              <span id="actLabel" data-i18n="pad.act.act">Act</span>
             </div>
           </div>
           <p
             id="actHint"
             class="pointer-events-none absolute bottom-[max(12px,env(safe-area-inset-bottom))] left-0 w-[50%] text-center text-xs text-white/40 sm:text-sm"
+            data-i18n="pad.actHint.aim"
           >
             Hold here to attack ahead, push to attack that way. Keep holding to keep attacking
           </p>
@@ -233,6 +261,7 @@
           id="ping"
           type="button"
           class="absolute right-[max(12px,env(safe-area-inset-right))] bottom-[calc(var(--pad-bottom)+var(--jump)+12px)] grid size-(--ping) touch-none place-items-center rounded-full border-4 border-white/30 bg-[#e8c547]/60 font-display text-sm font-bold text-[#1a1406] shadow-xl data-[on]:scale-95 data-[on]:brightness-125 sm:text-base"
+          data-i18n="touch.ping"
         >
           Ping
         </button>
@@ -240,6 +269,7 @@
           id="jump"
           type="button"
           class="absolute right-[max(12px,env(safe-area-inset-right))] bottom-(--pad-bottom) grid size-(--jump) touch-none place-items-center rounded-full border-4 border-white/30 bg-[#3fbf6a]/75 font-display text-xl font-bold shadow-xl data-[on]:scale-95 data-[on]:brightness-125 sm:text-2xl"
+          data-i18n="pad.jump.jump"
         >
           Jump
         </button>
@@ -253,8 +283,10 @@
         <img id="overCrest" alt="" class="size-14" />
         <p id="overTitle" class="m-0 font-display text-3xl font-semibold"></p>
         <div class="flex w-full max-w-xs flex-col gap-2">
-          <button id="rematch" type="button" class="btn btn-primary">Rematch</button>
-          <button id="overRoom" type="button" class="btn">Change map, teams or slot</button>
+          <button id="rematch" type="button" class="btn btn-primary" data-i18n="end.rematch">Rematch</button>
+          <button id="overRoom" type="button" class="btn" data-i18n="pad.changeRoom">
+            Change map, teams or slot
+          </button>
         </div>
         <p id="overMsg" role="status" class="m-0 min-h-5 text-sm text-mute"></p>
       </div>
@@ -267,19 +299,24 @@
       class="overlay fixed inset-0 z-40 overflow-y-auto bg-night/90 touch-auto select-text"
     >
       <form id="reportForm" class="mx-auto flex min-h-full max-w-sm flex-col justify-center gap-3 p-5">
-        <h2 id="reportTitle" class="m-0 font-display text-2xl font-semibold">Report a problem</h2>
-        <p class="m-0 text-sm text-mute">This moment is marked in the match log, so it can be replayed.</p>
+        <h2 id="reportTitle" class="m-0 font-display text-2xl font-semibold" data-i18n="report.title">
+          Report a problem
+        </h2>
+        <p class="m-0 text-sm text-mute" data-i18n="pad.reportIntro">
+          This moment is marked in the match log, so it can be replayed.
+        </p>
         <textarea
           id="reportNote"
           aria-label="What went wrong?"
+          data-i18n-attr="aria-label:report.placeholder,placeholder:report.placeholder"
           rows="3"
           maxlength="500"
           placeholder="What went wrong?"
           class="rounded-xl border border-white/15 bg-deep p-3 text-base text-ink focus-visible:outline-2 focus-visible:outline-seed"
         ></textarea>
         <div class="grid grid-cols-2 gap-2">
-          <button id="reportCancel" class="btn" type="button">Cancel</button
-          ><button class="btn btn-primary" type="submit">Send</button>
+          <button id="reportCancel" class="btn" type="button" data-i18n="common.cancel">Cancel</button
+          ><button class="btn btn-primary" type="submit" data-i18n="common.send">Send</button>
         </div>
       </form>
     </dialog>
@@ -287,17 +324,21 @@
     <!-- 0. opened on a computer: the controller is for phones -->
     <section id="desktop" hidden class="fixed inset-0 overflow-y-auto touch-auto">
       <div class="mx-auto flex min-h-full max-w-md flex-col justify-center gap-4 p-6 text-center">
-        <div class="logo text-4xl" role="img" aria-label="Lanternfall">
+        <div class="logo text-4xl" role="img" aria-label="Lanternfall" translate="no">
           <img src="ui/mark.svg" alt="" /><span aria-hidden="true">Lanternfall</span>
         </div>
         <p class="build-label m-0 -mt-2 text-center text-xs text-mute/70"></p>
-        <p class="m-0 font-display text-2xl font-semibold">This page turns a phone into a controller</p>
-        <p class="m-0 text-mute">
+        <p class="m-0 font-display text-2xl font-semibold" data-i18n="pad.desktop.title">
+          This page turns a phone into a controller
+        </p>
+        <p class="m-0 text-mute" data-i18n="pad.desktop.text">
           Scan the QR code on the big screen with your phone. On a computer, play on the big screen itself
           with the keyboard or a gamepad, or join an online room from the game's menu.
         </p>
-        <a id="toGame" href="./" class="btn btn-primary no-underline">Open the game instead</a>
-        <button id="anyway" type="button" class="text-sm text-mute underline">
+        <a id="toGame" href="./" class="btn btn-primary no-underline" data-i18n="pad.desktop.open"
+          >Open the game instead</a
+        >
+        <button id="anyway" type="button" class="text-sm text-mute underline" data-i18n="pad.desktop.anyway">
           Use this browser as a controller anyway
         </button>
       </div>
@@ -306,7 +347,7 @@
     <!-- 4. gone -->
     <section id="gone" hidden class="fixed inset-0 grid place-content-center gap-4 p-8 text-center">
       <p id="goneMsg" class="m-0 font-display text-2xl"></p>
-      <button id="rejoin" class="btn btn-primary" type="button">Join again</button>
+      <button id="rejoin" class="btn btn-primary" type="button" data-i18n="pad.rejoin">Join again</button>
     </section>
 
     <script type="module" src="/src/pad/main.ts"></script>

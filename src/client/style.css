@@ -12,8 +12,9 @@
   --color-seed: #c8ff3c;
   --color-night: #03070c;
   --color-deep: #0b1820;
+  /* system-ui after each web font: it covers the scripts they lack (Fredoka has no Cyrillic; neither has CJK or Arabic) */
   --font-sans: 'Nunito Sans', system-ui, sans-serif;
-  --font-display: Fredoka, 'Trebuchet MS', sans-serif;
+  --font-display: Fredoka, 'Trebuchet MS', system-ui, sans-serif;
   --animate-toast: toast 3.2s ease forwards;
   @keyframes toast {
     0% {

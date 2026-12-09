@@ -11,11 +11,21 @@ import { isHandheld } from '../client/device';
 import { BUILD_LABEL, GIT_COMMIT } from '../version';
 import { haptic } from './haptics';
 import { attachAttackStick } from './aim-drag';
-import { WEARABLES, SEASONAL, resolveHat, wearable } from '../client/cosmetics';
+import {
+  WEARABLES,
+  SEASONAL,
+  resolveHat,
+  wearable,
+  hatName,
+  hatNote,
+  hatGroupName,
+} from '../client/cosmetics';
+import { t, onLocale } from '../client/i18n';
+import { startLocale } from '../client/locale';
 
 for (const el of document.querySelectorAll<HTMLElement>('.build-label')) {
   el.textContent = `v${BUILD_LABEL}`;
-  el.title = `commit ${GIT_COMMIT}`;
+  el.title = `commit ${GIT_COMMIT}`; // i18n-exempt: a build id for bug reports, the same in every language
 }
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T;
@@ -49,8 +59,11 @@ const LINK_RELAY = (() => {
 let relayAllowed = false;
 const relayFor = () => (LINK_RELAY && (!LINK_RELAY.foreign || relayAllowed) ? LINK_RELAY.url : DEFAULT_RELAY);
 const COLORS = ['var(--color-dusk)', 'var(--color-dawn)'];
+/** stands in for a team name while the sentence around it is escaped; the coloured name then takes its place */
+const TEAM_SLOT = '\u0001';
 const TEAM = ['dusk', 'dawn'];
-const TEAM_NAME = ['Dusk', 'Dawn'];
+/** a team's name in the player's language */
+const teamName = (team: number) => t(team === 0 ? 'team.0' : 'team.1');
 const store = {
   get: (k: string) => {
     try {
@@ -121,10 +134,13 @@ $<HTMLInputElement>('#name').value =
   })() || friendlyName(); // the game stores it as JSON
 /** a first-timer's name, so scanning and tapping Join is all it takes (they can change it) */
 function friendlyName(): string {
-  const a = ['Brave', 'Sleepy', 'Swift', 'Lucky', 'Sunny', 'Mossy', 'Glowy', 'Tiny', 'Bold', 'Merry'],
-    b = ['Moth', 'Beetle', 'Firefly', 'Cricket', 'Snail', 'Acorn', 'Fern', 'Toad', 'Wisp', 'Spark'];
+  const adjectives = t('name.adjectives').split(','),
+    nouns = t('name.nouns').split(',');
   const r = crypto.getRandomValues(new Uint8Array(2));
-  return `${a[r[0] % a.length]} ${b[r[1] % b.length]}`;
+  return t('name.pattern', {
+    adjective: adjectives[r[0] % adjectives.length],
+    noun: nouns[r[1] % nouns.length],
+  });
 }
 // the scanned link's code, else the last code typed here (a refresh or a link without one brings it back)
 $<HTMLInputElement>('#code').value = (qs.get('room') ?? store.get('room')).toUpperCase().slice(0, 4);
@@ -133,19 +149,17 @@ $('#joinForm').addEventListener('submit', (e) => {
   const name = $<HTMLInputElement>('#name').value.trim().slice(0, 16);
   const code = $<HTMLInputElement>('#code').value.trim().toUpperCase();
   if (!name) {
-    $('#joinMsg').textContent = 'Pick a name first.';
+    $('#joinMsg').textContent = t('net.pickName');
     return;
   }
   if (code.length !== 4) {
-    $('#joinMsg').textContent = 'The room code is the 4 letters on the big screen.';
+    $('#joinMsg').textContent = t('pad.codeHelp');
     return;
   }
   if (LINK_RELAY?.foreign && !relayAllowed) {
-    relayAllowed = confirm(
-      `This link connects to a game server at ${LINK_RELAY.host}, not this site. Only continue if you trust whoever shared it.`,
-    );
+    relayAllowed = confirm(t('pad.foreignRelay', { host: LINK_RELAY.host }));
     if (!relayAllowed) {
-      $('#joinMsg').textContent = 'Not connected: the link named another game server.';
+      $('#joinMsg').textContent = t('pad.notConnected');
       return;
     }
   }
@@ -181,7 +195,7 @@ function connect(code: string, name: string, resume = false) {
   }
   const c = new NetClient(relayFor());
   net = c;
-  if (!resume) $('#joinMsg').textContent = 'Connecting…';
+  if (!resume) $('#joinMsg').textContent = t('net.connecting');
   // attach to the screen whose code was scanned (?d=), or the room's host screen
   c.join(code, name, 'phone', Number(qs.get('d')) || undefined, key, playerId());
   c.hat(resolveHat(hatChoice()));
@@ -247,8 +261,10 @@ function connect(code: string, name: string, resume = false) {
     if (net === c) link?.receive(d as Sig);
   };
   // only what the relay itself says (`err`) lands here; a socket that fails or drops goes to onClose, which retries
-  c.onError = (msg) => {
+  c.onError = (message, code) => {
     if (net !== c) return;
+    // the relay names what went wrong; its own English sentence is the fallback for a code this page does not know
+    const msg = code ? t(`err.${code}`) : message;
     if (lostAt && !c.room) {
       gone(msg);
       return;
@@ -257,7 +273,7 @@ function connect(code: string, name: string, resume = false) {
       $('#joinMsg').textContent = msg;
       return;
     }
-    if (msg.includes('room closed')) {
+    if (code === 'room_closed' || message.includes('room closed')) {
       gone(msg);
       return;
     }
@@ -269,9 +285,7 @@ function connect(code: string, name: string, resume = false) {
       reconnect(code, name);
       return;
     }
-    gone(
-      `Can't reach the game. Check that this phone is on the internet (or the same Wi-Fi as the big screen) and try again.`,
-    );
+    gone(t('pad.unreachable'));
   };
 }
 
@@ -279,7 +293,7 @@ function connect(code: string, name: string, resume = false) {
 function reconnect(code: string, name: string) {
   if (!lostAt) lostAt = Date.now();
   if (Date.now() - lostAt > PHONE_GRACE_MS - 1000) {
-    gone('Lost the connection to the big screen.');
+    gone(t('pad.lost'));
     return;
   }
   renderScreen();
@@ -357,9 +371,10 @@ addEventListener('online', () => {
 function renderScreen() {
   const r = net?.room;
   if (!r) return;
-  $('#screen').textContent =
-    (r.displays.find((d) => d.id === r.me.display)?.label ?? '') +
-    (lostAt ? ' · reconnecting…' : link?.open ? ' · direct' : '');
+  const screen = r.displays.find((d) => d.id === r.me.display)?.label ?? '';
+  if (lostAt) $('#screen').textContent = t('pad.screen.reconnecting', { screen });
+  else if (link?.open) $('#screen').textContent = t('pad.screen.direct', { screen });
+  else $('#screen').textContent = screen;
 }
 
 function gone(msg: string) {
@@ -400,7 +415,9 @@ function sync() {
 function renderLobby() {
   const r = net?.room;
   if (!r) return;
-  const role = (x: string) => (x === 'matriarch' ? 'Matriarch' : 'Glimmer');
+  const role = (x: string) => esc(t(x === 'matriarch' ? 'role.matriarch' : 'role.glimmer'));
+  const botSlot = esc(t(playing ? 'pad.slot.takeOver' : 'pad.slot.play'));
+  const owner = (name: string, mine: boolean) => esc(mine ? t('who.you', { name }) : name);
   const col = (team: number) =>
     r.slots
       .map((sl, i) => ({ sl, i }))
@@ -408,16 +425,14 @@ function renderLobby() {
       .map(
         ({ sl, i }) =>
           `<button type="button" data-slot="${i}" ${sl.owner && !sl.mine ? 'disabled' : ''} class="flex min-h-14 flex-col items-start justify-center rounded-xl border px-3 py-1.5 text-left ${sl.mine ? 'border-seed bg-seed/15' : sl.owner ? 'border-white/10 bg-deep opacity-60' : 'border-dashed border-white/25 active:bg-white/10'}">
-      <span class="text-sm font-bold" style="color:${COLORS[team]}">${role(sl.role)}</span><span class="w-full truncate">${sl.owner ? esc(sl.owner) + (sl.mine ? ' (you)' : '') : playing ? 'Bot · tap to take over' : 'Bot · tap to play'}</span></button>`,
+      <span class="text-sm font-bold" style="color:${COLORS[team]}">${role(sl.role)}</span><span class="w-full truncate">${sl.owner ? owner(sl.owner, !!sl.mine) : botSlot}</span></button>`,
       )
       .join('');
   $('#slots').innerHTML =
-    `<div class="flex flex-col gap-2"><b class="font-display text-dusk">Dusk</b>${col(0)}</div><div class="flex flex-col gap-2"><b class="font-display text-dawn">Dawn</b>${col(1)}</div>`;
-  $('#lobbyHint').textContent = playing
-    ? 'A match is on. Tap a bot to take it over, right now.'
-    : lastWon >= 0
-      ? `${TEAM_NAME[lastWon]} won! Tap Rematch, or change the map, teams or your slot first.`
-      : 'Tap a slot to play it. Bots play the rest.';
+    `<div class="flex flex-col gap-2"><b class="font-display text-dusk">${esc(teamName(0))}</b>${col(0)}</div><div class="flex flex-col gap-2"><b class="font-display text-dawn">${esc(teamName(1))}</b>${col(1)}</div>`;
+  if (playing) $('#lobbyHint').textContent = t('pad.hint.playing');
+  else if (lastWon >= 0) $('#lobbyHint').textContent = t('pad.hint.won', { team: teamName(lastWon) });
+  else $('#lobbyHint').textContent = t('pad.hint.default');
   // between matches every phone can do what the big screen can: size, map, teams, start (nobody needs to walk to the computer)
   $('#between').hidden = playing;
   $('#size')
@@ -433,13 +448,13 @@ function renderLobby() {
   const start = $<HTMLButtonElement>('#start');
   start.hidden = playing && mySlot < 0;
   start.disabled = !playing && mySlot < 0;
-  start.textContent = playing
-    ? 'Back to my controller'
-    : mySlot < 0
-      ? 'Take a slot to start'
-      : played
-        ? 'Rematch'
-        : 'Start match';
+  start.textContent = t(startLabel());
+}
+/** what the room view's big button says */
+function startLabel() {
+  if (playing) return 'pad.start.back';
+  if (mySlot < 0) return 'pad.start.needSlot';
+  return played ? 'end.rematch' : 'lobby.start';
 }
 $('#slots').addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-slot]');
@@ -484,23 +499,22 @@ const hatChoice = () => {
 function renderHats() {
   const choice = hatChoice(),
     today = wearable(resolveHat(SEASONAL))!;
-  const now =
-    choice === SEASONAL
-      ? `Seasonal${today.id === 'none' ? '' : ` · ${today.icon} ${today.name}`}`
-      : `${wearable(choice)?.icon ?? ''} ${wearable(choice)?.name ?? 'No hat'}`;
-  $('#hatNow').textContent = now;
+  const withIcon = (hat: { id: string; icon: string }) => `${hat.icon} ${hatName(hat.id)}`;
+  const seasonal =
+    today.id === 'none' ? t('wardrobe.seasonal') : `${t('wardrobe.seasonal')} · ${withIcon(today)}`;
+  $('#hatNow').textContent = choice === SEASONAL ? seasonal : withIcon(wearable(choice) ?? wearable('none')!);
   const btn = (id: string, icon: string, label: string, sub: string) =>
     `<button type="button" data-hat="${id}" aria-pressed="${choice === id}" class="flex min-h-12 items-center gap-2 rounded-xl border border-white/12 bg-night px-2 py-1 text-left text-sm font-bold leading-tight aria-pressed:border-seed aria-pressed:bg-seed/15"><span class="w-6 shrink-0 text-center text-xl" aria-hidden="true">${icon}</span><span class="min-w-0">${label}<small class="block truncate text-[11px] font-normal text-mute">${sub}</small></span></button>`;
   const groups = [...new Set(WEARABLES.map((w) => w.group))];
   $('#hats').innerHTML =
-    `<div class="grid grid-cols-2 gap-2 sm:grid-cols-3">${btn(SEASONAL, '📅', 'Seasonal', today.id === 'none' ? 'Nothing today' : `Today: ${today.name}`)}</div>` +
+    `<div class="grid grid-cols-2 gap-2 sm:grid-cols-3">${btn(SEASONAL, '📅', t('wardrobe.seasonal'), today.id === 'none' ? t('wardrobe.nothingToday') : t('wardrobe.today', { hat: hatName(today.id) }))}</div>` +
     groups
       .map(
         (g) =>
-          `<b class="text-xs tracking-wider text-mute uppercase">${g}</b><div class="grid grid-cols-2 gap-2 sm:grid-cols-3">${WEARABLES.filter(
+          `<b class="text-xs tracking-wider text-mute uppercase">${hatGroupName(g)}</b><div class="grid grid-cols-2 gap-2 sm:grid-cols-3">${WEARABLES.filter(
             (w) => w.group === g,
           )
-            .map((w) => btn(w.id, w.icon, w.name, w.note ?? ''))
+            .map((w) => btn(w.id, w.icon, hatName(w.id), hatNote(w.id)))
             .join('')}</div>`,
       )
       .join('');
@@ -514,62 +528,67 @@ $('#hats').addEventListener('click', (e) => {
   net?.hat(resolveHat(hatChoice()));
 });
 renderHats();
+// the language arrives after the page: everything built in code is built again in it
+onLocale(() => {
+  renderHats();
+  renderScreen();
+  renderLobby();
+  renderPad();
+});
 
 // ------------------------------------------------------------------ controller
-const FORM: Record<string, [string, string, string]> = {
-  // name, jump label, action label
-  matriarch: ['Matriarch', 'Flap', 'Dive'],
-  glimmer: ['Glimmer', 'Jump', 'Act'],
-  gossamer: ['Gossamer', 'Jump', 'Act'],
-  lance: ['Lance Ember', 'Fly', 'Strike'],
-  flare: ['Flare Ember', 'Fly', 'Shoot'],
-};
+/** per form: its name, what the jump button does and what the action does (string keys) */
+const FORM = {
+  matriarch: ['form.matriarch', 'pad.jump.flap', 'pad.act.dive'],
+  glimmer: ['form.glimmer', 'pad.jump.jump', 'pad.act.act'],
+  gossamer: ['form.gossamer', 'pad.jump.jump', 'pad.act.act'],
+  lance: ['form.lance', 'pad.jump.fly', 'pad.act.strike'],
+  flare: ['form.flare', 'pad.jump.fly', 'pad.act.shoot'],
+} as const;
+const isForm = (id: string): id is keyof typeof FORM => Object.hasOwn(FORM, id);
+/** the one line under the player's name: the most pressing thing about their firefly right now */
+function statusKey() {
+  if (!view) return 'pad.status.ready';
+  if (!view.alive) return 'pad.status.down';
+  if (view.riding) return 'pad.status.riding';
+  if (view.beetle === 'ride') return 'pad.status.ride';
+  if (view.beetle === 'tug') return 'pad.status.tug';
+  if (view.call === 'coming') return 'pad.status.coming';
+  if (view.call === 'busy') return 'pad.status.busy';
+  return view.carrying ? 'pad.status.carrying' : 'pad.status.look';
+}
 function renderPad() {
   const r = net?.room;
   if (!r || mySlot < 0) return;
   const sl = r.slots[mySlot];
   const team = view?.team ?? sl.team;
-  const [form, jump, action] = FORM[view?.form ?? sl.role] ?? FORM.glimmer;
+  const formId = view?.form ?? sl.role;
+  const [form, jump, action] = isForm(formId) ? FORM[formId] : FORM.glimmer;
+  const who = t('who.role', { team: teamName(team), role: t(form) });
   $('#who').innerHTML =
-    `<span style="color:${COLORS[team]}">${team === 0 ? 'Dusk' : 'Dawn'} ${form}</span> · ${esc($('#me').textContent ?? '')}`;
+    `<span style="color:${COLORS[team]}">${esc(who)}</span> · ${esc($('#me').textContent ?? '')}`;
   $<HTMLImageElement>('#crest').src = `ui/crest_${TEAM[team]}.svg`;
-  $('#status').textContent = !view
-    ? 'Get ready…'
-    : !view.alive
-      ? 'Taken out: back in a moment'
-      : view.riding
-        ? 'Riding the beetle to your gate'
-        : view.beetle === 'ride'
-          ? 'Hold down on the stick to ride the beetle'
-          : view.beetle === 'tug'
-            ? 'Hold down on the stick to pull the rider off'
-            : view.call === 'coming'
-              ? 'Your Matriarch is on her way'
-              : view.call === 'busy'
-                ? 'Your Matriarch is busy right now'
-                : view.carrying
-                  ? 'Carrying a seed: bring it to your hearth'
-                  : 'Look for your name on the big screen';
+  $('#status').textContent = t(statusKey());
   // the Matriarch climbs on the stick, so Flap would only take room from the attack stick (and she can't ping herself)
   const queen = (view?.form ?? sl.role) === 'matriarch';
   $('#ping').hidden = queen;
   $('#jump').hidden = queen;
   $('#padBg').style.background =
     `radial-gradient(120% 90% at 50% 120%, color-mix(in oklab, ${COLORS[team]} ${view && !view.alive ? 8 : 28}%, transparent), #03070c 70%)`;
-  $('#jump').textContent = jump;
-  $('#actLabel').textContent = action;
+  $('#jump').textContent = t(jump);
+  $('#actLabel').textContent = t(action);
   const over = view?.won !== undefined;
   $('#over').hidden = !over;
   if (over) {
     const won = view!.won!;
-    $('#overTitle').innerHTML =
-      `<span style="color:${COLORS[won]}">${TEAM_NAME[won]}</span> wins${won === team ? '! 🎉' : ''}`;
+    // the winner's name in its colour, inside a sentence the language orders its own way
+    const winner = `<span style="color:${COLORS[won]}">${esc(teamName(won))}</span>`;
+    const sentence = esc(t(won === team ? 'pad.over.youWin' : 'pad.over.wins', { team: TEAM_SLOT }));
+    $('#overTitle').innerHTML = sentence.replace(TEAM_SLOT, winner);
     $<HTMLImageElement>('#overCrest').src = `ui/crest_${TEAM[won]}.svg`;
-    $('#overMsg').textContent = rematchWanted ? 'Starting the rematch…' : '';
+    $('#overMsg').textContent = rematchWanted ? t('net.rematchStarting') : '';
   }
-  $('#actHint').textContent = aimable()
-    ? 'Hold here to attack ahead, push to attack that way. Keep holding to keep attacking'
-    : 'Touch anywhere here to act';
+  $('#actHint').textContent = t(aimable() ? 'pad.actHint.aim' : 'pad.actHint.tap');
 }
 $('#slotsBtn').addEventListener('click', () => {
   wantsLobby = true;
@@ -579,7 +598,7 @@ $('#slotsBtn').addEventListener('click', () => {
 $('#rematch').addEventListener('click', () => {
   if (!net?.room) return;
   rematchWanted = true;
-  $('#overMsg').textContent = 'Starting the rematch…';
+  $('#overMsg').textContent = t('net.rematchStarting');
   net.start(); // starts now if the relay is done with the last match (or it desynced); otherwise onRoom starts it when it is
 });
 $('#overRoom').addEventListener('click', () => {
@@ -637,7 +656,7 @@ $('#reportForm').addEventListener('submit', (e) => {
   if (net && playing) {
     net.report(reportNote.value.trim());
     haptic(30);
-    showNote('Report sent: this moment is marked in the match log.');
+    showNote(t('pad.reportSent'));
   }
   closeReport();
 });
@@ -875,6 +894,7 @@ const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 // the controller is a phone thing; a computer that lands here (a pasted link, say) is sent to the game
 $('#anyway').addEventListener('click', () => show('join'));
 show(isHandheld() || qs.has('anyway') ? 'join' : 'desktop');
+void startLocale();
 
 // agent and debug hooks (AGENTS.md §5): inspect the link and relay connection, drop either, hold buttons
 Object.assign(window, {
