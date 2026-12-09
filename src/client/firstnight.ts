@@ -4,16 +4,19 @@
 import type { Ev, State } from '../sim/sim';
 import type { World } from '../sim/world';
 import { binds, keyName } from './keys';
+import { t, tKey, tList } from './i18n';
 
+type StepId = 'move' | 'seed' | 'deposit' | 'stone' | 'kiln' | 'beetle' | 'win';
 interface Step {
-  id: string;
-  title: string;
-  text: () => string;
+  /** also names its text: `firstNight.<id>.title` and `.text` (data/strings) */
+  id: StepId;
+  /** values for the placeholders in its text (the keys this player has bound) */
+  vars?: () => Record<string, string>;
   done: (e: Ev, me: number) => boolean;
   target?: (s: State, w: World, me: number) => { x: number; y: number } | null;
 }
 
-const k = (a: 'left' | 'right' | 'down' | 'jump' | 'act') => binds[0][a].map(keyName).join(' or ');
+const k = (a: 'left' | 'right' | 'down' | 'jump' | 'act') => tList(binds[0][a].map(keyName), 'disjunction');
 const nearest = <T extends { x: number; y: number }>(list: T[], s: State, me: number) => {
   const p = s.players[me];
   return (
@@ -29,15 +32,11 @@ const at = (o: { x: number; y: number } | null) => o && { x: o.x / 256, y: o.y /
 export const STEPS: Step[] = [
   {
     id: 'move',
-    title: 'Move and jump',
-    text: () =>
-      `Walk with ${k('left')} / ${k('right')} (or the stick) and jump with ${k('jump')} (A on a gamepad). Hold Jump to jump higher.`,
+    vars: () => ({ left: k('left'), right: k('right'), jump: k('jump') }),
     done: (e, me) => e.e === 'jump' && e.slot === me,
   },
   {
     id: 'seed',
-    title: 'Grab a glowseed',
-    text: () => 'Walk into a seed pod to pick up a glowing seed.',
     done: (e, me) => e.e === 'seed_picked' && e.slot === me,
     target: (s, _w, me) =>
       at(
@@ -50,8 +49,6 @@ export const STEPS: Step[] = [
   },
   {
     id: 'deposit',
-    title: 'Bring it home',
-    text: () => 'Carry the seed into your hearth and wait a moment. Fill the hearth to win (Harvest).',
     done: (e, me) => e.e === 'deposit' && e.slot === me,
     target: (s, w, me) => ({
       x: w.hearths[s.players[me].team].x / 256,
@@ -60,9 +57,6 @@ export const STEPS: Step[] = [
   },
   {
     id: 'stone',
-    title: 'Light a moonstone',
-    text: () =>
-      'Stand on a moonstone until it lights up for your team. Hold all three to win (Constellation).',
     done: (e, me) => e.e === 'stone_lit' && ((e.slots as number[] | undefined) ?? []).includes(me),
     target: (s, _w, me) =>
       at(
@@ -75,9 +69,6 @@ export const STEPS: Step[] = [
   },
   {
     id: 'kiln',
-    title: 'Become an Ember',
-    text: () =>
-      'With a seed in hand, stand still at a kiln your Matriarch has claimed (it glows in your colour). You become a flying fighter.',
     done: (e, me) => e.e === 'transform' && e.slot === me,
     target: (s, _w, me) =>
       at(
@@ -90,16 +81,12 @@ export const STEPS: Step[] = [
   },
   {
     id: 'beetle',
-    title: 'Ride the beetle',
-    text: () =>
-      `Hold ${k('down')} on the big beetle to ride it toward your gate. Getting there wins (Procession).`,
+    vars: () => ({ down: k('down') }),
     done: (e, me) => e.e === 'beetle_mount' && e.slot === me,
     target: (s) => ({ x: s.beetle.x / 256, y: 1040 - 140 }),
   },
   {
     id: 'win',
-    title: 'Win the night',
-    text: () => 'You know all four races now (the fourth: your Matriarch snuffs theirs). Any one wins. Go!',
     done: (e) => e.e === 'win',
   },
 ];
@@ -139,8 +126,8 @@ export class FirstNight {
     }
     const st = this.current;
     this.el.hidden = false;
-    this.el.innerHTML = `<div class="flex items-center justify-between gap-2"><b class="font-display text-seed">First Night · ${this.step + 1} of ${STEPS.length}</b><span class="flex gap-1" aria-hidden="true">${STEPS.map((_, i) => `<i class="block size-[.6cqw] min-h-1.5 min-w-1.5 rounded-full ${i < this.step ? 'bg-seed' : i === this.step ? 'bg-ink' : 'bg-white/25'}"></i>`).join('')}</span></div>
-      <b class="block font-display text-[1.25em] text-ink">${st.title}</b><span class="block text-ink/90">${st.text()}</span>`;
+    this.el.innerHTML = `<div class="flex items-center justify-between gap-2"><b class="font-display text-seed">${t('firstNight.progress', { step: this.step + 1, total: STEPS.length })}</b><span class="flex gap-1" aria-hidden="true">${STEPS.map((_, i) => `<i class="block size-[.6cqw] min-h-1.5 min-w-1.5 rounded-full ${i < this.step ? 'bg-seed' : i === this.step ? 'bg-ink' : 'bg-white/25'}"></i>`).join('')}</span></div>
+      <b class="block font-display text-[1.25em] text-ink">${t(`firstNight.${st.id}.title`)}</b><span class="block text-ink/90">${tKey(`firstNight.${st.id}.text`, st.vars?.())}</span>`;
   }
   close() {
     this.el.hidden = true;

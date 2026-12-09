@@ -1,5 +1,6 @@
 // Devices -> one InputMask per local player per tick (AGENTS.md §2).
 import { B } from '../sim/sim';
+import { t } from './i18n';
 import { attachAttackStick, aimBits } from '../pad/aim-drag';
 
 export type Device = 'kb1' | 'kb2' | 'kbAny' | 'pad0' | 'pad1' | 'pad2' | 'pad3' | 'touch';
@@ -180,9 +181,9 @@ export function mountTouch(el: HTMLElement, input: Input) {
     ['▶', B.R, 'r'],
     ['▲', B.U, 'u'],
     ['▼', B.D, 'd'],
-    ['Jump', B.JUMP, 'j'],
-    ['Act', 0, 'a'],
-    ['Ping', B.PING, 'p'],
+    [t('touch.jump'), B.JUMP, 'j'],
+    [t('touch.act'), 0, 'a'],
+    [t('touch.ping'), B.PING, 'p'],
   ];
   el.innerHTML = btns
     .map(

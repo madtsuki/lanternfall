@@ -3,9 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Lanternfall</title>
+    <title translate="no">Lanternfall</title>
     <meta
       name="description"
+      data-i18n-attr="content:meta.description"
       content="Lanternfall: two firefly colonies, four ways to win. A team arena game for the couch, the phone and online."
     />
     <meta name="theme-color" content="#03070c" />
@@ -13,6 +14,7 @@
     <meta property="og:title" content="Lanternfall" />
     <meta
       property="og:description"
+      data-i18n-attr="content:meta.ogDescription"
       content="Dusk vs Dawn. Two firefly colonies, four ways to win, one night."
     />
     <meta property="og:url" content="https://lanternfall.madtsuki.com/" />
@@ -54,13 +56,17 @@
             class="side flex w-max items-center gap-[.7cqw] rounded-[1cqw] bg-[#040a10]/70 px-[.8cqw] py-[.4cqw]"
             data-team="0"
           >
-            <img class="size-[3cqw]" src="ui/crest_dusk.svg" alt="Dusk" />
+            <img class="size-[3cqw]" src="ui/crest_dusk.svg" alt="Dusk" data-i18n-attr="alt:team.0" />
             <div class="wicks flex gap-[.15cqw]"></div>
             <div class="races flex gap-[.8cqw]"></div>
           </div>
           <div class="flex flex-col items-center">
             <div class="rounded-[1cqw] bg-[#040a10]/70 px-[1.2cqw] py-[.3cqw] text-center">
-              <div id="clock" class="font-display text-[clamp(14px,2.2cqw,34px)] leading-none font-bold">
+              <div
+                id="clock"
+                translate="no"
+                class="font-display text-[clamp(14px,2.2cqw,34px)] leading-none font-bold"
+              >
                 0:00
               </div>
               <div
@@ -75,7 +81,7 @@
           >
             <div class="races flex gap-[.8cqw]"></div>
             <div class="wicks flex gap-[.15cqw]"></div>
-            <img class="size-[3cqw]" src="ui/crest_dawn.svg" alt="Dawn" />
+            <img class="size-[3cqw]" src="ui/crest_dawn.svg" alt="Dawn" data-i18n-attr="alt:team.1" />
           </div>
         </div>
 
@@ -108,10 +114,10 @@
           id="loading"
           class="absolute inset-0 z-50 grid place-content-center justify-items-center gap-4 bg-[#07101e] p-6"
         >
-          <div class="logo text-[min(11vw,84px)]" role="img" aria-label="Lanternfall">
+          <div class="logo text-[min(11vw,84px)]" role="img" aria-label="Lanternfall" translate="no">
             <img src="ui/mark.svg" alt="" /><span aria-hidden="true">Lanternfall</span>
           </div>
-          <p id="loadMsg" class="m-0">Loading the garden…</p>
+          <p id="loadMsg" class="m-0" data-i18n="load.msg">Loading the garden…</p>
           <p class="build-label m-0 text-xs text-mute/70"></p>
           <div class="h-2 w-[min(50vw,360px)] overflow-hidden rounded-full bg-[#17303b]">
             <i id="loadBar" class="block h-full w-0 bg-seed"></i>
@@ -140,10 +146,11 @@
               class="logo text-[clamp(2rem,9vw,3.25rem)] short:text-2xl"
               role="img"
               aria-label="Lanternfall"
+              translate="no"
             >
               <img src="ui/mark.svg" alt="" /><span aria-hidden="true">Lanternfall</span>
             </div>
-            <p class="m-0 text-[15px] text-mute short:text-xs">
+            <p class="m-0 text-[15px] text-mute short:text-xs" data-i18n="menu.tagline">
               Dusk vs Dawn: two firefly colonies, four ways to win, one night.
             </p>
           </header>
@@ -166,13 +173,15 @@
                   class="map-step grid size-10 place-items-center rounded-xl bg-deep text-xl text-ink hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-seed disabled:opacity-35 short:size-8"
                   data-mapstep="-1"
                   aria-label="Previous map"
+                  data-i18n-attr="aria-label:menu.map.prev"
                 >
-                  ‹
+                  <span aria-hidden="true" translate="no">‹</span>
                 </button>
                 <div class="min-w-0 text-center">
-                  <h2 id="mapTitle" class="m-0 truncate font-display text-xl font-semibold short:text-base">
-                    Night Garden
-                  </h2>
+                  <h2
+                    id="mapTitle"
+                    class="m-0 truncate font-display text-xl font-semibold short:text-base"
+                  ></h2>
                   <p id="mapBlurb" class="m-0 h-5 truncate text-sm text-mute short:hidden"></p>
                 </div>
                 <button
@@ -180,131 +189,154 @@
                   class="map-step grid size-10 place-items-center rounded-xl bg-deep text-xl text-ink hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-seed disabled:opacity-35 short:size-8"
                   data-mapstep="1"
                   aria-label="Next map"
+                  data-i18n-attr="aria-label:menu.map.next"
                 >
-                  ›
+                  <span aria-hidden="true" translate="no">›</span>
                 </button>
                 <button
                   type="button"
                   id="mapRandom"
                   class="min-h-10 rounded-xl bg-deep px-3 text-sm font-bold text-ink hover:bg-white/10 aria-pressed:bg-ink aria-pressed:text-deep focus-visible:outline-2 focus-visible:outline-seed disabled:opacity-35 short:min-h-8"
                   aria-pressed="false"
+                  data-i18n="menu.map.random"
                 >
                   Random
                 </button>
               </div>
               <ul
                 aria-label="First team to finish any one wins"
+                data-i18n-attr="aria-label:menu.races.label"
                 class="m-0 grid list-none grid-cols-2 gap-2 p-0 text-[13px] leading-snug sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 short:hidden"
               >
                 <li class="flex items-start gap-2 rounded-xl bg-deep p-2">
                   <img class="size-6 shrink-0" src="ui/icon_win_snuff.svg" alt="" /><span
-                    ><b class="block font-display text-ink">Snuff</b
-                    ><span class="text-mute"
-                      >Take out their Matriarch <span data-tun="wicks">4</span>–<span data-tun="bigWicks"
-                        >6</span
-                      >
-                      times</span
-                    ></span
-                  >
+                    ><b class="block font-display text-ink" data-i18n="race.snuff.name">Snuff</b
+                    ><span class="text-mute" data-i18n="menu.race.snuff"></span
+                  ></span>
                 </li>
                 <li class="flex items-start gap-2 rounded-xl bg-deep p-2">
                   <img class="size-6 shrink-0" src="ui/icon_win_harvest.svg" alt="" /><span
-                    ><b class="block font-display text-ink">Harvest</b
-                    ><span class="text-mute"
-                      >Fill your hearth with <span data-tun="sockets">19–40</span> seeds</span
-                    ></span
-                  >
+                    ><b class="block font-display text-ink" data-i18n="race.harvest.name">Harvest</b
+                    ><span class="text-mute" data-i18n="menu.race.harvest"></span
+                  ></span>
                 </li>
                 <li class="flex items-start gap-2 rounded-xl bg-deep p-2">
                   <img class="size-6 shrink-0" src="ui/icon_win_procession.svg" alt="" /><span
-                    ><b class="block font-display text-ink">Procession</b
-                    ><span class="text-mute">Ride the beetle to your gate</span></span
+                    ><b class="block font-display text-ink" data-i18n="race.procession.name">Procession</b
+                    ><span class="text-mute" data-i18n="menu.race.procession"
+                      >Ride the beetle to your gate</span
+                    ></span
                   >
                 </li>
                 <li class="flex items-start gap-2 rounded-xl bg-deep p-2">
                   <img class="size-6 shrink-0" src="ui/icon_win_constellation.svg" alt="" /><span
-                    ><b class="block font-display text-ink">Constellation</b
-                    ><span class="text-mute">Light and hold all 3 moonstones</span></span
+                    ><b class="block font-display text-ink" data-i18n="race.constellation.name"
+                      >Constellation</b
+                    ><span class="text-mute" data-i18n="menu.race.constellation"
+                      >Light and hold all 3 moonstones</span
+                    ></span
                   >
                 </li>
               </ul>
             </section>
 
             <!-- play: quick starts, then a custom match -->
-            <section aria-label="Play" class="panel flex flex-col gap-3 p-4 sm:p-5 short:gap-1.5 short:p-2.5">
+            <section
+              aria-label="Play"
+              data-i18n-attr="aria-label:play.default"
+              class="panel flex flex-col gap-3 p-4 sm:p-5 short:gap-1.5 short:p-2.5"
+            >
               <button
                 id="firstNight"
                 class="btn min-h-14 py-2 text-base leading-tight short:min-h-10 short:text-sm"
                 data-act="firstNight"
                 type="button"
               >
-                First Night
+                <span data-i18n="firstNight.name">First Night</span>
               </button>
               <div class="flex items-center gap-3 text-xs font-bold tracking-wider text-mute uppercase">
-                <span class="h-px flex-1 bg-white/10"></span>Custom match<span
-                  class="h-px flex-1 bg-white/10"
-                ></span>
+                <span class="h-px flex-1 bg-white/10"></span><span data-i18n="menu.custom">Custom match</span
+                ><span class="h-px flex-1 bg-white/10"></span>
               </div>
-              <div class="seg" data-k="mode" role="group" aria-label="Mode">
+              <div
+                class="seg"
+                data-k="mode"
+                role="group"
+                aria-label="Mode"
+                data-i18n-attr="aria-label:menu.mode"
+              >
                 <button type="button" data-v="solo">
-                  <b class="block">Vs bots</b><small>You + bots</small>
+                  <b class="block" data-i18n="mode.solo.name">Vs bots</b
+                  ><small data-i18n="mode.solo.note">You + bots</small>
                 </button>
                 <button type="button" data-v="coop">
-                  <b class="block">Co-op</b><small>2 players, 1 team</small>
+                  <b class="block" data-i18n="mode.coop.name">Co-op</b
+                  ><small data-i18n="mode.coop.note">2 players, 1 team</small>
                 </button>
                 <button type="button" data-v="couch">
-                  <b class="block">Versus</b><small>2 players, rivals</small>
+                  <b class="block" data-i18n="mode.couch.name">Versus</b
+                  ><small data-i18n="mode.couch.note">2 players, rivals</small>
                 </button>
                 <button type="button" data-v="room">
-                  <b class="block">Room</b><small>Phones + online</small>
+                  <b class="block" data-i18n="mode.room.name">Room</b
+                  ><small data-i18n="mode.room.note">Phones + online</small>
                 </button>
                 <button type="button" data-v="watch">
-                  <b class="block">Watch</b><small>Bots only</small>
+                  <b class="block" data-i18n="mode.watch.name">Watch</b
+                  ><small data-i18n="mode.watch.note">Bots only</small>
                 </button>
               </div>
               <div class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 short:gap-y-1">
-                <span id="lbl-team" class="text-sm text-mute">Team</span>
+                <span id="lbl-team" class="text-sm text-mute" data-i18n="menu.team">Team</span>
                 <div class="seg" data-k="team" role="group" aria-labelledby="lbl-team">
-                  <button type="button" data-v="0">Dusk</button><button type="button" data-v="1">Dawn</button>
+                  <button type="button" data-v="0" data-i18n="team.0">Dusk</button
+                  ><button type="button" data-v="1" data-i18n="team.1">Dawn</button>
                 </div>
-                <span id="lbl-role" class="text-sm text-mute">Role</span>
+                <span id="lbl-role" class="text-sm text-mute" data-i18n="menu.role">Role</span>
                 <div class="seg" data-k="role" role="group" aria-labelledby="lbl-role">
-                  <button type="button" data-v="glimmer">Glimmer</button
-                  ><button type="button" data-v="matriarch">Matriarch</button>
+                  <button type="button" data-v="glimmer" data-i18n="role.glimmer">Glimmer</button
+                  ><button type="button" data-v="matriarch" data-i18n="role.matriarch">Matriarch</button>
                 </div>
-                <span id="lbl-size" class="text-sm text-mute">Team size</span>
+                <span id="lbl-size" class="text-sm text-mute" data-i18n="menu.size">Team size</span>
                 <div class="seg" data-k="size" role="group" aria-labelledby="lbl-size">
-                  <button type="button" data-v="2">2v2</button><button type="button" data-v="3">3v3</button
-                  ><button type="button" data-v="4">4v4</button><button type="button" data-v="5">5v5</button>
+                  <button type="button" data-v="2" translate="no">2v2</button
+                  ><button type="button" data-v="3" translate="no">3v3</button
+                  ><button type="button" data-v="4" translate="no">4v4</button
+                  ><button type="button" data-v="5" translate="no">5v5</button>
                 </div>
                 <span
                   id="lbl-tier"
                   class="text-sm text-mute"
                   title="Handicap: give the side with newer players stronger bots"
+                  data-i18n="menu.bots.0"
+                  data-i18n-attr="title:menu.bots.help"
                   >Dusk bots</span
                 >
                 <div class="seg" data-k="tier" role="group" aria-labelledby="lbl-tier">
-                  <button type="button" data-v="bronze">Bronze</button
-                  ><button type="button" data-v="silver">Silver</button
-                  ><button type="button" data-v="gold">Gold</button>
+                  <button type="button" data-v="bronze" data-i18n="tier.bronze">Bronze</button
+                  ><button type="button" data-v="silver" data-i18n="tier.silver">Silver</button
+                  ><button type="button" data-v="gold" data-i18n="tier.gold">Gold</button>
                 </div>
                 <span
                   id="lbl-tier2"
                   class="text-sm text-mute"
                   title="Handicap: give the side with newer players stronger bots"
+                  data-i18n="menu.bots.1"
+                  data-i18n-attr="title:menu.bots.help"
                   >Dawn bots</span
                 >
                 <div class="seg" data-k="tier2" role="group" aria-labelledby="lbl-tier2">
-                  <button type="button" data-v="bronze">Bronze</button
-                  ><button type="button" data-v="silver">Silver</button
-                  ><button type="button" data-v="gold">Gold</button>
+                  <button type="button" data-v="bronze" data-i18n="tier.bronze">Bronze</button
+                  ><button type="button" data-v="silver" data-i18n="tier.silver">Silver</button
+                  ><button type="button" data-v="gold" data-i18n="tier.gold">Gold</button>
                 </div>
-                <label for="menuName" class="text-sm text-mute">Name</label
+                <label for="menuName" class="text-sm text-mute" data-i18n="menu.name">Name</label
                 ><input
                   id="menuName"
                   maxlength="16"
                   autocomplete="nickname"
                   placeholder="Shown over your firefly"
+                  data-i18n-attr="placeholder:menu.namePlaceholder"
                   class="min-h-10 w-full min-w-0 rounded-xl border border-white/15 bg-deep px-3 text-base text-ink focus-visible:outline-2 focus-visible:outline-seed short:min-h-8 short:text-sm"
                 />
               </div>
@@ -313,18 +345,28 @@
               <div
                 class="sticky bottom-0 z-10 -mx-4 -mb-4 rounded-b-2xl border-t border-white/10 bg-[#08121a]/95 p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:-mx-5 sm:-mb-5 lg:static lg:m-0 lg:border-0 lg:bg-transparent lg:p-0 short:sticky short:-mx-2.5 short:-mb-2.5 short:border-t short:bg-[#08121a]/95 short:px-2.5 short:py-1.5"
               >
-                <button id="play" class="btn btn-primary min-h-13 short:min-h-9 short:py-1" type="button">
+                <button
+                  id="play"
+                  class="btn btn-primary min-h-13 short:min-h-9 short:py-1"
+                  type="button"
+                  data-i18n="play.default"
+                >
                   Play
                 </button>
               </div>
             </section>
           </div>
 
-          <nav aria-label="More" class="flex flex-wrap items-center justify-center gap-2 short:gap-1">
+          <nav
+            aria-label="More"
+            data-i18n-attr="aria-label:menu.more"
+            class="flex flex-wrap items-center justify-center gap-2 short:gap-1"
+          >
             <button
               class="btn w-auto! min-h-10 px-4 py-1.5 text-base short:min-h-8 short:text-sm"
               data-act="options"
               type="button"
+              data-i18n="options.title"
             >
               Options
             </button>
@@ -332,6 +374,7 @@
               class="btn w-auto! min-h-10 px-4 py-1.5 text-base short:min-h-8 short:text-sm"
               data-act="open:rules"
               type="button"
+              data-i18n="rules.title"
             >
               How to play
             </button>
@@ -339,6 +382,7 @@
               class="btn w-auto! min-h-10 px-4 py-1.5 text-base short:min-h-8 short:text-sm"
               data-act="open:wardrobeDlg"
               type="button"
+              data-i18n="wardrobe.title"
             >
               Wardrobe
             </button>
@@ -358,91 +402,67 @@
       >
         <div class="flex min-h-full items-center justify-center p-4">
           <div class="panel flex w-full max-w-3xl flex-col gap-3 p-5 text-sm text-mute sm:p-6">
-            <h2 id="rulesTitle" class="m-0 font-display text-3xl font-semibold text-ink">How to play</h2>
-            <p class="m-0">
-              The first team to finish any one race wins: <b class="text-ink">Snuff</b> (take out the rival
-              Matriarch <span data-tun="wicks">4</span> times; <span data-tun="midWicks">5</span> at
-              <span data-tun="midTeam">4v4</span>, <span data-tun="bigWicks">6</span> at
-              <span data-tun="bigTeam">5v5</span>), <b class="text-ink">Harvest</b> (carry
-              <span data-tun="sockets">19–40</span> glowseeds into your hearth; more on bigger teams),
-              <b class="text-ink">Procession</b> (ride the beetle all the way to your gate) or
-              <b class="text-ink">Constellation</b> (stand on each moonstone for
-              <span data-tun="light">3.5</span> s to light it; hold all three for
-              <span data-tun="hold">13–22</span> s). At <b class="text-ink">Moonset</b> (<span
-                data-tun="moonset"
-                >5:00</span
-              >) deposits count double and the beetle hurries; at <b class="text-ink">daybreak</b> (<span
-                data-tun="daybreak"
-                >8:00</span
-              >) the team furthest along its best race wins.
-            </p>
+            <h2
+              id="rulesTitle"
+              class="m-0 font-display text-3xl font-semibold text-ink"
+              data-i18n="rules.title"
+            >
+              How to play
+            </h2>
+            <p class="m-0 [&_b]:text-ink" data-i18n-html="rules.intro"></p>
             <div class="overflow-x-auto">
               <table
                 class="w-full border-collapse text-left [&_td]:border-b [&_td]:border-white/12 [&_td]:px-1.5 [&_td]:py-1 [&_th]:border-b [&_th]:border-white/12 [&_th]:px-1.5 [&_th]:py-1 [&_th]:text-ink"
               >
                 <tr>
                   <th></th>
-                  <th>Move</th>
-                  <th>Jump / flap</th>
-                  <th>Action</th>
-                  <th>Ping Matriarch</th>
+                  <th data-i18n="rules.col.move">Move</th>
+                  <th data-i18n="control.jump">Jump / flap</th>
+                  <th data-i18n="control.act">Action</th>
+                  <th data-i18n="control.ping">Ping Matriarch</th>
                 </tr>
                 <tr>
-                  <td>Solo</td>
-                  <td>WASD or arrows</td>
-                  <td>J, Space, Z</td>
-                  <td>K, F, X</td>
-                  <td>Q or '</td>
+                  <td data-i18n="rules.row.solo">Solo</td>
+                  <td data-i18n="rules.keys.soloMove">WASD or arrows</td>
+                  <td data-i18n="rules.keys.soloJump">J, Space, Z</td>
+                  <td translate="no">K, F, X</td>
+                  <td data-i18n="rules.keys.soloPing">Q or '</td>
                 </tr>
                 <tr>
-                  <td>Player 1</td>
-                  <td>WASD</td>
-                  <td>J or Space</td>
-                  <td>K or F</td>
-                  <td>Q</td>
+                  <td data-i18n="rules.row.p1">Player 1</td>
+                  <td translate="no">WASD</td>
+                  <td data-i18n="rules.keys.p1Jump">J or Space</td>
+                  <td data-i18n="rules.keys.p1Act">K or F</td>
+                  <td translate="no">Q</td>
                 </tr>
                 <tr>
-                  <td>Player 2</td>
-                  <td>Arrows</td>
-                  <td>. or Enter</td>
-                  <td>/ or Right Shift</td>
-                  <td>'</td>
+                  <td data-i18n="rules.row.p2">Player 2</td>
+                  <td data-i18n="rules.keys.p2Move">Arrows</td>
+                  <td data-i18n="rules.keys.p2Jump">. or Enter</td>
+                  <td data-i18n="rules.keys.p2Act">/ or Right Shift</td>
+                  <td translate="no">'</td>
                 </tr>
                 <tr>
-                  <td>Gamepad</td>
-                  <td>Stick or d-pad</td>
-                  <td>A</td>
-                  <td>X or B</td>
-                  <td>Y or LB</td>
+                  <td data-i18n="rules.row.pad">Gamepad</td>
+                  <td data-i18n="rules.keys.padMove">Stick or d-pad</td>
+                  <td translate="no">A</td>
+                  <td data-i18n="rules.keys.padAct">X or B</td>
+                  <td data-i18n="rules.keys.padPing">Y or LB</td>
                 </tr>
               </table>
             </div>
-            <p class="m-0">
+            <p class="m-0" data-i18n="rules.remap">
               Change the keys, or make Jump and Down tap-to-toggle, in Options. Phones join from a Room.
             </p>
-            <ul class="m-0 list-disc space-y-1 pl-5">
-              <li>
-                <b class="text-ink">Glimmer:</b> walk into pods to pick up a seed, walk into your hearth to
-                deposit. Stand still (or hold <b>up</b>) at a kiln your Matriarch has claimed, while carrying
-                a seed, to become a Lance or Flare Ember (fighters that fly) or a Gossamer (faster, still
-                carries). Upgrades stack. Taken out, you start over as a Glimmer. Hold down on the beetle to
-                ride it to your gate; jump to get off. Hold down on the beetle under an enemy rider to tug
-                them off. Down + jump drops through branches.
-              </li>
-              <li>
-                <b class="text-ink">Matriarch:</b> flap to fly (hold to keep flying), let go to float. Action
-                dives the way you face, or any of 8 directions you hold. A dive kills anything, the rival
-                Matriarch included; two dives that meet head-on bounce apart unless one comes from clearly
-                above. Touch kilns to claim them for your Glimmers.
-              </li>
-              <li>
-                <b class="text-ink">Esc</b> pause · <b class="text-ink">F1</b> debug overlay ·
-                <b class="text-ink">F8</b> (or a long press on the playfield) report a problem ·
-                <b class="text-ink">1/2/3</b> speed when watching
-              </li>
+            <ul class="m-0 list-disc space-y-1 pl-5 [&_b]:text-ink">
+              <li data-i18n-html="rules.glimmer"></li>
+              <li data-i18n-html="rules.matriarch"></li>
+              <li data-i18n-html="rules.shortcuts"></li>
             </ul>
             <div class="dlg-actions -mb-3">
-              <button class="btn btn-primary" data-act="close:rules" type="button">Got it</button>
+              <button class="btn btn-primary" data-act="close:rules" type="button" data-i18n="rules.close">
+                Got it
+              </button>
             </div>
           </div>
         </div>
@@ -457,14 +477,23 @@
       >
         <div class="flex min-h-full items-center justify-center p-4">
           <div class="panel flex w-full max-w-2xl flex-col gap-3 p-6">
-            <h2 id="wardrobeTitle" class="m-0 font-display text-3xl font-semibold">Wardrobe</h2>
-            <p class="m-0 text-sm text-mute">
+            <h2 id="wardrobeTitle" class="m-0 font-display text-3xl font-semibold" data-i18n="wardrobe.title">
+              Wardrobe
+            </h2>
+            <p class="m-0 text-sm text-mute" data-i18n="wardrobe.intro">
               A small hat for your firefly, just for fun: it never changes how a match plays. Seasonal wears
               the holiday that fits today.
             </p>
             <div id="wardrobe" class="flex flex-col gap-2"></div>
             <div class="dlg-actions -mb-3">
-              <button class="btn btn-primary" data-act="close:wardrobeDlg" type="button">Done</button>
+              <button
+                class="btn btn-primary"
+                data-act="close:wardrobeDlg"
+                type="button"
+                data-i18n="common.done"
+              >
+                Done
+              </button>
             </div>
           </div>
         </div>
@@ -479,26 +508,32 @@
       >
         <div class="flex min-h-full items-center justify-center p-4">
           <div class="panel flex w-full max-w-xl flex-col gap-4 p-6">
-            <h2 id="optionsTitle" class="m-0 font-display text-3xl font-semibold">Options</h2>
+            <h2 id="optionsTitle" class="m-0 font-display text-3xl font-semibold" data-i18n="options.title">
+              Options
+            </h2>
             <div
               id="optionsForm"
               class="grid grid-cols-1 items-center gap-x-4 gap-y-2.5 sm:grid-cols-[auto_1fr]"
             ></div>
             <label class="flex cursor-pointer items-start gap-2 text-sm text-ink"
               ><input id="share" type="checkbox" class="mt-1 size-4 accent-seed" /><span
-                >Share my match logs to help balance the game
-                <small class="block text-xs text-mute"
+                ><span data-i18n="options.share">Share my match logs to help balance the game</span>
+                <small class="block text-xs text-mute" data-i18n="options.shareNote"
                   >Logs hold inputs, a random player id and any problem report you write. Never your
                   name.</small
                 ></span
               ></label
             >
             <details class="text-sm text-mute">
-              <summary class="min-h-7 cursor-pointer font-bold text-ink">Keyboard controls</summary>
+              <summary class="min-h-7 cursor-pointer font-bold text-ink" data-i18n="options.keys">
+                Keyboard controls
+              </summary>
               <div id="keysForm" class="mt-2"></div>
             </details>
             <div class="dlg-actions -mb-3">
-              <button class="btn btn-primary" data-act="optionsClose" type="button">Done</button>
+              <button class="btn btn-primary" data-act="optionsClose" type="button" data-i18n="common.done">
+                Done
+              </button>
             </div>
           </div>
         </div>
@@ -508,26 +543,47 @@
         id="pause"
         hidden
         aria-label="Paused"
+        data-i18n-attr="aria-label:pause.title"
         class="overlay fixed inset-0 z-50 overflow-y-auto bg-night/60"
       >
         <div class="flex min-h-full items-center justify-center p-4">
           <div class="panel flex w-full max-w-sm flex-col gap-3 p-6 text-center">
-            <h2 class="m-0 font-display text-4xl font-semibold">Paused</h2>
-            <button class="btn btn-primary" data-act="resume" type="button">Resume</button>
-            <button class="btn" data-act="restart" data-offline type="button">Restart</button>
-            <button class="btn" data-act="roomOpen" data-online type="button">Room: change slot</button>
-            <button class="btn" data-act="options" type="button">Options</button>
-            <button class="btn" data-act="report" type="button">Report a problem</button>
-            <button class="btn" data-act="menu" type="button">Main menu</button>
+            <h2 class="m-0 font-display text-4xl font-semibold" data-i18n="pause.title">Paused</h2>
+            <button class="btn btn-primary" data-act="resume" type="button" data-i18n="pause.resume">
+              Resume
+            </button>
+            <button class="btn" data-act="restart" data-offline type="button" data-i18n="pause.restart">
+              Restart
+            </button>
+            <button class="btn" data-act="roomOpen" data-online type="button" data-i18n="pause.room">
+              Room: change slot
+            </button>
+            <button class="btn" data-act="options" type="button" data-i18n="options.title">Options</button>
+            <button class="btn" data-act="report" type="button" data-i18n="report.title">
+              Report a problem
+            </button>
+            <button class="btn" data-act="menu" type="button" data-i18n="common.mainMenu">Main menu</button>
             <div class="grid grid-cols-2 gap-2 border-t border-white/10 pt-3">
-              <button class="btn min-h-9 px-2 py-1 text-sm" data-act="copy" type="button">
+              <button
+                class="btn min-h-9 px-2 py-1 text-sm"
+                data-act="copy"
+                type="button"
+                data-i18n="log.copy"
+              >
                 Copy match log</button
-              ><button class="btn min-h-9 px-2 py-1 text-sm" data-act="download" type="button">
+              ><button
+                class="btn min-h-9 px-2 py-1 text-sm"
+                data-act="download"
+                type="button"
+                data-i18n="log.download"
+              >
                 Download log
               </button>
             </div>
-            <p class="m-0 text-[13px] text-mute">The log is the whole match: it replays to any tick.</p>
-            <p class="m-0 text-[13px] text-seed" data-online>
+            <p class="m-0 text-[13px] text-mute" data-i18n="pause.logNote">
+              The log is the whole match: it replays to any tick.
+            </p>
+            <p class="m-0 text-[13px] text-seed" data-online data-i18n="pause.onlineNote">
               Online matches keep running while this menu is open.
             </p>
           </div>
@@ -555,6 +611,7 @@
               <ul
                 id="endAwards"
                 aria-label="Awards"
+                data-i18n-attr="aria-label:end.awards"
                 class="m-0 flex list-none flex-col gap-1.5 p-0 text-sm"
               ></ul>
             </div>
@@ -564,24 +621,59 @@
                 class="w-full border-collapse text-sm [&_td]:px-2 [&_td]:py-0.5 [&_td]:text-right [&_th]:px-2 [&_th]:py-0.5 [&_th]:text-left [&_th]:font-normal [&_th]:text-mute"
               ></table>
               <div class="dlg-actions">
-                <button class="btn btn-primary" data-act="restart" type="button">Rematch</button>
+                <button class="btn btn-primary" data-act="restart" type="button" data-i18n="end.rematch">
+                  Rematch
+                </button>
               </div>
               <div class="grid grid-cols-2 gap-2">
-                <button class="btn min-h-10 px-2 py-1.5 text-base" data-act="replay" type="button">
+                <button
+                  class="btn min-h-10 px-2 py-1.5 text-base"
+                  data-act="replay"
+                  type="button"
+                  data-i18n="end.replay"
+                >
                   ▶ Replay</button
-                ><button class="btn min-h-10 px-2 py-1.5 text-base" data-act="clip" type="button">
+                ><button
+                  class="btn min-h-10 px-2 py-1.5 text-base"
+                  data-act="clip"
+                  type="button"
+                  data-i18n="end.clip"
+                >
                   🎬 Save clip
                 </button>
               </div>
-              <button class="btn min-h-10 py-1.5 text-base" data-act="roomOpen" data-online type="button">
+              <button
+                class="btn min-h-10 py-1.5 text-base"
+                data-act="roomOpen"
+                data-online
+                type="button"
+                data-i18n="end.changeRoom"
+              >
                 Change map, size or positions
               </button>
-              <button class="btn min-h-10 py-1.5 text-base" data-act="menu" type="button">Main menu</button>
+              <button
+                class="btn min-h-10 py-1.5 text-base"
+                data-act="menu"
+                type="button"
+                data-i18n="common.mainMenu"
+              >
+                Main menu
+              </button>
               <p id="endNote" role="status" class="m-0 min-h-5 text-[13px] text-mute"></p>
               <div class="grid grid-cols-2 gap-2 border-t border-white/10 pt-2.5">
-                <button class="btn min-h-9 px-2 py-1 text-sm" data-act="copy" type="button">
+                <button
+                  class="btn min-h-9 px-2 py-1 text-sm"
+                  data-act="copy"
+                  type="button"
+                  data-i18n="log.copy"
+                >
                   Copy match log</button
-                ><button class="btn min-h-9 px-2 py-1 text-sm" data-act="download" type="button">
+                ><button
+                  class="btn min-h-9 px-2 py-1 text-sm"
+                  data-act="download"
+                  type="button"
+                  data-i18n="log.download"
+                >
                   Download log
                 </button>
               </div>
@@ -600,19 +692,26 @@
         <div class="flex min-h-full items-center justify-center p-4">
           <div class="panel flex w-full max-w-4xl flex-col gap-4 p-5 sm:p-7">
             <div class="flex items-center justify-between gap-3">
-              <h2 id="lobbyTitle" class="m-0 font-display text-3xl font-semibold">Room</h2>
-              <button class="btn w-auto! min-h-9 px-3 py-1 text-base" data-act="lobbyBack" type="button">
+              <h2 id="lobbyTitle" class="m-0 font-display text-3xl font-semibold" data-i18n="lobby.title">
+                Room
+              </h2>
+              <button
+                class="btn w-auto! min-h-9 px-3 py-1 text-base"
+                data-act="lobbyBack"
+                type="button"
+                data-i18n="common.back"
+              >
                 Back
               </button>
             </div>
             <div id="lobbyJoin" class="flex flex-col gap-3">
-              <p class="m-0 text-mute">
+              <p class="m-0 text-mute" data-i18n="lobby.intro">
                 Play with friends here or anywhere. Every computer that joins is a screen: it shows the match,
                 and you can play on it or just watch (a TV). Phones scan a screen's code and become
                 controllers for it.
               </p>
               <label class="grid gap-1 text-sm text-mute"
-                >Your name
+                ><span data-i18n="lobby.yourName">Your name</span>
                 <input
                   id="netName"
                   maxlength="16"
@@ -622,67 +721,93 @@
               </label>
               <div class="grid gap-3 sm:grid-cols-2">
                 <div class="flex flex-col gap-2 rounded-xl bg-deep p-3">
-                  <b class="font-display text-ink">Host a room</b>
-                  <div class="seg" data-net="size" role="group" aria-label="Team size">
-                    <button type="button" data-v="2">2v2</button
-                    ><button type="button" data-v="3" aria-pressed="true">3v3</button
-                    ><button type="button" data-v="4">4v4</button
-                    ><button type="button" data-v="5">5v5</button>
+                  <b class="font-display text-ink" data-i18n="lobby.host.title">Host a room</b>
+                  <div
+                    class="seg"
+                    data-net="size"
+                    role="group"
+                    aria-label="Team size"
+                    data-i18n-attr="aria-label:menu.size"
+                  >
+                    <button type="button" data-v="2" translate="no">2v2</button
+                    ><button type="button" data-v="3" aria-pressed="true" translate="no">3v3</button
+                    ><button type="button" data-v="4" translate="no">4v4</button
+                    ><button type="button" data-v="5" translate="no">5v5</button>
                   </div>
-                  <button class="btn btn-primary" data-act="host" type="button">Host</button>
+                  <button class="btn btn-primary" data-act="host" type="button" data-i18n="lobby.host.button">
+                    Host
+                  </button>
                 </div>
                 <div class="flex flex-col gap-2 rounded-xl bg-deep p-3">
-                  <b class="font-display text-ink">Join with a code</b>
+                  <b class="font-display text-ink" data-i18n="lobby.join.title">Join with a code</b>
                   <input
                     id="netCode"
                     aria-label="Room code"
+                    data-i18n-attr="aria-label:lobby.join.code"
                     maxlength="4"
                     size="4"
                     autocapitalize="characters"
                     spellcheck="false"
                     placeholder="ABCD"
+                    translate="no"
                     class="min-h-11 w-full min-w-0 rounded-xl border border-white/15 bg-[#08121a] px-3 text-center font-display text-2xl tracking-[.3em] text-ink uppercase focus-visible:outline-2 focus-visible:outline-seed"
                   />
                   <label id="asScreenRow" class="flex items-center gap-2 text-sm text-mute"
-                    ><input id="netAsScreen" type="checkbox" class="size-4 accent-seed" />Use this phone as
-                    its own screen (not a controller)</label
+                    ><input id="netAsScreen" type="checkbox" class="size-4 accent-seed" /><span
+                      data-i18n="lobby.asScreen"
+                      >Use this phone as its own screen (not a controller)</span
+                    ></label
                   >
-                  <button class="btn" data-act="join" type="button">Join</button>
+                  <button class="btn" data-act="join" type="button" data-i18n="common.join">Join</button>
                 </div>
               </div>
             </div>
             <div id="lobbyRoom" hidden class="grid gap-5 max-md:gap-3 md:grid-cols-[auto_1fr]">
               <div class="flex flex-col items-center gap-2 text-center">
-                <p class="m-0 font-display text-lg font-semibold">Phones: scan to play on this screen</p>
+                <p class="m-0 font-display text-lg font-semibold" data-i18n="lobby.scan">
+                  Phones: scan to play on this screen
+                </p>
                 <div
                   id="roomQr"
                   class="grid size-[min(60vw,240px)] place-items-center rounded-2xl bg-white p-2.5 text-night"
                 ></div>
                 <p class="m-0 max-w-[260px] text-xs break-all text-mute" id="roomQrUrl"></p>
                 <p class="m-0 text-sm text-mute">
-                  Room <b id="roomCode" class="font-display text-3xl tracking-[.2em] text-seed"></b>
+                  <span data-i18n="lobby.title">Room</span>
+                  <b id="roomCode" translate="no" class="font-display text-3xl tracking-[.2em] text-seed"></b>
                 </p>
-                <button class="btn w-auto! min-h-9 px-3 py-1 text-sm" data-act="invite" type="button">
+                <button
+                  class="btn w-auto! min-h-9 px-3 py-1 text-sm"
+                  data-act="invite"
+                  type="button"
+                  data-i18n="lobby.invite"
+                >
                   Copy invite link
                 </button>
               </div>
               <div class="flex min-w-0 flex-col gap-3 max-md:contents">
                 <div class="flex flex-wrap items-center gap-3">
-                  <span id="lbl-roomSize" class="text-sm text-mute">Team size</span>
+                  <span id="lbl-roomSize" class="text-sm text-mute" data-i18n="menu.size">Team size</span>
                   <div class="seg" data-net="roomSize" role="group" aria-labelledby="lbl-roomSize">
-                    <button type="button" data-v="2">2v2</button><button type="button" data-v="3">3v3</button
-                    ><button type="button" data-v="4">4v4</button
-                    ><button type="button" data-v="5">5v5</button>
+                    <button type="button" data-v="2" translate="no">2v2</button
+                    ><button type="button" data-v="3" translate="no">3v3</button
+                    ><button type="button" data-v="4" translate="no">4v4</button
+                    ><button type="button" data-v="5" translate="no">5v5</button>
                   </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-3">
-                  <span id="lbl-roomMap" class="text-sm text-mute">Map</span>
+                  <span id="lbl-roomMap" class="text-sm text-mute" data-i18n="lobby.map">Map</span>
                   <div class="seg" data-net="roomMap" role="group" aria-labelledby="lbl-roomMap">
-                    <button type="button" data-v="night_garden">Night Garden</button
-                    ><button type="button" data-v="hollow_oak">Hollow Oak</button
-                    ><button type="button" data-v="firefly_steps">Firefly Steps</button
-                    ><button type="button" data-v="rootfall">Rootfall</button
-                    ><button type="button" data-v="toadstool_ring">Toadstool Ring</button>
+                    <button type="button" data-v="night_garden" data-i18n="map.night_garden.name">
+                      Night Garden</button
+                    ><button type="button" data-v="hollow_oak" data-i18n="map.hollow_oak.name">
+                      Hollow Oak</button
+                    ><button type="button" data-v="firefly_steps" data-i18n="map.firefly_steps.name">
+                      Firefly Steps</button
+                    ><button type="button" data-v="rootfall" data-i18n="map.rootfall.name">Rootfall</button
+                    ><button type="button" data-v="toadstool_ring" data-i18n="map.toadstool_ring.name">
+                      Toadstool Ring
+                    </button>
                   </div>
                 </div>
                 <div id="slots" class="grid grid-cols-2 gap-2"></div>
@@ -691,6 +816,7 @@
                     class="btn w-auto! min-h-9 px-3 py-1 text-sm disabled:opacity-45"
                     data-act="swapTeams"
                     type="button"
+                    data-i18n="lobby.swap"
                   >
                     ⇄ Swap teams
                   </button>
@@ -698,16 +824,27 @@
                     class="btn w-auto! min-h-9 px-3 py-1 text-sm disabled:opacity-45"
                     data-act="shuffle"
                     type="button"
+                    data-i18n="lobby.shuffle"
                   >
                     Shuffle players
                   </button>
                 </div>
                 <p id="seatHint" class="m-0 min-h-10 text-sm text-mute"></p>
                 <div class="flex flex-wrap gap-2">
-                  <button class="btn w-auto! min-h-9 px-3 py-1 text-sm" data-act="addPlayer" type="button">
+                  <button
+                    class="btn w-auto! min-h-9 px-3 py-1 text-sm"
+                    data-act="addPlayer"
+                    type="button"
+                    data-i18n="lobby.addPlayer"
+                  >
                     + Add a player on this screen
                   </button>
-                  <button class="btn w-auto! min-h-9 px-3 py-1 text-sm" data-act="watchOnly" type="button">
+                  <button
+                    class="btn w-auto! min-h-9 px-3 py-1 text-sm"
+                    data-act="watchOnly"
+                    type="button"
+                    data-i18n="lobby.tv"
+                  >
                     No players here (TV)
                   </button>
                 </div>
@@ -718,6 +855,7 @@
                     class="btn btn-primary disabled:cursor-default disabled:opacity-45 disabled:hover:brightness-100"
                     data-act="netStart"
                     type="button"
+                    data-i18n="lobby.start"
                   >
                     Start match
                   </button>
@@ -726,18 +864,15 @@
             </div>
             <p id="netMsg" role="status" class="m-0 min-h-5 text-sm text-dawn"></p>
             <details class="text-sm text-mute">
-              <summary class="cursor-pointer">Relay server</summary>
+              <summary class="cursor-pointer" data-i18n="lobby.relay">Relay server</summary>
               <input
                 id="netUrl"
                 aria-label="Relay server address"
+                data-i18n-attr="aria-label:lobby.relay.address"
                 spellcheck="false"
                 class="mt-2 min-h-10 w-full rounded-xl border border-white/15 bg-deep px-3 font-mono text-sm text-ink"
               />
-              <p class="mt-1 mb-0">
-                Run one with <code class="text-ink">npm run relay</code>, and serve this page with
-                <code class="text-ink">npm run dev:lan</code> so phones on the Wi-Fi can reach it. Only inputs
-                travel; every screen runs the same simulation and rolls back when a guess was wrong.
-              </p>
+              <p class="mt-1 mb-0 [&_code]:text-ink" data-i18n-html="lobby.relay.help"></p>
             </details>
           </div>
         </div>
@@ -751,21 +886,25 @@
       >
         <div class="flex min-h-full items-center justify-center p-4">
           <form id="reportForm" class="panel flex w-full max-w-md flex-col gap-3 p-6">
-            <h2 id="reportTitle" class="m-0 font-display text-2xl font-semibold">Report a problem</h2>
-            <p class="m-0 text-sm text-mute">
+            <h2 id="reportTitle" class="m-0 font-display text-2xl font-semibold" data-i18n="report.title">
+              Report a problem
+            </h2>
+            <p class="m-0 text-sm text-mute" data-i18n="report.intro">
               We save the exact moment in the match log, so it can be replayed to this tick.
             </p>
             <textarea
               id="reportNote"
               aria-label="What went wrong?"
+              data-i18n-attr="aria-label:report.placeholder,placeholder:report.placeholder"
               rows="3"
               maxlength="500"
               placeholder="What went wrong?"
               class="rounded-xl border border-white/15 bg-deep p-3 text-ink focus-visible:outline-2 focus-visible:outline-seed"
             ></textarea>
             <div class="dlg-actions -mb-3 grid! grid-cols-2">
-              <button class="btn" data-act="reportCancel" type="button">Cancel</button
-              ><button class="btn btn-primary" type="submit">Send</button>
+              <button class="btn" data-act="reportCancel" type="button" data-i18n="common.cancel">
+                Cancel</button
+              ><button class="btn btn-primary" type="submit" data-i18n="common.send">Send</button>
             </div>
           </form>
         </div>
@@ -773,7 +912,14 @@
 
       <div id="replayBar" hidden class="fixed inset-x-0 bottom-4 z-50 flex items-center justify-center gap-3">
         <span id="replayMsg" class="rounded-full bg-night/80 px-4 py-2 font-display text-ink"></span>
-        <button class="btn w-auto! min-h-10 px-4 py-1" data-act="replayStop" type="button">Skip (Esc)</button>
+        <button
+          class="btn w-auto! min-h-10 px-4 py-1"
+          data-act="replayStop"
+          type="button"
+          data-i18n="replay.skip"
+        >
+          Skip (Esc)
+        </button>
       </div>
       <div id="touch" hidden class="pointer-events-none fixed inset-x-0 bottom-0 z-40 h-[38vh]"></div>
     </div>

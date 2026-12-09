@@ -1,6 +1,7 @@
 // Player options: sound, motion, text size and assists. Client-only (never in the sim or the match log), saved in
 // localStorage. Defaults follow the OS: prefers-reduced-motion turns shake and flashes down.
 import paletteJson from '../../data/palette.json';
+import { t, tKey, tPercent } from './i18n';
 
 export interface Options {
   /** 0..1 each */
@@ -115,96 +116,93 @@ onOptions((o) => {
   document.documentElement.style.setProperty('--color-dawn', n);
 });
 
-type Row = { k: keyof Options; label: string; help?: string } & (
-  { kind: 'range' } | { kind: 'seg'; opts: [number | boolean | string, string][] }
+/** a row's label is `opt.<k>` and its help line `opt.<k>.help`; a choice shows `label()` */
+type Choice = [value: number | boolean | string, label: () => string];
+type Row = { k: Exclude<keyof Options, 'hat'>; help?: true } & (
+  { kind: 'range' } | { kind: 'seg'; opts: Choice[] }
 );
+const OFF = () => t('opt.value.off');
+const ON = () => t('opt.value.on');
+const NORMAL = () => t('opt.value.normal');
 const ROWS: Row[] = [
-  { k: 'master', label: 'Volume', kind: 'range' },
-  { k: 'sfx', label: 'Sound effects', kind: 'range' },
-  { k: 'music', label: 'Music', kind: 'range' },
+  { k: 'master', kind: 'range' },
+  { k: 'sfx', kind: 'range' },
+  { k: 'music', kind: 'range' },
   {
     k: 'shake',
-    label: 'Screen shake',
     kind: 'seg',
     opts: [
-      [0, 'Off'],
-      [0.4, 'Low'],
-      [0.7, 'Normal'],
-      [1, 'Strong'],
+      [0, OFF],
+      [0.4, () => t('opt.value.low')],
+      [0.7, NORMAL],
+      [1, () => t('opt.value.strong')],
     ],
   },
   {
     k: 'reduceMotion',
-    label: 'Reduce motion',
-    help: 'No shake, flashing or blinking',
+    help: true,
     kind: 'seg',
     opts: [
-      [false, 'Off'],
-      [true, 'On'],
+      [false, OFF],
+      [true, ON],
     ],
   },
   {
     k: 'text',
-    label: 'Text size',
-    help: 'Large and TV for playing across a room',
+    help: true,
     kind: 'seg',
     opts: [
-      [1, 'Normal'],
-      [1.3, 'Large'],
-      [1.65, 'TV'],
+      [1, NORMAL],
+      [1.3, () => t('opt.value.large')],
+      [1.65, () => t('opt.value.tv')],
     ],
   },
   {
     k: 'cues',
-    label: 'Shape cues',
-    help: 'Marks that never rely on colour: "!" over pings, a seed over carriers',
+    help: true,
     kind: 'seg',
     opts: [
-      [true, 'On'],
-      [false, 'Off'],
+      [true, ON],
+      [false, OFF],
     ],
   },
   {
     k: 'palette',
-    label: 'Team colours',
-    help: 'Pairs picked for each kind of colour blindness',
+    help: true,
     kind: 'seg',
     opts: [
-      ['classic', 'Violet · orange'],
-      ['bluegold', 'Blue · gold'],
-      ['tealred', 'Teal · red'],
-      ['contrast', 'High contrast'],
+      ['classic', () => t('opt.palette.classic')],
+      ['bluegold', () => t('opt.palette.bluegold')],
+      ['tealred', () => t('opt.palette.tealred')],
+      ['contrast', () => t('opt.palette.contrast')],
     ],
   },
   {
     k: 'emblems',
-    label: 'Team emblems',
-    help: 'A moon (Dusk) or sun (Dawn) on every firefly',
+    help: true,
     kind: 'seg',
     opts: [
-      [true, 'On'],
-      [false, 'Off'],
+      [true, ON],
+      [false, OFF],
     ],
   },
   {
     k: 'toggleHold',
-    label: 'Hold or toggle',
-    help: 'Toggle: tap Jump or Down once to hold it, again to let go',
+    help: true,
     kind: 'seg',
     opts: [
-      [false, 'Hold'],
-      [true, 'Toggle'],
+      [false, () => t('opt.value.hold')],
+      [true, () => t('opt.value.toggle')],
     ],
   },
   {
     k: 'speed',
-    label: 'Game speed',
-    help: 'Vs bots and couch only: slower is easier to follow',
+    help: true,
     kind: 'seg',
     opts: [
-      [0.7, '70%'],
-      [0.85, '85%'],
-      [1, '100%'],
+      [0.7, () => tPercent(0.7)],
+      [0.85, () => tPercent(0.85)],
+      [1, () => tPercent(1)],
     ],
   },
 ];
@@ -217,7 +215,14 @@ export function mountOptions(el: HTMLElement, onChange?: () => void) {
     const label = document.createElement('label');
     label.className = 'text-sm text-mute';
     label.htmlFor = id;
-    label.innerHTML = `${r.label}${r.help ? `<small class="block text-xs text-mute/70">${r.help}</small>` : ''}`;
+    const name = t(`opt.${r.k}`);
+    label.textContent = name;
+    if (r.help) {
+      const help = document.createElement('small');
+      help.className = 'block text-xs text-mute/70';
+      help.textContent = tKey(`opt.${r.k}.help`);
+      label.appendChild(help);
+    }
     el.appendChild(label);
     if (r.kind === 'range') {
       const inp = document.createElement('input');
@@ -228,10 +233,10 @@ export function mountOptions(el: HTMLElement, onChange?: () => void) {
       inp.id = id;
       inp.value = String(Math.round((options[r.k] as number) * 100));
       inp.className = 'w-full accent-seed';
-      inp.setAttribute('aria-valuetext', `${inp.value}%`);
+      inp.setAttribute('aria-valuetext', tPercent(Number(inp.value) / 100));
       inp.addEventListener('input', () => {
         setOption(r.k, (Number(inp.value) / 100) as never);
-        inp.setAttribute('aria-valuetext', `${inp.value}%`);
+        inp.setAttribute('aria-valuetext', tPercent(Number(inp.value) / 100));
         onChange?.();
       });
       el.appendChild(inp);
@@ -240,7 +245,7 @@ export function mountOptions(el: HTMLElement, onChange?: () => void) {
       seg.className = 'seg';
       seg.id = id;
       seg.setAttribute('role', 'radiogroup');
-      seg.setAttribute('aria-label', r.label);
+      seg.setAttribute('aria-label', name);
       const sync = () =>
         seg.querySelectorAll('button').forEach((b, i) => {
           const on = options[r.k] === r.opts[i][0];
@@ -250,7 +255,7 @@ export function mountOptions(el: HTMLElement, onChange?: () => void) {
       r.opts.forEach(([v, text]) => {
         const b = document.createElement('button');
         b.type = 'button';
-        b.textContent = text;
+        b.textContent = text();
         b.setAttribute('role', 'radio');
         b.addEventListener('click', () => {
           setOption(r.k, v as never);

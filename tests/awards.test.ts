@@ -13,7 +13,8 @@ test('end-of-match awards come from the log: MVP on the winning team, one award 
     const win = m.s.winner;
     const list = awards(m.log, m.header.slots, win);
     assert.ok(list.length >= 1, 'at least an MVP');
-    assert.strictEqual(list[0].title, 'MVP');
+    assert.strictEqual(list[0].id, 'mvp');
+    assert.strictEqual(list[0].title, 'MVP', 'titles come from data/strings/en.json');
     assert.strictEqual(m.header.slots[list[0].slot].team, win, 'MVP is on the winning team');
     assert.strictEqual(new Set(list.map((a) => a.slot)).size, list.length, 'nobody gets two awards');
     const st = playerStats(m.log, m.header.slots);

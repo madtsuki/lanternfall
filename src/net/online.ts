@@ -2,7 +2,7 @@
 // Uses the standard WebSocket, so it runs in browsers and in Node 22+ (tests, agents).
 // The same class serves displays (which run the match) and phones (which only send buttons).
 import { RollbackSession } from './rollback';
-import type { C2S, S2C, PadView, Kind } from './protocol';
+import type { C2S, S2C, PadView, Kind, ErrCode } from './protocol';
 
 export type RoomMsg = Extract<S2C, { t: 'room' }>;
 
@@ -30,7 +30,7 @@ export class NetClient {
   /** display: someone in the room reported a problem (already in this screen's log, as the relay logged it) */
   onReport: (tick: number, slot: number, kind: string) => void = () => {};
   /** the relay said no (`err`): a room that does not exist, a full room... Never a transport failure: that is onClose. */
-  onError: (msg: string) => void = () => {};
+  onError: (msg: string, code?: ErrCode) => void = () => {};
   /** the socket closed or never opened (`opened`: it had connected first). Callers decide whether to retry. */
   onClose: (opened: boolean) => void = () => {};
   /** display: a phone attached here holds these buttons */
@@ -181,7 +181,7 @@ export class NetClient {
         }
         break;
       case 'err':
-        this.onError(m.msg);
+        this.onError(m.msg, m.code);
         break;
       case 'p':
         this.onPad(m.s, m.b, m.n);

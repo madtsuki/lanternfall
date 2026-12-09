@@ -10,6 +10,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { Match, lineup, SlotSpec, simBuild } from '../../src/net/match';
 import {
   S2C,
+  type ErrCode,
   Kind,
   LobbySlot,
   PHONE_GRACE_MS,
@@ -177,7 +178,7 @@ const rooms = new Map<string, Room>();
 const send = (c: Client, m: S2C) => {
   if (c.ws.readyState === WebSocket.OPEN) c.ws.send(JSON.stringify(m));
 };
-const err = (c: Client, msg: string) => send(c, { t: 'err', msg });
+const err = (c: Client, code: ErrCode, msg: string) => send(c, { t: 'err', msg, code });
 /** a free room code. Rooms are capped (MAX_ROOMS) far below the million codes, so a few tries find one; it gives up rather than spin. */
 const newCode = () => {
   for (let i = 0; i < 1000; i++) {
@@ -278,7 +279,7 @@ function leave(c: Client) {
     if (!left.length) {
       for (const m of r.members) {
         m.room = null;
-        err(m, 'The last screen left, so the room closed.');
+        err(m, 'room_closed', 'The last screen left, so the room closed.');
       }
       if (r.live) saveAbandoned(r.live, r.code, c.ip).catch(logDropped);
       r.live = null;
@@ -488,7 +489,7 @@ function onCreate(client: Client, message: MessageOf<'create'>): void {
   const current = client.room;
   const replacesOwnRoom = current !== null && current.displays.length === 1 && current.host === client;
   if (rooms.size >= config.maxRooms && !replacesOwnRoom) {
-    err(client, 'The game server is full right now. Try again in a few minutes.');
+    err(client, 'server_full', 'The game server is full right now. Try again in a few minutes.');
     return;
   }
   leave(client);
@@ -522,12 +523,20 @@ function resumePhone(room: Room, connection: Client, phone: Client): void {
 async function onJoin(client: Client, message: MessageOf<'join'>): Promise<void> {
   // guessing codes: one address gets a few wrong tries a minute, and a connection that keeps missing is closed
   if (await exhausted(wrongCodesPerAddress, client.ip)) {
-    err(client, 'Too many tries. Wait a minute, then check the 4 letters on the big screen.');
+    err(
+      client,
+      'too_many_tries',
+      'Too many tries. Wait a minute, then check the 4 letters on the big screen.',
+    );
     return;
   }
   const room = rooms.get(message.room.toUpperCase().trim());
   if (!room) {
-    err(client, 'No room with that code. Check the 4 letters on the big screen (the room may have closed).');
+    err(
+      client,
+      'no_room',
+      'No room with that code. Check the 4 letters on the big screen (the room may have closed).',
+    );
     await allowed(wrongCodesPerAddress, client.ip);
     client.badJoins++;
     if (client.badJoins >= WRONG_CODES_PER_CONNECTION) client.ws.close(1008, 'too many wrong room codes');
@@ -543,7 +552,11 @@ async function onJoin(client: Client, message: MessageOf<'join'>): Promise<void>
     }
   }
   if (room.members.length >= MAX_ROOM_MEMBERS) {
-    err(client, 'That room is full (16 screens and phones). Ask someone to leave, or host a new room.');
+    err(
+      client,
+      'room_full',
+      'That room is full (16 screens and phones). Ask someone to leave, or host a new room.',
+    );
     return;
   }
   leave(client);

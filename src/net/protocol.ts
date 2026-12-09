@@ -78,7 +78,10 @@ export type S2C =
   | { t: 'p'; s: number; b: number; n?: number } // display: the phone on slot s holds b
   | { t: 'sig'; d: unknown; from: number } // WebRTC signaling from phone `from` (to a screen) or from the screen (to a phone)
   | { t: 'fb'; d: PadView; buzz?: number; note?: string } // phone: what your firefly is doing, and a tip or message for you
-  | { t: 'err'; msg: string };
+  | { t: 'err'; msg: string; code?: ErrCode }; // `code` names the refusal so a client can say it in its own language; `msg` is the English
+
+/** why the relay turned a client down (each has a string: `err.<code>` in data/strings) */
+export type ErrCode = 'room_closed' | 'server_full' | 'too_many_tries' | 'no_room' | 'room_full';
 
 /** what a screen joining mid-match needs to rebuild it: every handover and every human input so far, and how far the room has got */
 export interface Past {

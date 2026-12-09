@@ -1,6 +1,7 @@
 // End-of-match awards, derived from a match log's events only (so they work for local, online and replayed matches,
 // and an agent can compute them from any log). Every player can get at most one award; MVP goes first.
 import type { LogLine, SlotSpec } from '../net/match';
+import { t } from './i18n';
 
 export interface PlayerStats {
   slot: number;
@@ -16,8 +17,22 @@ export interface PlayerStats {
   claims: number;
   score: number;
 }
+/** an award's id; its title is the string `award.<id>.title` (data/strings) */
+export type AwardId =
+  | 'mvp'
+  | 'giantSlayer'
+  | 'seedCourier'
+  | 'lamplighter'
+  | 'beetleJockey'
+  | 'hunter'
+  | 'tugChampion'
+  | 'forgemaster'
+  | 'kilnKeeper'
+  | 'survivor';
 export interface Award {
+  id: AwardId;
   slot: number;
+  /** `title` and `why` are in the player's language */
   title: string;
   why: string;
   icon: string;
@@ -92,16 +107,15 @@ export function playerStats(log: LogLine[], slots: SlotSpec[]): PlayerStats[] {
 
 /** what the MVP score is made of, biggest first (zeros left out): the end screen spells it out so "points" means something */
 export function scoreParts(s: PlayerStats): { what: string; pts: number }[] {
-  const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
   const ride = Math.floor(s.rideTicks / 300); // a point per 5 s riding the beetle
   return [
-    { what: n(s.takedowns, 'takedown', 'takedowns'), pts: s.takedowns * 2 },
-    { what: n(s.queenTakedowns, 'Matriarch snuffed', 'Matriarchs snuffed'), pts: s.queenTakedowns * 5 },
-    { what: n(s.deposits, 'seed home', 'seeds home'), pts: s.deposits * 3 },
-    { what: n(s.stones, 'moonstone lit', 'moonstones lit'), pts: s.stones * 4 },
-    { what: `${ride * 5} s riding`, pts: ride },
-    { what: n(s.tugs, 'rider tugged off', 'riders tugged off'), pts: s.tugs * 2 },
-    { what: n(s.upgrades, 'upgrade', 'upgrades'), pts: s.upgrades },
+    { what: t('score.takedowns', { count: s.takedowns }), pts: s.takedowns * 2 },
+    { what: t('score.queenTakedowns', { count: s.queenTakedowns }), pts: s.queenTakedowns * 5 },
+    { what: t('score.deposits', { count: s.deposits }), pts: s.deposits * 3 },
+    { what: t('score.stones', { count: s.stones }), pts: s.stones * 4 },
+    { what: t('score.riding', { seconds: ride * 5 }), pts: ride },
+    { what: t('score.tugs', { count: s.tugs }), pts: s.tugs * 2 },
+    { what: t('score.upgrades', { count: s.upgrades }), pts: s.upgrades },
   ]
     .filter((p) => p.pts > 0)
     .sort((a, b) => b.pts - a.pts);
@@ -113,7 +127,7 @@ export function awards(log: LogLine[], slots: SlotSpec[], winner: number): Award
   const out: Award[] = [];
   const taken = new Set<number>();
   const give = (
-    title: string,
+    id: AwardId,
     icon: string,
     pool: PlayerStats[],
     val: (s: PlayerStats) => number,
@@ -125,91 +139,92 @@ export function awards(log: LogLine[], slots: SlotSpec[], winner: number): Award
       .sort((a, b) => val(b) - val(a) || a.slot - b.slot)[0];
     if (!best) return;
     taken.add(best.slot);
-    out.push({ slot: best.slot, title, icon, why: why(val(best), best) });
+    out.push({ id, slot: best.slot, title: t(`award.${id}.title`), icon, why: why(val(best), best) });
   };
   const winners = st.filter((s) => s.team === winner);
   give(
-    'MVP',
+    'mvp',
     '⭐',
     winners.length ? winners : st,
     (s) => s.score,
     1,
-    (v, s) =>
-      `${v} points: ${scoreParts(s)
-        .map((p) => `${p.what} +${p.pts}`)
-        .join(' · ')}`,
+    (count, s) => {
+      const parts = scoreParts(s).map((part) => t('score.part', { what: part.what, points: part.pts }));
+      return t('award.mvp.why', { count, parts: parts.join(' · ') });
+    },
   );
+  const glimmers = st.filter((s) => slots[s.slot].role !== 'matriarch');
   give(
-    'Giant Slayer',
+    'giantSlayer',
     '⚔️',
-    st.filter((s) => slots[s.slot].role !== 'matriarch'),
+    glimmers,
     (s) => s.queenTakedowns,
     1,
-    (v) => `snuffed ${v} wick${v === 1 ? '' : 's'}`,
+    (count) => t('award.giantSlayer.why', { count }),
   );
   give(
-    'Seed Courier',
+    'seedCourier',
     '🌱',
     st,
     (s) => s.deposits,
     3,
-    (v) => `${v} seeds home`,
+    (count) => t('award.seedCourier.why', { count }),
   );
   give(
-    'Lamplighter',
+    'lamplighter',
     '🌙',
     st,
     (s) => s.stones,
     2,
-    (v) => `lit ${v} moonstones`,
+    (count) => t('award.lamplighter.why', { count }),
   );
   give(
-    'Beetle Jockey',
+    'beetleJockey',
     '🪲',
     st,
     (s) => s.rideTicks,
     600,
-    (v) => `${Math.round(v / 60)} s in the saddle`,
+    (ticks) => t('award.beetleJockey.why', { seconds: Math.round(ticks / 60) }),
   );
   give(
-    'Hunter',
+    'hunter',
     '🏹',
     st,
     (s) => s.takedowns,
     4,
-    (v) => `${v} takedowns`,
+    (count) => t('award.hunter.why', { count }),
   );
   give(
-    'Tug Champion',
+    'tugChampion',
     '🪢',
     st,
     (s) => s.tugs,
     1,
-    (v) => `pulled ${v} rider${v === 1 ? '' : 's'} off`,
+    (count) => t('award.tugChampion.why', { count }),
   );
   give(
-    'Forgemaster',
+    'forgemaster',
     '🔨',
     st,
     (s) => s.upgrades,
     2,
-    (v) => `${v} upgrades`,
+    (count) => t('award.forgemaster.why', { count }),
   );
   give(
-    'Kiln Keeper',
+    'kilnKeeper',
     '🏮',
     st,
     (s) => s.claims,
     3,
-    (v) => `claimed ${v} kilns`,
+    (count) => t('award.kilnKeeper.why', { count }),
   );
   give(
-    'Survivor',
+    'survivor',
     '🛡️',
-    st.filter((s) => slots[s.slot].role !== 'matriarch'),
+    glimmers,
     (s) => (s.deaths === 0 ? 1 : 0),
     1,
-    () => 'never taken out',
+    () => t('award.survivor.why'),
   );
   return out;
 }
