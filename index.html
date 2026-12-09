@@ -484,6 +484,10 @@
               A small hat for your firefly, just for fun: it never changes how a match plays. Seasonal wears
               the holiday that fits today.
             </p>
+            <!-- the player's own firefly in the chosen hat; it stays in view while the list scrolls -->
+            <div class="sticky top-0 z-10 -mx-2 flex justify-center bg-[#08121a] px-2 py-1">
+              <img id="wardrobeFigure" hidden alt="" class="h-28 w-auto rounded-xl bg-deep px-6 short:h-20" />
+            </div>
             <div id="wardrobe" class="flex flex-col gap-2"></div>
             <div class="dlg-actions -mb-3">
               <button

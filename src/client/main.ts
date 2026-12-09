@@ -650,42 +650,47 @@ function syncFirstNight() {
   $('#play').classList.toggle('btn-primary', done);
   b.innerHTML = `${t('firstNight.name')}<small class="block font-sans text-xs font-normal opacity-80 short:hidden">${done ? t('menu.firstNight.again') : t('menu.firstNight.new')}</small>`;
 }
-/** wardrobe pictures by hat, team and palette: each is drawn once */
-const hatPictures = new Map<string, string>();
-function hatPicture(hat: string): string {
-  const key = `${hat}|${settings.team}|${options.palette}`;
-  let picture = hatPictures.get(key) ?? '';
-  if (!picture) {
-    picture = ren.hatPreview(hat, settings.team);
-    if (picture) hatPictures.set(key, picture);
+/**
+ * Who the wardrobe dresses: this screen's first player in the match that is on, else its seat in the room, else the
+ * team and role picked in the menu.
+ */
+function wardrobeWearer(): { team: number; role: 'glimmer' | 'matriarch' } {
+  if (match && !attract && locals.length > 0) {
+    const slot = match.header.slots[locals[0].slot];
+    return { team: slot.team, role: slot.role };
   }
-  return picture;
+  const seat = net?.room?.slots.find((slot) => slot.mine);
+  if (seat) return { team: seat.team, role: seat.role };
+  return { team: settings.team, role: settings.role };
+}
+/** The wardrobe's one figure: the player's own firefly (Glimmer or Matriarch, in its team's colours) in `choice`. */
+function showWardrobeFigure(choice: string) {
+  const wearer = wardrobeWearer();
+  const picture = ren.hatPreview(resolveHat(choice), wearer.team, wearer.role);
+  const figure = $<HTMLImageElement>('#wardrobeFigure');
+  // no picture until the art has loaded: the choices still work without it
+  figure.hidden = !picture;
+  if (picture) figure.src = picture;
 }
 /** the wardrobe: every hat, free to wear, on shelves by season; Seasonal says what it wears today */
 function renderWardrobe() {
   const today = resolveHat(SEASONAL);
-  // each choice shows this player's firefly wearing it, drawn by the renderer; the emoji stands in until the art loads
-  const figure = (hat: string, icon: string) => {
-    const picture = hatPicture(hat);
-    return picture
-      ? `<img class="size-12 shrink-0" src="${picture}" alt="" />`
-      : `<span class="w-12 shrink-0 text-center text-xl" aria-hidden="true">${icon}</span>`;
-  };
-  const btn = (id: string, hat: string, icon: string, name: string, sub: string) =>
-    `<button type="button" data-hat="${id}" aria-pressed="${options.hat === id}" class="flex min-h-14 items-center gap-2 rounded-xl border border-white/12 bg-deep px-2 py-1.5 text-left text-sm font-bold leading-tight text-ink hover:bg-white/5 aria-pressed:border-seed aria-pressed:bg-seed/15 focus-visible:outline-2 focus-visible:outline-seed">${figure(hat, icon)}<span class="min-w-0 break-words">${name}<small class="block text-[11px] font-normal text-mute">${sub}</small></span></button>`;
+  const btn = (id: string, icon: string, name: string, sub: string) =>
+    `<button type="button" data-hat="${id}" aria-pressed="${options.hat === id}" class="flex min-h-14 items-center gap-2 rounded-xl border border-white/12 bg-deep px-2.5 py-1.5 text-left text-sm font-bold leading-tight text-ink hover:bg-white/5 aria-pressed:border-seed aria-pressed:bg-seed/15 focus-visible:outline-2 focus-visible:outline-seed"><span class="w-6 shrink-0 text-center text-xl" aria-hidden="true">${icon}</span><span class="min-w-0 break-words">${name}<small class="block text-[11px] font-normal text-mute">${sub}</small></span></button>`;
   const groups = [...new Set(WEARABLES.map((w) => w.group))];
   $('#wardrobe').innerHTML =
-    `<div class="grid grid-cols-2 gap-2 sm:grid-cols-3">${btn(SEASONAL, today, '📅', t('wardrobe.seasonal'), today === 'none' ? t('wardrobe.nothingToday') : t('wardrobe.today', { hat: hatName(today) }))}</div>` +
+    `<div class="grid grid-cols-2 gap-2 sm:grid-cols-3">${btn(SEASONAL, '📅', t('wardrobe.seasonal'), today === 'none' ? t('wardrobe.nothingToday') : t('wardrobe.today', { hat: hatName(today) }))}</div>` +
     groups
       .map(
         (g) =>
           `<h3 class="m-0 mt-1 text-xs font-bold tracking-wider text-mute uppercase">${hatGroupName(g)}</h3><div class="grid grid-cols-2 gap-2 sm:grid-cols-3">${WEARABLES.filter(
             (w) => w.group === g,
           )
-            .map((w) => btn(w.id, w.id, w.icon, hatName(w.id), hatNote(w.id)))
+            .map((w) => btn(w.id, w.icon, hatName(w.id), hatNote(w.id)))
             .join('')}</div>`,
       )
       .join('');
+  showWardrobeFigure(options.hat);
 }
 /** each player's hat: this device's on its own players; in a room, every phone's and screen's players wear the hat
  *  their device picked (the relay passes it along with the slots); bots wear none */
@@ -779,7 +784,7 @@ function act(a: string, btn?: HTMLButtonElement) {
   if (a === 'advReset') resetRules();
   if (a === 'reportCancel') closeReport();
   // simple dialogs (How to play, Wardrobe): open one over the menu; closing gives focus back to its button
-  if (a === 'open:wardrobeDlg') renderWardrobe(); // its pictures need the art, which loads after the page
+  if (a === 'open:wardrobeDlg') renderWardrobe(); // its figure needs the art, and the role picked since
   if (a.startsWith('open:')) setOverlay(`#${a.slice(5)}`, true);
   if (a.startsWith('close:')) setOverlay(`#${a.slice(6)}`, false);
   if (a === 'firstNight') {

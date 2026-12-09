@@ -78,9 +78,9 @@ interface Feel {
 const HAT_HEIGHT = 23;
 /** clear air between the top of a hat and the marker over this screen's player */
 const MARKER_GAP = 8;
-/** the wardrobe picker's firefly: drawn this many times the art's size, in a square this many px wide */
-const PREVIEW_SCALE = 1.1;
-const PREVIEW_SIZE = 72;
+/** the wardrobe's firefly: drawn this many times the art's size, with this much room above the art for a tall hat */
+const PREVIEW_SCALE = 2;
+const PREVIEW_HEADROOM = 16;
 
 export class Renderer {
   app = new Application();
@@ -1386,16 +1386,17 @@ export class Renderer {
   }
 
   /**
-   * A standing Glimmer of `team` wearing `hat`, as a PNG data URL for the wardrobe picker: the same art and the
-   * same hat drawing as in a match. '' until the character art has loaded.
+   * A standing firefly of `team` and `role` wearing `hat`, as a PNG data URL for the wardrobe: the same art and
+   * the same hat drawing as in a match. '' until the character art has loaded.
    */
-  hatPreview(hat: string, team: number): string {
-    const id = `characters.${TEAM[team]}.glimmer_idle`;
-    const pivot = this.meta.get(id)?.pivot;
-    if (!this.tex.has(id) || !pivot) return '';
+  hatPreview(hat: string, team: number, role: 'glimmer' | 'matriarch'): string {
+    const id = `characters.${TEAM[team]}.${role}_idle`;
+    const art = this.meta.get(id);
+    if (!this.tex.has(id) || !art?.pivot || !art.w || !art.h) return '';
     const figure = new Container();
     const sprite = this.spr(id, PREVIEW_SCALE);
-    sprite.position.set(PREVIEW_SIZE / 2, PREVIEW_SIZE - 6);
+    // the sprite's anchor is its pivot, so this puts the art's top-left corner under the room kept for a tall hat
+    sprite.position.set(art.pivot[0] * PREVIEW_SCALE, PREVIEW_HEADROOM + art.pivot[1] * PREVIEW_SCALE);
     figure.addChild(sprite);
     if (hat !== 'none') {
       const anchor = hatAnchor(id);
@@ -1403,8 +1404,8 @@ export class Renderer {
       this.hat(
         drawing,
         hat,
-        sprite.x + (anchor.x - pivot[0]) * PREVIEW_SCALE,
-        sprite.y + (anchor.y - pivot[1]) * PREVIEW_SCALE,
+        sprite.x + (anchor.x - art.pivot[0]) * PREVIEW_SCALE,
+        sprite.y + (anchor.y - art.pivot[1]) * PREVIEW_SCALE,
         anchor.k * PREVIEW_SCALE,
         anchor.r,
       );
@@ -1412,7 +1413,7 @@ export class Renderer {
     }
     const canvas = this.app.renderer.extract.canvas({
       target: figure,
-      frame: new Rectangle(0, 0, PREVIEW_SIZE, PREVIEW_SIZE),
+      frame: new Rectangle(0, 0, art.w * PREVIEW_SCALE, PREVIEW_HEADROOM + art.h * PREVIEW_SCALE),
       resolution: 2,
     });
     figure.destroy({ children: true });
