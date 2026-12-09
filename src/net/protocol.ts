@@ -6,6 +6,7 @@
 //   phone    a controller. It is attached to one display, which feeds its buttons into the match as a local player.
 import type { Header } from './match';
 import type { Team } from '../sim/sim';
+import type { TuneOverrides } from '../sim/world';
 import type { PadView } from './protocol-schema';
 
 export const PROTOCOL = 2;
@@ -59,6 +60,8 @@ export type S2C =
       host: boolean;
       size: number;
       map: string;
+      /** the room's Advanced rules: tuning overrides by key (absent: the shipped rules) */
+      tune?: TuneOverrides;
       slots: LobbySlot[];
       players: string[];
       displays: RoomDisplay[];

@@ -513,7 +513,7 @@
             </h2>
             <div
               id="optionsForm"
-              class="grid grid-cols-1 items-center gap-x-4 gap-y-2.5 sm:grid-cols-[auto_1fr]"
+              class="grid grid-cols-1 items-center gap-x-4 gap-y-2.5 break-words sm:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] [&>*]:min-w-0"
             ></div>
             <label class="flex cursor-pointer items-start gap-2 text-sm text-ink"
               ><input id="share" type="checkbox" class="mt-1 size-4 accent-seed" /><span
@@ -530,8 +530,41 @@
               </summary>
               <div id="keysForm" class="mt-2"></div>
             </details>
+            <button class="btn" data-act="open:advanced" type="button" data-i18n="adv.open">
+              Advanced: rules and debug
+            </button>
             <div class="dlg-actions -mb-3">
               <button class="btn btn-primary" data-act="optionsClose" type="button" data-i18n="common.done">
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      </dialog>
+
+      <!-- advanced (src/client/advanced.ts): the debug overlay, and rule changes that travel in the match header -->
+      <dialog
+        id="advanced"
+        hidden
+        aria-labelledby="advancedTitle"
+        class="overlay fixed inset-0 z-[60] overflow-y-auto bg-night/70"
+      >
+        <div class="flex min-h-full items-center justify-center p-4">
+          <div class="panel flex w-full max-w-xl flex-col gap-4 p-6">
+            <h2 id="advancedTitle" class="m-0 font-display text-3xl font-semibold" data-i18n="adv.title">
+              Advanced
+            </h2>
+            <p class="m-0 text-sm text-mute" data-i18n="adv.note">
+              Rule changes apply from the next match and are saved on this device. In a room they are the
+              room's rules, and anyone in it can change them between matches.
+            </p>
+            <div
+              id="advancedForm"
+              class="grid grid-cols-1 items-center gap-x-4 gap-y-2.5 break-words sm:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] [&>*]:min-w-0"
+            ></div>
+            <div class="dlg-actions -mb-3">
+              <button class="btn" data-act="advReset" type="button" data-i18n="adv.reset">Reset rules</button>
+              <button class="btn btn-primary" data-act="close:advanced" type="button" data-i18n="common.done">
                 Done
               </button>
             </div>
@@ -811,6 +844,17 @@
                   </div>
                 </div>
                 <div id="slots" class="grid grid-cols-2 gap-2"></div>
+                <div class="flex flex-wrap items-center gap-3">
+                  <button
+                    class="btn w-auto! min-h-9 px-3 py-1 text-sm"
+                    data-act="open:advanced"
+                    type="button"
+                    data-i18n="adv.open"
+                  >
+                    Advanced: rules and debug
+                  </button>
+                  <span id="roomRules" class="text-sm text-seed"></span>
+                </div>
                 <div id="arrangeRow" class="flex flex-wrap gap-2">
                   <button
                     class="btn w-auto! min-h-9 px-3 py-1 text-sm disabled:opacity-45"

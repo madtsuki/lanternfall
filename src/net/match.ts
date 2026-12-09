@@ -1,7 +1,7 @@
 // Match = world + state + one input source per slot + an event-sourced log.
 // The same class runs headless (CLI, tests, tournaments) and in the browser client.
 import { APP_VERSION, GIT_COMMIT } from '../version';
-import { World, makeWorld, DEFAULT_MAP } from '../sim/world';
+import { World, makeWorld, worldFor, cleanOverrides, DEFAULT_MAP, type TuneOverrides } from '../sim/world';
 import { State, Ev, SlotCfg, Team, createState, step, hashState, SIM_VERSION, TEAM } from '../sim/sim';
 import { ALL_BITS } from '../sim/bits';
 import { Bot, Tier, pickBots } from '../ai/bot';
@@ -26,6 +26,8 @@ export interface Header {
   seed: number;
   slots: SlotSpec[];
   hashEvery: number;
+  /** rules changed for this match (Advanced rules): overrides of data/tuning.json by key; `tuningHash` covers them */
+  tune?: TuneOverrides;
   platform?: string;
   created?: string;
   /** the app build that recorded it: package version and git commit (src/version.ts) */
@@ -86,7 +88,7 @@ export class Match {
     readonly header: Header,
     w?: World,
   ) {
-    this.w = w ?? makeWorld(header.map);
+    this.w = w ?? worldFor(header.map, header.tune);
     this.s = createState(this.w, header.slots, header.seed);
     this.bots = header.slots.map((sl, i) =>
       sl.kind === 'bot' ? new Bot(i, sl.bot ?? 'opportunist', sl.tier ?? 'silver', header.seed) : null,
@@ -96,8 +98,15 @@ export class Match {
     this.handovers = new Handovers(header.slots.map((sl) => sl.kind === 'human'));
     this.log.push(header);
   }
-  static create(seed: number, slots: SlotSpec[], platform = 'node', map = DEFAULT_MAP): Match {
-    const w = makeWorld(map);
+  static create(
+    seed: number,
+    slots: SlotSpec[],
+    platform = 'node',
+    map = DEFAULT_MAP,
+    tune: TuneOverrides = {},
+  ): Match {
+    const w = worldFor(map, tune);
+    const overrides = cleanOverrides(tune);
     return new Match(
       {
         t: 'header',
@@ -110,6 +119,7 @@ export class Match {
         seed,
         slots,
         hashEvery: HASH_EVERY,
+        ...(Object.keys(overrides).length > 0 ? { tune: overrides } : {}),
         platform,
         app: APP_VERSION,
         commit: GIT_COMMIT,

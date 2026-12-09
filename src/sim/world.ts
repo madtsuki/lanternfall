@@ -154,6 +154,87 @@ export const MAPS: Record<string, GameMap> = Object.fromEntries(
 );
 export const DEFAULT_MAP = 'night_garden';
 
+/** Tuning overrides by dotted key ("pod.regrowTicks"), as a match header carries them (`Header.tune`). */
+export type TuneOverrides = Record<string, number>;
+
+/** One number of data/tuning.json that players may change for a match (the Advanced rules menu). */
+export interface TuningKnob {
+  /** dotted key into data/tuning.json */
+  key: string;
+  min: number;
+  max: number;
+  step: number;
+  /** how a menu shows it: a plain count, ticks (shown as seconds) or px per tick */
+  unit: 'count' | 'ticks' | 'speed';
+}
+
+/**
+ * The adjustable rules, with the range each stays playable in. A key that is not listed here cannot be overridden:
+ * overrides come from saved settings and from other players, so they are never trusted as they stand.
+ */
+export const TUNING_KNOBS: TuningKnob[] = [
+  { key: 'matriarch.wicks', min: 1, max: 12, step: 1, unit: 'count' },
+  { key: 'matriarch.midTeamWicks', min: 1, max: 12, step: 1, unit: 'count' },
+  { key: 'matriarch.bigTeamWicks', min: 1, max: 12, step: 1, unit: 'count' },
+  { key: 'matriarch.respawnTicks', min: 60, max: 900, step: 30, unit: 'ticks' },
+  { key: 'glimmer.respawnTicks', min: 30, max: 600, step: 30, unit: 'ticks' },
+  { key: 'hearth.socketsBase', min: 2, max: 30, step: 1, unit: 'count' },
+  { key: 'hearth.socketsPerGlimmer', min: 0, max: 15, step: 1, unit: 'count' },
+  { key: 'pod.startSeeds', min: 0, max: 2, step: 1, unit: 'count' },
+  { key: 'pod.regrowTicks', min: 300, max: 3600, step: 60, unit: 'ticks' },
+  { key: 'beetle.speed', min: 0.1, max: 0.6, step: 0.01, unit: 'speed' },
+  { key: 'moonstone.lightTicks', min: 60, max: 600, step: 30, unit: 'ticks' },
+  { key: 'moonstone.holdAllTicks', min: 300, max: 2400, step: 60, unit: 'ticks' },
+];
+
+type TuningGroups = Record<string, Record<string, number>>;
+
+/** The value data/tuning.json ships for a knob's key. */
+export function defaultTuning(key: string): number {
+  const [group, field] = key.split('.');
+  // tuning.json is groups of named numbers; knob keys only ever name those
+  return (tuningJson as unknown as TuningGroups)[group][field];
+}
+
+/**
+ * Overrides as a match may use them: only known knobs, each a finite number snapped to its step and kept inside its
+ * range, and none that equals the shipped value. Anything else is dropped.
+ */
+export function cleanOverrides(raw: unknown): TuneOverrides {
+  const clean: TuneOverrides = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return clean;
+  }
+  const given = raw as Record<string, unknown>;
+  for (const knob of TUNING_KNOBS) {
+    const value = given[knob.key];
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      continue;
+    }
+    const clamped = Math.min(knob.max, Math.max(knob.min, value));
+    // toFixed: a 0.01 step must not leave 0.30000000000000004, or two screens could hash different tunings
+    const snapped = Number((Math.round(clamped / knob.step) * knob.step).toFixed(4));
+    if (snapped !== defaultTuning(knob.key)) {
+      clean[knob.key] = snapped;
+    }
+  }
+  return clean;
+}
+
+/** The world for a match on `map` with a header's tuning overrides (none: the shipped tuning). */
+export function worldFor(map: GameMap | string, overrides?: TuneOverrides): World {
+  const clean = cleanOverrides(overrides);
+  if (Object.keys(clean).length === 0) {
+    return makeWorld(map);
+  }
+  const tuning = structuredClone(tuningJson) as unknown as TuningGroups;
+  for (const [key, value] of Object.entries(clean)) {
+    const [group, field] = key.split('.');
+    tuning[group][field] = value;
+  }
+  return makeWorld(map, tuning as unknown as TuningJson);
+}
+
 export function makeWorld(mapOrId: GameMap | string = DEFAULT_MAP, tuning: TuningJson = tuningJson): World {
   const map = typeof mapOrId === 'string' ? MAPS[mapOrId] : mapOrId;
   if (!map) throw new Error(`unknown map ${mapOrId}`);

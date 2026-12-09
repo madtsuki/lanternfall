@@ -1,7 +1,7 @@
 // tune sweep (AGENTS.md §5, §7): bot matches under tuning overrides, scored against
 // data/balance-targets.json.
 //   npx tsx tools/tune-sweep.ts [--set "pod.regrowTicks=900,hearth.socketsBase=12"] [--games 8]
-//                               [--maps all|a,b] [--size 4] [--seed 300]
+//                               [--maps all|a,b] [--size 4] [--seed 300] [--lineup default|human]
 // Each --set is one config (repeat --set to compare several; no --set = current tuning). Prints, per config:
 // win-condition shares, median match length, comeback rate at 120 s, first-blood -> win correlation, and
 // which targets miss. It proposes nothing on its own: a human picks the config and edits data/tuning.json.
@@ -11,7 +11,7 @@ import { parseArgs } from 'node:util';
 import { median, quantile } from 'simple-statistics';
 import tuningJson from '../data/tuning.json';
 import targets from '../data/balance-targets.json';
-import { Match, lineup } from '../src/net/match';
+import { Match, lineup, type SlotSpec } from '../src/net/match';
 import { makeWorld, MAPS, type TuningJson, type World } from '../src/sim/world';
 import { progress, SIM_VERSION } from '../src/sim/sim';
 
@@ -21,6 +21,53 @@ const LEADER_TICK = 120 * 60;
 /** a team leads when its best race is this far ahead of the other team's */
 const LEAD_MARGIN = 0.05;
 
+export type LineupKind = 'default' | 'human';
+
+/**
+ * Glimmer personalities for the human-like line-up: mostly fighters, with one of each race's specialist in the
+ * rotation. People arm up and hunt far more than a team of forager + shepherd + stargazer does.
+ */
+const HUMAN_LIKE_GLIMMERS = [
+  'harrier',
+  'gambler',
+  'opportunist',
+  'novice',
+  'usurper',
+  'forager',
+  'shepherd',
+  'stargazer',
+];
+
+/** "default", "human" or nothing (default). */
+export function parseLineup(value: string | undefined): LineupKind {
+  if (value === undefined || value === 'default') {
+    return 'default';
+  }
+  if (value !== 'human') {
+    throw new Error(`--lineup takes default or human, not ${value}`);
+  }
+  return 'human';
+}
+
+/**
+ * A line-up that plays more like a room of people than each seed's usual bots do: gold Matriarchs (people
+ * duel and land dives) and Glimmers drawn from HUMAN_LIKE_GLIMMERS, rotating with the game and the team. With the
+ * usual line-up every team has a forager, a shepherd and a stargazer, and the four races end about evenly; with
+ * this one snuff ended 80% of matches under tuning 0.16.0, which is what playtests with people showed
+ * (docs/GDD.md §7).
+ */
+export function humanLikeLineup(seed: number, game: number, size: number): SlotSpec[] {
+  const placed = [0, 0];
+  return lineup(seed, size).map((slot) => {
+    if (slot.role === 'matriarch') {
+      return { ...slot, tier: 'gold' };
+    }
+    const pick = game * (size - 1) + slot.team * 2 + placed[slot.team];
+    placed[slot.team]++;
+    return { ...slot, bot: HUMAN_LIKE_GLIMMERS[pick % HUMAN_LIKE_GLIMMERS.length] };
+  });
+}
+
 export interface SweepOptions {
   /** one tuning override spec per config, e.g. "pod.regrowTicks=900"; "" is the current tuning */
   sets: string[];
@@ -28,6 +75,8 @@ export interface SweepOptions {
   size: number;
   seed: number;
   maps: string[];
+  /** which bots play: each seed's usual line-up, or the human-like one */
+  lineup?: LineupKind;
 }
 
 export interface TargetMiss {
@@ -86,7 +135,13 @@ interface MatchOutcome {
   firstBloodTeam: number;
 }
 
-function playMatch(world: World, tuning: TuningJson, map: string, seed: number, size: number): MatchOutcome {
+function playMatch(
+  world: World,
+  tuning: TuningJson,
+  map: string,
+  seed: number,
+  slots: SlotSpec[],
+): MatchOutcome {
   const match = new Match(
     {
       t: 'header',
@@ -97,7 +152,7 @@ function playMatch(world: World, tuning: TuningJson, map: string, seed: number, 
       tuningHash: world.tuningHash,
       map,
       seed,
-      slots: lineup(seed, size),
+      slots,
       hashEvery: 60,
     },
     world,
@@ -167,7 +222,10 @@ function sweepOne(spec: string, options: SweepOptions): SweepResult {
     const world = makeWorld(map, tuning);
     perMap[map] = {};
     for (let game = 0; game < options.games; game++) {
-      const outcome = playMatch(world, tuning, map, options.seed + game, options.size);
+      const seed = options.seed + game;
+      const slots =
+        options.lineup === 'human' ? humanLikeLineup(seed, game, options.size) : lineup(seed, options.size);
+      const outcome = playMatch(world, tuning, map, seed, slots);
       wins[outcome.wonBy]++;
       perMap[map][outcome.wonBy] = (perMap[map][outcome.wonBy] ?? 0) + 1;
       lengths.push(outcome.seconds);
@@ -220,7 +278,7 @@ export function formatSweep(result: SweepResult, options: SweepOptions): string 
   return [
     '',
     `[${result.spec || 'current tuning'}]  ${result.matches} matches ` +
-      `(${options.maps.length} maps x ${options.games}, ${size})`,
+      `(${options.maps.length} maps x ${options.games}, ${size}${options.lineup === 'human' ? ', human-like line-up' : ''})`,
     `  wins  ${shares.join('  ')}`,
     `  median ${medianSeconds.toFixed(0)} s (p25 ${p25.toFixed(0)}, p75 ${p75.toFixed(0)})  ` +
       `comeback@120s ${percent(result.comeback.rate)} (n ${result.comeback.sample})  ` +
@@ -238,6 +296,7 @@ function main(): void {
       maps: { type: 'string', default: 'all' },
       size: { type: 'string', default: '4' },
       seed: { type: 'string', default: '300' },
+      lineup: { type: 'string', default: 'default' },
     },
   });
   const options: SweepOptions = {
@@ -246,6 +305,7 @@ function main(): void {
     size: Number(values.size),
     seed: Number(values.seed),
     maps: values.maps === 'all' ? Object.keys(MAPS) : values.maps.split(','),
+    lineup: parseLineup(values.lineup),
   };
   for (const result of runSweep(options)) {
     console.log(formatSweep(result, options));

@@ -106,6 +106,25 @@ export function tPercent(fraction: number): string {
   return new Intl.NumberFormat(formatLocale(), { style: 'percent' }).format(fraction);
 }
 
+/** 20 -> "20 sec", 2.5 -> "2.5 sec" */
+export function tSeconds(seconds: number): string {
+  const format = new Intl.NumberFormat(formatLocale(), {
+    style: 'unit',
+    unit: 'second',
+    maximumFractionDigits: 1,
+  });
+  return format.format(seconds);
+}
+
+/** A plain number with `digits` decimals, the language's way. */
+export function tNumber(value: number, digits = 0): string {
+  const format = new Intl.NumberFormat(formatLocale(), {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+  return format.format(value);
+}
+
 /** Run `listener` whenever the language changes, so text built in code is built again. */
 export function onLocale(listener: () => void) {
   i18n.on('languageChanged', listener);

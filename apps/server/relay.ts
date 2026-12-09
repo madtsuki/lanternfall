@@ -22,7 +22,7 @@ import {
 import { c2sSchema } from '../../src/net/protocol-schema';
 import type { C2SMessage } from '../../src/net/protocol-schema';
 import type { Team } from '../../src/sim/sim';
-import { MAPS, DEFAULT_MAP } from '../../src/sim/world';
+import { MAPS, DEFAULT_MAP, cleanOverrides, type TuneOverrides } from '../../src/sim/world';
 import { APP_VERSION, GIT_COMMIT } from '../../src/version';
 import { config } from './config';
 import { createHttpHandler } from './http';
@@ -101,6 +101,8 @@ interface Live {
 class Room {
   size = 3;
   map = DEFAULT_MAP;
+  /** the room's Advanced rules: tuning overrides for its next match, already cleaned */
+  tune: TuneOverrides = {};
   claims: (Claim | null)[] = [];
   members: Client[] = [];
   live: Live | null = null;
@@ -161,6 +163,7 @@ class Room {
         host: c === this.host,
         size: this.size,
         map: this.map,
+        ...(Object.keys(this.tune).length > 0 ? { tune: this.tune } : {}),
         slots,
         players: this.members.filter((m) => m.kind === 'phone').map((m) => m.name),
         displays: displays.map((d) => ({ id: d.id, label: d.name, me: d === c, host: d === this.host })),
@@ -316,7 +319,7 @@ function start(r: Room) {
       ...(pid ? { pid } : {}),
     };
   });
-  const m = Match.create(seed, slots, 'relay', r.map);
+  const m = Match.create(seed, slots, 'relay', r.map, r.tune);
   m.header.created = new Date().toISOString();
   r.live = {
     m,
@@ -628,6 +631,14 @@ function onMap(client: Client, message: MessageOf<'map'>): void {
   room.broadcastLobby();
 }
 
+/** Any member sets the room's rules, like its map and size: rooms are groups of friends (docs/GDD.md §11). */
+function onTune(client: Client, message: MessageOf<'tune'>): void {
+  const room = client.room;
+  if (!room || room.live) return;
+  room.tune = cleanOverrides(message.tune);
+  room.broadcastLobby();
+}
+
 function onStart(client: Client): void {
   const room = client.room;
   if (!room) return;
@@ -780,6 +791,8 @@ async function onMessage(client: Client, raw: string): Promise<void> {
       return onSize(client, message);
     case 'map':
       return onMap(client, message);
+    case 'tune':
+      return onTune(client, message);
     case 'start':
       return onStart(client);
     case 'in':

@@ -4,7 +4,16 @@ import './style.css';
 import { Renderer, Asset } from './render';
 import { Input, Device, mountTouch } from './input';
 import { Sfx } from './audio';
-import { options, mountOptions, setOption, mergeSaved } from './options';
+import { options, mountOptions, onOptions, setOption, mergeSaved } from './options';
+import {
+  lockRules,
+  mountAdvanced,
+  resetRules,
+  savedOverrides,
+  setRoomRules,
+  syncAdvanced,
+  tuneOverrides,
+} from './advanced';
 import { mountKeys } from './keys';
 import { FirstNight } from './firstnight';
 import { WEARABLES, SEASONAL, resolveHat, hatName, hatNote, hatGroupName } from './cosmetics';
@@ -15,6 +24,7 @@ import { awards } from './awards';
 import { Match, lineup, SlotSpec, simBuild } from '../net/match';
 import { RollbackSession } from '../net/rollback';
 import { NetClient, uploadLog, RoomMsg } from '../net/online';
+import type { TuneOverrides } from '../sim/world';
 import { PadLink, PadInbox, p2pSupported, type Sig } from '../net/p2p';
 /** a phone that has sent nothing for this long (it resends every 100 ms over its link, every 500 ms through the relay) is let go of: no stuck buttons */
 const PAD_SILENT_MS = 1500;
@@ -314,11 +324,37 @@ function resetMatchFlags() {
   speed = 1;
 }
 /** out of the room for good: its socket, its phones' links and everything remembered about its phones */
+/** the code of the room this screen last offered its saved rules to: a host does it once per room */
+let rulesOfferedTo = '';
+
+/** A rule changed in the Advanced form: in a room, it becomes the room's (the relay ignores it mid-match). */
+function sendRoomRules(overrides: TuneOverrides) {
+  if (net?.room) net.tune(overrides);
+}
+
+/** The room's rules, as the relay just sent them, into the Advanced form and the room view. */
+function syncRoomRules(client: NetClient, room: RoomMsg) {
+  const roomRules = room.tune ?? {};
+  const mine = savedOverrides();
+  // a new room starts on the shipped rules: its host brings the rules saved on this device
+  if (room.host && rulesOfferedTo !== room.code) {
+    rulesOfferedTo = room.code;
+    if (Object.keys(roomRules).length === 0 && Object.keys(mine).length > 0) client.tune(mine);
+  }
+  setRoomRules(roomRules);
+  lockRules(room.playing);
+  const changed = Object.keys(roomRules).length;
+  $('#roomRules').textContent = changed > 0 ? t('room.rules', { count: changed }) : '';
+}
+
 function leaveRoom() {
   clearTimeout(rejoinTimer);
   rejoin = null;
   net?.close();
   net = null;
+  setRoomRules(null);
+  lockRules(false);
+  rulesOfferedTo = '';
   closePadLinks();
   phoneSlots = new Set();
   for (const m of [padHeld, padTap, padSent, padBuzz, padNote, padBusy]) m.clear();
@@ -392,6 +428,11 @@ function bindMenu() {
   mountOptions($('#optionsForm'));
   mountLanguage($('#optionsForm'));
   mountKeys($('#keysForm'));
+  mountAdvanced($('#advancedForm'), sendRoomRules);
+  onOptions((current) => {
+    ren.debug = current.debug;
+    $('#debug').hidden = !current.debug;
+  });
   $('#wardrobe').addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-hat]');
     if (!b) return;
@@ -420,6 +461,11 @@ function bindMenu() {
       closeReport();
       return;
     }
+    // Advanced opens over Options, so it closes first
+    if (code === 'Escape' && !$('#advanced').hidden) {
+      act('close:advanced');
+      return;
+    }
     if (code === 'Escape' && !$('#options').hidden) {
       act('optionsClose');
       return;
@@ -438,8 +484,8 @@ function bindMenu() {
       paused ? act('resume') : pause();
     }
     if (code === 'F1') {
-      ren.debug = !ren.debug;
-      $('#debug').hidden = !ren.debug;
+      setOption('debug', !options.debug);
+      syncAdvanced();
     }
     if (code === 'F8' && match && !attract) openReport();
     if (watchingBots() && !attract && ['Digit1', 'Digit2', 'Digit3'].includes(code)) {
@@ -604,21 +650,39 @@ function syncFirstNight() {
   $('#play').classList.toggle('btn-primary', done);
   b.innerHTML = `${t('firstNight.name')}<small class="block font-sans text-xs font-normal opacity-80 short:hidden">${done ? t('menu.firstNight.again') : t('menu.firstNight.new')}</small>`;
 }
+/** wardrobe pictures by hat, team and palette: each is drawn once */
+const hatPictures = new Map<string, string>();
+function hatPicture(hat: string): string {
+  const key = `${hat}|${settings.team}|${options.palette}`;
+  let picture = hatPictures.get(key) ?? '';
+  if (!picture) {
+    picture = ren.hatPreview(hat, settings.team);
+    if (picture) hatPictures.set(key, picture);
+  }
+  return picture;
+}
 /** the wardrobe: every hat, free to wear, on shelves by season; Seasonal says what it wears today */
 function renderWardrobe() {
   const today = resolveHat(SEASONAL);
-  const btn = (id: string, icon: string, name: string, sub: string) =>
-    `<button type="button" data-hat="${id}" aria-pressed="${options.hat === id}" class="flex min-h-14 items-center gap-2 rounded-xl border border-white/12 bg-deep px-2.5 py-1.5 text-left text-sm font-bold leading-tight text-ink hover:bg-white/5 aria-pressed:border-seed aria-pressed:bg-seed/15 focus-visible:outline-2 focus-visible:outline-seed"><span class="w-6 shrink-0 text-center text-xl" aria-hidden="true">${icon}</span><span class="min-w-0">${name}<small class="block truncate text-[11px] font-normal text-mute">${sub}</small></span></button>`;
+  // each choice shows this player's firefly wearing it, drawn by the renderer; the emoji stands in until the art loads
+  const figure = (hat: string, icon: string) => {
+    const picture = hatPicture(hat);
+    return picture
+      ? `<img class="size-12 shrink-0" src="${picture}" alt="" />`
+      : `<span class="w-12 shrink-0 text-center text-xl" aria-hidden="true">${icon}</span>`;
+  };
+  const btn = (id: string, hat: string, icon: string, name: string, sub: string) =>
+    `<button type="button" data-hat="${id}" aria-pressed="${options.hat === id}" class="flex min-h-14 items-center gap-2 rounded-xl border border-white/12 bg-deep px-2 py-1.5 text-left text-sm font-bold leading-tight text-ink hover:bg-white/5 aria-pressed:border-seed aria-pressed:bg-seed/15 focus-visible:outline-2 focus-visible:outline-seed">${figure(hat, icon)}<span class="min-w-0 break-words">${name}<small class="block text-[11px] font-normal text-mute">${sub}</small></span></button>`;
   const groups = [...new Set(WEARABLES.map((w) => w.group))];
   $('#wardrobe').innerHTML =
-    `<div class="grid grid-cols-2 gap-2 sm:grid-cols-3">${btn(SEASONAL, '📅', t('wardrobe.seasonal'), today === 'none' ? t('wardrobe.nothingToday') : t('wardrobe.today', { hat: hatName(today) }))}</div>` +
+    `<div class="grid grid-cols-2 gap-2 sm:grid-cols-3">${btn(SEASONAL, today, '📅', t('wardrobe.seasonal'), today === 'none' ? t('wardrobe.nothingToday') : t('wardrobe.today', { hat: hatName(today) }))}</div>` +
     groups
       .map(
         (g) =>
           `<h3 class="m-0 mt-1 text-xs font-bold tracking-wider text-mute uppercase">${hatGroupName(g)}</h3><div class="grid grid-cols-2 gap-2 sm:grid-cols-3">${WEARABLES.filter(
             (w) => w.group === g,
           )
-            .map((w) => btn(w.id, w.icon, hatName(w.id), hatNote(w.id)))
+            .map((w) => btn(w.id, w.id, w.icon, hatName(w.id), hatNote(w.id)))
             .join('')}</div>`,
       )
       .join('');
@@ -712,8 +776,10 @@ function act(a: string, btn?: HTMLButtonElement) {
   if (a === 'optionsClose') {
     setOverlay('#options', false);
   }
+  if (a === 'advReset') resetRules();
   if (a === 'reportCancel') closeReport();
   // simple dialogs (How to play, Wardrobe): open one over the menu; closing gives focus back to its button
+  if (a === 'open:wardrobeDlg') renderWardrobe(); // its pictures need the art, which loads after the page
   if (a.startsWith('open:')) setOverlay(`#${a.slice(5)}`, true);
   if (a.startsWith('close:')) setOverlay(`#${a.slice(6)}`, false);
   if (a === 'firstNight') {
@@ -877,7 +943,9 @@ function startMatch(kind: Kind = 'normal') {
     .filter(({ s }) => s.kind === 'human')
     .map(({ s, slot }) => ({ slot, devs: (s.device ?? 'kbAny').split('|') as Device[] }));
   viewerTeam = first ? 0 : settings.mode === 'solo' || settings.mode === 'coop' ? settings.team : -1;
-  begin(Match.create(seed, slots, 'web', first ? 'night_garden' : mapFor(settings.map, seed)), COUNTDOWN);
+  const map = first ? 'night_garden' : mapFor(settings.map, seed);
+  // First Night teaches the shipped rules
+  begin(Match.create(seed, slots, 'web', map, first ? {} : tuneOverrides()), COUNTDOWN);
   if (first) {
     guide = new FirstNight($('#guide'), locals[0].slot, (finished) => {
       if (!finished) sfx.play('kiln_claim', 0.8);
@@ -932,6 +1000,7 @@ const OVERLAYS = [
   '#replayBar',
   '#rules',
   '#wardrobeDlg',
+  '#advanced',
   '#options',
   '#report',
   '#end',
@@ -983,7 +1052,9 @@ function padMenus() {
       ? document.activeElement
       : null;
   if (range && pressed & 12) {
-    range.value = String(Number(range.value) + (pressed & 8 ? 5 : -5));
+    // one step of the slider's own (volume moves by 5, a rule by its knob's step)
+    if (pressed & 8) range.stepUp();
+    else range.stepDown();
     range.dispatchEvent(new Event('input'));
     return;
   }
@@ -1880,6 +1951,7 @@ function connect(): NetClient {
         netMsg(t('net.reconnected'));
       } // else the 'start' that follows this message ends the rejoin
     }
+    syncRoomRules(c, r);
     if (r.host) store.set('roomCode', r.code); // host again later (or after the relay restarts) and the room gets this code back
     if (isOnline() && !session().ended) {
       roomPlayers(r);

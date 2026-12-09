@@ -26,6 +26,8 @@ export interface Options {
   toggleHold: boolean;
   /** the wardrobe hat for this device's fireflies (src/client/cosmetics.ts); 'seasonal' follows the calendar */
   hat: string;
+  /** the debug overlay (F1, or Options › Advanced): tick, state hash, hitboxes, bot intent, input masks */
+  debug: boolean;
 }
 
 /** team colours per palette (Dusk, Dawn); CSS hex and Pixi numbers. Checked against deuteranopia, protanopia and
@@ -51,6 +53,7 @@ export const DEFAULTS: Options = {
   emblems: true,
   toggleHold: false,
   hat: 'seasonal',
+  debug: false,
 };
 
 /**
@@ -118,7 +121,7 @@ onOptions((o) => {
 
 /** a row's label is `opt.<k>` and its help line `opt.<k>.help`; a choice shows `label()` */
 type Choice = [value: number | boolean | string, label: () => string];
-type Row = { k: Exclude<keyof Options, 'hat'>; help?: true } & (
+type Row = { k: Exclude<keyof Options, 'hat' | 'debug'>; help?: true } & (
   { kind: 'range' } | { kind: 'seg'; opts: Choice[] }
 );
 const OFF = () => t('opt.value.off');

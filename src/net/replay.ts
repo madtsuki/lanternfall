@@ -1,5 +1,5 @@
 // Rebuild any match from its log: header + input deltas are the source of truth (AGENTS.md §4).
-import { World, makeWorld } from '../sim/world';
+import { World, worldFor } from '../sim/world';
 import { State, createState, step, hashState, cloneState, Ev, SIM_VERSION } from '../sim/sim';
 import type { Header, LogLine } from './match';
 
@@ -44,7 +44,7 @@ export class Replayer {
   private masks: number[];
   private snaps = new Map<number, { s: State; masks: number[] }>();
   constructor(readonly log: Parsed) {
-    this.w = makeWorld(log.header.map);
+    this.w = worldFor(log.header.map, log.header.tune);
     this.s = createState(this.w, log.header.slots, log.header.seed);
     this.masks = log.header.slots.map(() => 0);
     this.snaps.set(0, { s: cloneState(this.s), masks: [...this.masks] });
