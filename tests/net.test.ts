@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Match, lineup } from '../src/net/match';
 import { RollbackSession } from '../src/net/rollback';
 import { verify } from '../src/net/replay';
-import type { C2S } from '../src/net/protocol';
+import { DEFAULT_DELAY, MAX_DELAY, inputDelayFor, type C2S } from '../src/net/protocol';
 import { B } from '../src/sim/sim';
 
 function rand(seed: number) {
@@ -33,7 +33,13 @@ function fuzzer(seed: number) {
   };
 }
 
-function runPair(seed: number, maxLag: number, jitter: boolean, frames = 60 * 60 * 3) {
+function runPair(
+  seed: number,
+  maxLag: number,
+  jitter: boolean,
+  frames = 60 * 60 * 3,
+  delays?: [number, number],
+) {
   const header = Match.create(
     seed,
     lineup(seed, 3, [
@@ -53,6 +59,7 @@ function runPair(seed: number, maxLag: number, jitter: boolean, frames = 60 * 60
   const peers = own.map(
     (mine, p) =>
       new RollbackSession(header, mine, {
+        ...(delays ? { delay: delays[p] } : {}),
         send: (m) => {
           if (m.t === 'in') wire.push({ at: now + lagOf(), to: 1 - p, m });
         },
@@ -126,4 +133,39 @@ test('an 8-frame rollback stays inside the 4 ms budget', () => {
   times.sort((x, y) => x - y);
   const median = times[times.length >> 1];
   assert.ok(median < 4, `8-frame rollback took ${median.toFixed(2)} ms (median)`);
+});
+
+// The relay gives each display its own input delay, from its ping. An input names the tick it is for, so displays
+// with different delays must still write the same log.
+for (const [seed, lag, delays] of [
+  [31, 3, [0, 3]],
+  [32, 2, [1, 2]],
+  [33, 5, [3, 1]],
+] as const) {
+  test(`peers with different input delays agree (seed ${seed}, lag ${lag}, delays ${delays.join('/')})`, () => {
+    const [a, b] = runPair(seed, lag, false, 60 * 60 * 3, [...delays]);
+    assert.ok(a.stats.confirmed > 600, `confirmed only ${a.stats.confirmed} ticks`);
+    const la = a.ndjson();
+    assert.equal(la, b.ndjson(), 'peer logs differ');
+    const v = verify(la);
+    assert.ok(v.ok, `replay mismatch at ${v.mismatchAt}`);
+  });
+}
+
+test('more input delay means shallower rollbacks at the same lag', () => {
+  const depth = (delay: number) => {
+    const [a, b] = runPair(41, 5, false, 60 * 60, [delay, delay]);
+    return Math.max(a.stats.maxDepth, b.stats.maxDepth);
+  };
+  assert.ok(depth(3) < depth(1), `depth ${depth(3)} at delay 3, ${depth(1)} at delay 1`);
+});
+
+test('input delay follows the one-way lag: 1 tick when close, 3 at most, the default when unmeasured', () => {
+  assert.equal(inputDelayFor(0), 1);
+  assert.equal(inputDelayFor(33), 1);
+  assert.equal(inputDelayFor(34), 2);
+  assert.equal(inputDelayFor(66), 2);
+  assert.equal(inputDelayFor(67), MAX_DELAY);
+  assert.equal(inputDelayFor(900), MAX_DELAY);
+  for (const unknown of [null, NaN, -1, Infinity]) assert.equal(inputDelayFor(unknown), DEFAULT_DELAY);
 });

@@ -11,6 +11,22 @@ import type { PadView } from './protocol-schema';
 
 export const PROTOCOL = 2;
 export const DEFAULT_DELAY = 2;
+/** the most input delay a display is given: past this a press feels late whatever it saves in rollbacks */
+export const MAX_DELAY = 3;
+const TICK_MS = 1000 / 60;
+
+/**
+ * Input delay, in ticks, for a display whose inputs take `oneWayMs` to reach the farthest other display (null: not
+ * measured yet). A rollback is about `lag - delay + 1` ticks deep, so delay is spent only where it buys something:
+ * 1 tick up to two ticks of lag (rollbacks stay at most 2 deep, and a press lands 17 ms sooner than the old fixed 2),
+ * 2 up to four, 3 beyond. Displays in one match may differ: an input names its tick, so logs stay identical
+ * (tests/net.test.ts).
+ */
+export function inputDelayFor(oneWayMs: number | null): number {
+  if (oneWayMs === null || !Number.isFinite(oneWayMs) || oneWayMs < 0) return DEFAULT_DELAY;
+  const lag = oneWayMs / TICK_MS;
+  return lag <= 2 ? 1 : lag <= 4 ? 2 : MAX_DELAY;
+}
 export const MAX_ROLLBACK = 8;
 /** how far ahead of every display a mid-match handover is scheduled, in ticks */
 export const HANDOVER_MARGIN = 45;

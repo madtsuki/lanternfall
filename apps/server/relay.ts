@@ -15,7 +15,7 @@ import {
   LobbySlot,
   PHONE_GRACE_MS,
   Past,
-  DEFAULT_DELAY,
+  inputDelayFor,
   HANDOVER_MARGIN,
   ROOM_ALPHABET,
 } from '../../src/net/protocol';
@@ -300,6 +300,37 @@ function leave(c: Client) {
   r.broadcastLobby();
 }
 
+/** each connection's round trip to the relay in ms, smoothed, from its pings; kept only while it is open */
+const roundTripMs = new WeakMap<WebSocket, number>();
+const pingSentAt = new WeakMap<WebSocket, number>();
+
+function sendPing(socket: WebSocket): void {
+  pingSentAt.set(socket, performance.now());
+  socket.ping();
+}
+
+function onPong(socket: WebSocket): void {
+  const sent = pingSentAt.get(socket);
+  if (sent === undefined) return;
+  pingSentAt.delete(socket);
+  const sample = performance.now() - sent;
+  const before = roundTripMs.get(socket);
+  roundTripMs.set(socket, before === undefined ? sample : (before + sample) / 2);
+}
+
+/**
+ * Input delay for display `d`. One screen has nobody to roll back against, so delay only adds latency. Otherwise it
+ * follows how long this display's inputs take to reach the farthest other display through the relay: half its own
+ * round trip plus half the slowest other's.
+ */
+function delayFor(r: Room, d: Client): number {
+  if (r.displays.length <= 1) return 0;
+  const own = roundTripMs.get(d.ws);
+  const others = r.displays.filter((o) => o !== d).map((o) => roundTripMs.get(o.ws));
+  if (own === undefined || others.some((ms) => ms === undefined)) return inputDelayFor(null);
+  return inputDelayFor((own + Math.max(...(others as number[]))) / 2);
+}
+
 function start(r: Room) {
   const seed = randomInt(1, 2 ** 31);
   const slots: SlotSpec[] = lineup(seed, r.size, [], ['silver', 'silver']);
@@ -335,13 +366,12 @@ function start(r: Room) {
     resuming: false,
   };
   // one screen (a TV with phones, or a laptop alone): nobody to roll back against, so input delay only adds latency
-  const delay = r.displays.length === 1 ? 0 : DEFAULT_DELAY;
   for (const d of r.displays)
     send(d, {
       t: 'start',
       header: m.header,
       mine: r.claims.flatMap((k, i) => (k?.display === d ? [i] : [])),
-      delay,
+      delay: delayFor(r, d),
     });
   r.broadcastLobby();
 }
@@ -367,7 +397,7 @@ function lateStart(r: Room, d: Client) {
     runs,
     at: Math.max(L.clock, m.s.tick, ...L.newest),
   };
-  send(d, { t: 'start', header: m.header, mine: [], delay: DEFAULT_DELAY, past });
+  send(d, { t: 'start', header: m.header, mine: [], delay: delayFor(r, d), past });
 }
 
 /** between matches: swap the teams (each player keeps their role), or shuffle every player into random slots */
@@ -865,7 +895,12 @@ export function startRelay(port = config.port, limits: { msgRate?: number } = {}
     }
     openPerAddress.set(address, openHere + 1);
     answeredPing.add(socket);
-    socket.on('pong', () => answeredPing.add(socket));
+    socket.on('pong', () => {
+      answeredPing.add(socket);
+      onPong(socket);
+    });
+    // measured at once, so a match started seconds after joining already knows this connection's lag
+    sendPing(socket);
     const connection: Client = {
       ws: socket,
       name: 'Player',
@@ -918,7 +953,7 @@ export function startRelay(port = config.port, limits: { msgRate?: number } = {}
         continue;
       }
       answeredPing.delete(socket);
-      socket.ping();
+      sendPing(socket);
     }
   }, HEARTBEAT_MS);
   heartbeat.unref();
