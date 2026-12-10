@@ -1,5 +1,11 @@
 # lanternfall
 
+## 0.11.1
+
+### Patch Changes
+
+- [#49](https://github.com/madtsuki/lanternfall/pull/49) [`053cffd`](https://github.com/madtsuki/lanternfall/commit/053cffd2146b8c4b9244df051aa968e2c97cdac4) Thanks [@dillonstreator](https://github.com/dillonstreator)! - A room screen now shows the pings of every player on it, phones included, even when they play for the other team. The ping thread from the Matriarch to the caller is now always a straight line across the map, never out through an edge, so it stays in view and she picks the way there.
+
 ## 0.11.0
 
 ### Minor Changes
