@@ -15,6 +15,7 @@ import {
   LobbySlot,
   PHONE_GRACE_MS,
   SCREEN_GRACE_MS,
+  SCREEN_COVER_MS,
   Past,
   inputDelayFor,
   HANDOVER_MARGIN,
@@ -66,6 +67,10 @@ interface Client {
   alias?: Client;
   /** a phone or screen whose connection dropped leaves when this fires, unless it resumes first */
   grace?: ReturnType<typeof setTimeout>;
+  /** a screen whose connection dropped mid-match gets bots on its slots when this fires, unless it resumes first */
+  coverTimer?: ReturnType<typeof setTimeout>;
+  /** a dropped screen whose slots bots are playing until it is back: it keeps its claims */
+  covered?: boolean;
   /** the wardrobe hat this device's players wear (cosmetic: only shown in the lobby's slots) */
   hat?: string;
   /** where it connected from, for limits only: never logged or saved */
@@ -207,6 +212,8 @@ function take(r: Room, i: number, k: Claim) {
   r.claims[i] = k;
   const L = r.live;
   if (!L) return;
+  // its screen is away and bots cover for it: the slot is handed over when the screen is back (resumeDisplay)
+  if (k.display.covered) return;
   const at = handoverTick(L);
   L.m.schedule(i, true, at); // no name: the relay's log names players by slot only (the 'hand' message carries the name for the screens)
   L.auth[i].push({ from: at, c: k.display });
@@ -223,6 +230,11 @@ function release(r: Room, i: number, displayGone: boolean) {
   const L = r.live;
   if (!L) return;
   const at = handoverTick(L);
+  if (!L.m.handovers.humanAt(i, at)) {
+    // a bot already plays it (it covered for a screen that dropped): there is nothing to hand over
+    for (const m of r.members) send(m, { t: 'drop', slot: i, name: k.name });
+    return;
+  }
   L.m.schedule(i, false, at);
   L.auth[i].push({ from: at, c: null });
   for (const d of r.displays) send(d, { t: 'hand', s: i, human: false, at, mine: false });
@@ -267,9 +279,35 @@ function orphaned(r: Room, gone: Client) {
   });
 }
 
+/** A screen has been gone for a moment mid-match and other screens are waiting for its inputs: bots play its slots
+ *  from a tick nobody has simulated yet. It keeps its claims, and gets the slots back when it resumes. */
+function coverDisplay(display: Client): void {
+  const room = display.room;
+  const live = room?.live;
+  if (!room || !live || room.displays.length <= 1) return;
+  display.covered = true;
+  const at = handoverTick(live);
+  room.claims.forEach((claim, slot) => {
+    if (claim?.display !== display || !live.m.handovers.humanAt(slot, at)) return;
+    live.m.schedule(slot, false, at);
+    live.auth[slot].push({ from: at, c: null });
+    for (const other of room.displays) send(other, { t: 'hand', s: slot, human: false, at, mine: false });
+  });
+  // what it never sent before the bots take over is empty, or the others would still wait for it
+  orphaned(room, display);
+  advance(room);
+}
+
+function stopCover(c: Client): void {
+  clearTimeout(c.coverTimer);
+  c.coverTimer = undefined;
+  c.covered = false;
+}
+
 function leave(c: Client) {
   clearTimeout(c.grace);
   c.grace = undefined;
+  stopCover(c);
   const r = c.room;
   if (!r) return;
   c.room = null;
@@ -374,6 +412,8 @@ function start(r: Room) {
       mine: r.claims.flatMap((k, i) => (k?.display === d ? [i] : [])),
       delay: delayFor(r, d),
     });
+  // a screen that dropped and has not come back yet cannot send for its slots: the others must not wait for it
+  for (const d of r.displays) if (d.grace) coverDisplay(d);
   r.broadcastLobby();
 }
 
@@ -549,6 +589,7 @@ function onCreate(client: Client, message: MessageOf<'create'>): void {
 function takeOver(connection: Client, returning: Client): void {
   clearTimeout(returning.grace);
   returning.grace = undefined;
+  stopCover(returning);
   const oldSocket = returning.ws;
   returning.ws = connection.ws;
   connection.alias = returning;
@@ -580,6 +621,8 @@ function resumeDisplay(room: Room, connection: Client, display: Client): void {
   // everything this screen was the authority for before `at` and never sent is empty: every screen gets it, this one too
   orphaned(room, display);
   for (const slot of held) {
+    // a slot a bot covered has no inputs for those ticks: the screen's next ones start at the handover
+    live.newest[slot] = Math.max(live.newest[slot], at - 1);
     live.m.schedule(slot, true, at);
     for (const other of room.displays)
       send(other, { t: 'hand', s: slot, human: true, at, mine: other === display });
@@ -904,6 +947,16 @@ function onClose(client: Client, socket: WebSocket): void {
     },
     client.kind === 'phone' ? PHONE_GRACE_MS : SCREEN_GRACE_MS,
   );
+  if (client.kind !== 'display') return;
+  clearTimeout(client.coverTimer);
+  client.coverTimer = setTimeout(() => {
+    if (client.ws !== socket) return;
+    try {
+      coverDisplay(client);
+    } catch (error) {
+      logDropped(error);
+    }
+  }, SCREEN_COVER_MS);
 }
 
 /** save every live match (the relay is stopping) */

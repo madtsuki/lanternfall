@@ -36,6 +36,10 @@ export const PHONE_GRACE_MS = 20_000;
  *  it) this long, so it can reconnect with its key and play on. Without it, a single screen's Wi-Fi blip closed the room
  *  and kicked every phone out. */
 export const SCREEN_GRACE_MS = 20_000;
+/** In a room with other screens, a screen that dropped mid-match and is still gone after this long has its slots
+ *  played by their bots until it is back: the other screens wait for its inputs, so every one of them is frozen while
+ *  it is away. A blip shorter than this costs no handover; a longer one costs the others this much and no more. */
+export const SCREEN_COVER_MS = 2_000;
 
 export type Kind = 'display' | 'phone';
 

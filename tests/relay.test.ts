@@ -553,6 +553,81 @@ test('a screen whose connection drops resumes with its key: its phones stay, no 
   assert.ok(!server.includes('"kind":"release"'), 'a bot took over a slot of the screen that dropped');
 });
 
+test('a screen gone for longer than a blip is covered by bots, so the other screen plays on; it takes its slots back when it returns', async () => {
+  const { SCREEN_COVER_MS } = await import('../src/net/protocol');
+  const tv = new NetClient(url),
+    laptop = new NetClient(url);
+  const tvKey = 'c'.repeat(32);
+  tv.create('TV', 2, undefined, undefined, tvKey);
+  await until(() => !!tv.room);
+  const code = tv.room!.code;
+  laptop.join(code, 'Bo');
+  await until(() => !!laptop.room);
+  tv.claim(0, 'Tia');
+  laptop.claim(2);
+  await until(() => !!tv.room!.slots[0].owner && !!tv.room!.slots[2].owner);
+  tv.start();
+  await until(() => !!tv.session && !!laptop.session);
+  const tvPlayer = fuzzer(31),
+    laptopPlayer = fuzzer(32);
+  let screen = tv;
+  const run = async (frames: number) => {
+    for (let f = 0; f < frames; f++) {
+      laptop.session!.tick(() => laptopPlayer());
+      const session = screen.session;
+      if (session && !screen.closed) {
+        session.tick(() => tvPlayer());
+        for (let k = 0; k < 64 && session.behind() > 0; k++) session.tick(() => tvPlayer());
+      }
+      await yieldNow();
+    }
+  };
+  await run(300);
+  const before = readdirSync(join(dir, 'matches')).length;
+  const hands: string[] = [];
+  laptop.onHand = (slot, human) => hands.push(`${slot}:${human ? 'human' : 'bot'}`);
+  (tv as unknown as { ws: WebSocket }).ws.close();
+  await until(() => tv.closed);
+  // a blip: the laptop waits for the screen's inputs, and nothing is handed over yet
+  const waitingFrom = laptop.session!.stats.confirmed;
+  await run(300);
+  assert.ok(laptop.session!.stats.confirmed < waitingFrom + 100, 'the laptop did not wait during the blip');
+  // (the length, not deepEqual with []: that narrows `hands` to an empty list for the lines below)
+  assert.equal(hands.length, 0, 'a slot was handed over during the blip');
+  // still gone: a bot covers its slot and the laptop plays on
+  await until(() => hands.includes('0:bot'), SCREEN_COVER_MS + 3000);
+  assert.equal(laptop.room!.displays.length, 2, "the screen's seat is still held");
+  assert.equal(laptop.room!.slots[0].owner, 'Tia', 'its player keeps her slot');
+  const coveredFrom = laptop.session!.stats.confirmed;
+  await run(600);
+  assert.ok(laptop.session!.stats.confirmed > coveredFrom + 400, 'the laptop stalled with a bot covering');
+  // it comes back and plays its slot again
+  const tv2 = new NetClient(url);
+  tv2.join(code, 'TV', 'display', undefined, tvKey);
+  screen = tv2;
+  await until(() => !!tv2.session);
+  await run(300);
+  assert.ok(hands.includes('0:human'), 'the slot was not handed back');
+  assert.deepEqual([...tv2.session!.local], [0], 'the screen sends its slot again');
+  for (let rounds = 0; rounds < 400 && !(tv2.session!.ended && laptop.session!.ended); rounds++) {
+    await run(120);
+  }
+  await new Promise((r) => setTimeout(r, 100));
+  const tvLog = tv2.session!.ndjson(),
+    laptopLog = laptop.session!.ndjson();
+  tv2.close();
+  laptop.close();
+  await until(() => readdirSync(join(dir, 'matches')).length > before);
+  const server = newestMatchLog(before + 1);
+  const tick = Math.min(tv2.session!.stats.confirmed, laptop.session!.stats.confirmed);
+  assert.ok(tick > 1500, `only ${tick} ticks confirmed`);
+  assert.equal(upTo(tvLog, tick), upTo(laptopLog, tick), "the resumed screen's log differs");
+  assert.equal(upTo(server, tick), upTo(laptopLog, tick), 'relay log differs from the screens');
+  assert.ok(verify(server).ok, 'relay log does not replay');
+  assert.ok(!server.includes('"desync"'), 'relay saw a desync');
+  assert.ok(server.includes('"kind":"release"'), 'no bot covered the slot');
+});
+
 test('the last screen dropping does not close the room: its phones stay in it while it comes back', async () => {
   const tv = new NetClient(url);
   tv.create('TV', 2, undefined, undefined, 't'.repeat(32));
