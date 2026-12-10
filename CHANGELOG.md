@@ -1,5 +1,11 @@
 # lanternfall
 
+## 0.11.2
+
+### Patch Changes
+
+- [#51](https://github.com/madtsuki/lanternfall/pull/51) [`b157c47`](https://github.com/madtsuki/lanternfall/commit/b157c47fbced7fee63d68e4d8a1a10db3405eab4) Thanks [@dillonstreator](https://github.com/dillonstreator)! - One machine can no longer take every room on a server: an address may have 8 rooms open at a time. For people who run a relay: set `MAX_ROOMS_PER_IP` to change that, and set `CHALLENGE_PROVIDER` (`turnstile`, `hcaptcha` or `recaptcha`) with `CHALLENGE_SITE_KEY` and `CHALLENGE_SECRET_KEY` to have that provider check that a person is hosting each room.
+
 ## 0.11.1
 
 ### Patch Changes
