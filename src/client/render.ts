@@ -17,7 +17,7 @@ import {
   regrowFor,
 } from '../sim/sim';
 import { AIM } from '../sim/bits';
-import { World, FP, TILE, WIDTH, HEIGHT, wdx, wdy, isSolid, tileAt } from '../sim/world';
+import { World, FP, TILE, WIDTH, wdx } from '../sim/world';
 import { options, teamCol, onOptions, type Options } from './options';
 import { t as translate } from './i18n';
 /** in-canvas text: the display face, then system faces that cover the scripts it lacks (Cyrillic, CJK, Arabic) */
@@ -1022,39 +1022,21 @@ export class Renderer {
       }
       const q = s.players.find((x) => x.team === p.team && x.form === 'matriarch');
       if (!q?.alive) continue;
-      // dashes flow from her toward the caller, the short way round: across a wrapping edge the thread leaves one side
-      // of the screen and comes back in on the other, so it is drawn again one map width (or height) over. A side
-      // edge counts only where it is open: through a walled edge the thread goes straight across the map instead
-      const qx = px(q.x),
-        qy = px(q.y) - 15;
-      let ex = qx + wdx(q.x, p.x) / FP;
-      let ey = qy + wdy(w.map, q.y, p.y) / FP + (cy - px(p.y)) + 15;
-      if (Math.abs(ex - cx) > 1) {
-        const edge = ex < qx ? 0 : WIDTH / FP,
-          yCross = qy + (ey - qy) * ((edge - qx) / (ex - qx));
-        const row = Math.floor(yCross / (TILE / FP)),
-          m = w.map;
-        if (isSolid(tileAt(m, 0, row)) || isSolid(tileAt(m, m.width - 1, row))) {
-          ex = cx;
-          ey = cy;
-        }
-      }
-      const len = Math.hypot(ex - qx, ey - qy);
+      // dashes flow from her toward the caller in a straight line across the map, never out through a wrapping
+      // edge: the thread says where, and she picks the way there (the line stays on screen, so it is always seen)
+      const queenX = px(q.x);
+      const queenY = px(q.y) - 15;
+      const len = Math.hypot(cx - queenX, cy - queenY);
       if (len < 60) continue;
-      const ux = (ex - qx) / len,
-        uy = (ey - qy) / len,
-        off = (s.tick * 1.5) % 22,
-        W = WIDTH / FP,
-        H = HEIGHT / FP;
-      const shx = [0, ...(ex < 0 ? [W] : ex > W ? [-W] : [])],
-        shy = [0, ...(ey < 0 ? [H] : ey > H ? [-H] : [])];
-      for (const ox of shx)
-        for (const oy of shy) {
-          for (let d = 24 + off; d < len - 24; d += 22)
-            g.moveTo(ox + qx + ux * d, oy + qy + uy * d)
-              .lineTo(ox + qx + ux * Math.min(d + 12, len - 24), oy + qy + uy * Math.min(d + 12, len - 24))
-              .stroke({ width: 3.5, color: PING_COL, alpha: 0.65 * Math.max(0.5, fade), cap: 'round' });
-        }
+      const ux = (cx - queenX) / len;
+      const uy = (cy - queenY) / len;
+      const off = (s.tick * 1.5) % 22;
+      for (let d = 24 + off; d < len - 24; d += 22) {
+        const end = Math.min(d + 12, len - 24);
+        g.moveTo(queenX + ux * d, queenY + uy * d)
+          .lineTo(queenX + ux * end, queenY + uy * end)
+          .stroke({ width: 3.5, color: PING_COL, alpha: 0.65 * Math.max(0.5, fade), cap: 'round' });
+      }
     }
 
     // players

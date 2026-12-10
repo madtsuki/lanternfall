@@ -2153,7 +2153,10 @@ function roomPlayers(r: RoomMsg) {
   phoneSlots = next;
   locals = keys.map(({ i }, k) => ({ slot: i, devs: devicesFor(k, keys.length) }));
   ren.locals = locals.map((l) => l.slot);
-  viewerTeam = locals.length === 1 ? r.slots[locals[0].slot].team : -1;
+  // the screen sees as one team only when everyone playing on it (keyboard, gamepad or phone) is on that team:
+  // a phone on the other team needs its own pings, and its own side of the dark, shown here too
+  const teamsHere = new Set(here.map(({ sl }) => sl.team));
+  viewerTeam = teamsHere.size === 1 ? [...teamsHere][0] : -1;
   if (isOnline()) ren.labels = r.slots.map((sl) => sl.owner ?? null);
 }
 /** one player on a screen gets every device; two split the keyboard (and the first two gamepads); more get a gamepad each */
