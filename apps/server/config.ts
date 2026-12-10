@@ -17,6 +17,11 @@ import { APP_VERSION, GIT_COMMIT } from '../../src/version';
 import { loadKitConfig, positive, type KitConfig } from './kit/index';
 
 const DAY_MS = 86_400_000;
+/** Rooms one relay holds unless the operator says otherwise. The relay steps every room in play at 60 Hz on one
+ *  core. A room of bots, the dearest kind, takes 0.37% to 0.52% of a fast laptop core (tools/dev/room-cost.ts,
+ *  2026-12-10), so 100 of them is half of that core and most of a small cloud one; rooms of people cost less. The
+ *  old 2000 was a guess some twenty times past that: every room would have run late long before the cap said full. */
+const MAX_ROOMS = 100;
 /** How long a stop waits for matches in play unless the operator says otherwise. A match runs 2 to 6 minutes (its
  *  median is about 2 to 4, docs/GDD.md §7), so the shared 20 s would cut nearly every match a deploy finds. Four
  *  minutes lets most of them finish; the relay still leaves the moment none is left. */
@@ -140,7 +145,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): RelayConfig {
     iceServersDropped: ice.dropped,
     maxConnections: positive(env.MAX_CONNS, 4000),
     maxConnectionsPerAddress: positive(env.MAX_CONNS_PER_IP, 256),
-    maxRooms: positive(env.MAX_ROOMS, 2000),
+    maxRooms: positive(env.MAX_ROOMS, MAX_ROOMS),
     // a screen with ten local players sends about 700 messages a second
     messageRate: positive(env.MSG_RATE, 2000),
     uploadsPerAddress: positive(env.LOGS_PER_IP, 60),
