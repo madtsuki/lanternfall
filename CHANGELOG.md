@@ -1,5 +1,19 @@
 # lanternfall
 
+## 0.11.0
+
+### Minor Changes
+
+- [#45](https://github.com/madtsuki/lanternfall/pull/45) [`bbea896`](https://github.com/madtsuki/lanternfall/commit/bbea896243a37c814fa716a384f604a64ffec72c) Thanks [@dillonstreator](https://github.com/dillonstreator)! - Restarting the game server no longer cuts off the matches in play: it stops taking new rooms and new matches, tells you it is restarting, and gives matches in play up to four minutes to finish before it saves them and leaves.
+  
+  For people who run a relay: it now follows the madtsuki game server standard. Logs are JSON lines; `GET /healthz`, `/readyz`, `/version` and `/api/me` replace `GET /health`; `/debug/vars` and `/debug/profile` exist behind `ADMIN_TOKEN`; OpenTelemetry is there and off unless `OTEL_ENABLED` is set. Three settings change what an existing deploy does: `FRAME_ANCESTORS` now defaults to `'self'` (other sites can no longer embed the game unless you name them), `TRUST_PROXY` is on for `1` or `true` only (no longer `yes`), and `LOG_RETENTION_DAYS` is the name for how long logs are kept (`LOG_KEEP_DAYS` still works). An empty `PORT` now means 8787, not a random port. A stop waits up to `SHUTDOWN_GRACE_SECONDS` (240), so give the container 270 seconds to stop. Without Docker the bundle is now `build/relay.mjs`. See "Operating the relay" in the README.
+
+### Patch Changes
+
+- [#44](https://github.com/madtsuki/lanternfall/pull/44) [`1184362`](https://github.com/madtsuki/lanternfall/commit/1184362f769b6690df3b5364017ad6e429bdd2b7) Thanks [@dillonstreator](https://github.com/dillonstreator)! - When one screen in an online room loses its connection mid-match, the other screens no longer freeze for up to 20 seconds waiting for it. After 2 seconds its fireflies are played by bots, and the players get them back when their screen reconnects.
+
+- [#48](https://github.com/madtsuki/lanternfall/pull/48) [`ed7c39a`](https://github.com/madtsuki/lanternfall/commit/ed7c39a1e5554ed91c05017a07968dca89b15c5f) Thanks [@dillonstreator](https://github.com/dillonstreator)! - For people who run a relay: `MAX_ROOMS` now defaults to 100, down from 2000. One relay steps every room in play on one core, and 2000 was far more than it can keep up with, so a busy server would have run every match late instead of telling new hosts it is full. `npx tsx tools/dev/room-cost.ts` measures what your machine holds; set `MAX_ROOMS` from it.
+
 ## 0.10.0
 
 ### Minor Changes
