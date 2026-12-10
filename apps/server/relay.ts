@@ -14,6 +14,7 @@ import {
   Kind,
   LobbySlot,
   PHONE_GRACE_MS,
+  SCREEN_GRACE_MS,
   Past,
   DEFAULT_DELAY,
   HANDOVER_MARGIN,
@@ -59,11 +60,11 @@ interface Client {
   id: number;
   pid: number;
   attach: Client | null;
-  /** a phone's secret: a new connection that names it takes this client over (same slot, same pid) */
+  /** a phone's or a screen's secret: a new connection that names it takes this client over (same slots, same pid) */
   key?: string;
-  /** set on a new connection that resumed a phone: its messages are that phone's */
+  /** set on a new connection that resumed a phone or a screen: its messages are that client's */
   alias?: Client;
-  /** a phone whose connection dropped leaves when this fires, unless it resumes first */
+  /** a phone or screen whose connection dropped leaves when this fires, unless it resumes first */
   grace?: ReturnType<typeof setTimeout>;
   /** the wardrobe hat this device's players wear (cosmetic: only shown in the lobby's slots) */
   hat?: string;
@@ -500,6 +501,7 @@ function onCreate(client: Client, message: MessageOf<'create'>): void {
   client.kind = 'display';
   client.attach = null;
   client.player = message.pid;
+  client.key = message.key;
   // hosting again keeps the code you had (phones' links and QR codes still work), unless someone else has it now
   const wanted = (message.code ?? '').toUpperCase();
   const isRoomCode = wanted.length === 4 && [...wanted].every((letter) => ROOM_ALPHABET.includes(letter));
@@ -512,15 +514,47 @@ function onCreate(client: Client, message: MessageOf<'create'>): void {
   room.broadcastLobby();
 }
 
+/** the same phone or screen, on a new connection: from now on its messages are that client's, and only the new socket
+ *  is heard (the old one may not have noticed it is dead yet) */
+function takeOver(connection: Client, returning: Client): void {
+  clearTimeout(returning.grace);
+  returning.grace = undefined;
+  const oldSocket = returning.ws;
+  returning.ws = connection.ws;
+  connection.alias = returning;
+  if (oldSocket !== connection.ws) oldSocket.terminate();
+}
+
 /** the same phone, on a new connection: it keeps its slot, its screen and its pid (and so its direct link) */
 function resumePhone(room: Room, connection: Client, phone: Client): void {
-  clearTimeout(phone.grace);
-  phone.grace = undefined;
-  const oldSocket = phone.ws;
-  phone.ws = connection.ws;
-  connection.alias = phone;
-  if (oldSocket !== connection.ws) oldSocket.terminate();
+  takeOver(connection, phone);
   room.broadcastLobby();
+}
+
+/** The same screen, on a new connection: it keeps its seats (its own players' and its phones') and its phones stay
+ *  attached. Mid-match it gets a new session like a late joiner and replays the match to catch up; the inputs it held
+ *  but never got to the relay are empty, and it sends its slots again from a handover tick nobody has simulated yet. */
+function resumeDisplay(room: Room, connection: Client, display: Client): void {
+  takeOver(connection, display);
+  room.broadcastLobby();
+  const live = room.live;
+  if (!live) return;
+  const at = handoverTick(live);
+  const held: number[] = [];
+  room.claims.forEach((claim, slot) => {
+    if (claim?.display !== display) return;
+    held.push(slot);
+    live.auth[slot].push({ from: at, c: display });
+  });
+  lateStart(room, display);
+  // everything this screen was the authority for before `at` and never sent is empty: every screen gets it, this one too
+  orphaned(room, display);
+  for (const slot of held) {
+    live.m.schedule(slot, true, at);
+    for (const other of room.displays)
+      send(other, { t: 'hand', s: slot, human: true, at, mine: other === display });
+  }
+  advance(room);
 }
 
 async function onJoin(client: Client, message: MessageOf<'join'>): Promise<void> {
@@ -546,11 +580,15 @@ async function onJoin(client: Client, message: MessageOf<'join'>): Promise<void>
     return;
   }
   const kind: Kind = message.as === 'phone' ? 'phone' : 'display';
-  const key = kind === 'phone' ? message.key : undefined;
+  const key = message.key;
   if (key && !client.room) {
-    const returning = room.members.find((member) => member.kind === 'phone' && member.key === key);
-    if (returning) {
+    const returning = room.members.find((member) => member.kind === kind && member.key === key);
+    if (returning && kind === 'phone') {
       resumePhone(room, client, returning);
+      return;
+    }
+    if (returning) {
+      resumeDisplay(room, client, returning);
       return;
     }
   }
@@ -815,23 +853,27 @@ async function onMessage(client: Client, raw: string): Promise<void> {
 }
 
 // ------------------------------------------------------------------ connections
-/** a connection closed: a phone that drops (Wi-Fi blip, network switch, screen lock) keeps its slot for a
- *  while; anything else leaves now */
+/** a connection closed: a phone or screen that drops (Wi-Fi blip, network switch, screen lock, a laptop dozing) keeps
+ *  its seat for a while so it can resume with its key; one without a key leaves now. (A deliberate leave sends 'leave'
+ *  first.) */
 function onClose(client: Client, socket: WebSocket): void {
   if (client.ws !== socket) return; // this connection was already replaced by a resumed one
-  if (client.kind !== 'phone' || !client.key || !client.room) {
+  if (!client.key || !client.room) {
     leave(client);
     return;
   }
   clearTimeout(client.grace);
-  client.grace = setTimeout(() => {
-    if (client.ws !== socket) return;
-    try {
-      leave(client);
-    } catch (error) {
-      logDropped(error);
-    }
-  }, PHONE_GRACE_MS);
+  client.grace = setTimeout(
+    () => {
+      if (client.ws !== socket) return;
+      try {
+        leave(client);
+      } catch (error) {
+        logDropped(error);
+      }
+    },
+    client.kind === 'phone' ? PHONE_GRACE_MS : SCREEN_GRACE_MS,
+  );
 }
 
 /** save every live match (the relay is stopping) */

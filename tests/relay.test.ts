@@ -470,6 +470,117 @@ test('a phone whose connection drops resumes with its key: same slot, same pid, 
   tv.close();
 });
 
+test('a screen whose connection drops resumes with its key: its phones stay, no bot takes over, every log agrees', async () => {
+  // the host screen has a player of its own and a phone; a laptop plays too
+  const tv = new NetClient(url),
+    laptop = new NetClient(url);
+  const tvKey = 's'.repeat(32);
+  tv.create('TV', 2, undefined, undefined, tvKey);
+  await until(() => !!tv.room);
+  const code = tv.room!.code;
+  laptop.join(code, 'Bo');
+  const phone = new NetClient(url);
+  const phoneErrors: string[] = [];
+  phone.onError = (message) => phoneErrors.push(message);
+  phone.join(code, 'Ada', 'phone', undefined, 'p'.repeat(32));
+  await until(() => !!laptop.room && !!phone.room);
+  tv.claim(0, 'Tia');
+  phone.claim(1);
+  laptop.claim(2);
+  await until(() => !!tv.room!.slots[0].owner && !!tv.room!.slots[1].owner && !!tv.room!.slots[2].owner);
+  tv.start();
+  await until(() => !!tv.session && !!laptop.session);
+  const tvPlayer = fuzzer(21),
+    phonePlayer = fuzzer(22),
+    laptopPlayer = fuzzer(23);
+  const tvMask = (slot: number) => (slot === 0 ? tvPlayer() : phonePlayer());
+  let screen = tv;
+  const run = async (frames: number) => {
+    for (let f = 0; f < frames; f++) {
+      laptop.session!.tick(() => laptopPlayer());
+      const session = screen.session;
+      if (session && !screen.closed) {
+        session.tick(tvMask);
+        for (let k = 0; k < 64 && session.behind() > 0; k++) session.tick(tvMask);
+      }
+      await yieldNow();
+    }
+  };
+  await run(600);
+  const before = readdirSync(join(dir, 'matches')).length;
+  // the screen's socket dies without a goodbye (Wi-Fi blip, a laptop dozing); it went on sending into the void
+  (tv as unknown as { ws: WebSocket }).ws.close();
+  for (let f = 0; f < 30; f++) tv.session!.tick(tvMask);
+  await until(() => tv.closed);
+  await run(60);
+  assert.deepEqual(phoneErrors, [], 'the phone was not told anything went wrong');
+  assert.equal(phone.room!.slots[1].mine, true, 'the phone keeps its slot');
+  assert.equal(laptop.room!.displays.length, 2, "the screen's seat is held");
+  // it comes back on a new connection with the same key
+  const tv2 = new NetClient(url);
+  let late = false;
+  tv2.onStart = (_session, _mine, lateJoin) => {
+    late = lateJoin;
+  };
+  tv2.join(code, 'TV', 'display', undefined, tvKey);
+  screen = tv2;
+  await until(() => !!tv2.session);
+  assert.ok(late, 'the screen gets the match so far, to catch up');
+  assert.equal(tv2.room!.slots[0].mine, true, "the screen's own player keeps her slot");
+  assert.equal(tv2.room!.slots[1].owner, 'Ada', 'the phone still plays on it');
+  assert.equal(tv2.room!.me.display, tv.room!.me.display, 'same screen');
+  await run(300);
+  assert.deepEqual([...tv2.session!.local].sort(), [0, 1], 'the screen sends its slots again');
+  while (!(tv2.session!.ended && laptop.session!.ended)) {
+    await run(120);
+    if (laptop.session!.s.tick > 60 * 60 * 9) break;
+  }
+  await new Promise((r) => setTimeout(r, 100));
+  const tvLog = tv2.session!.ndjson(),
+    laptopLog = laptop.session!.ndjson();
+  assert.deepEqual(phoneErrors, []);
+  phone.close();
+  tv2.close();
+  laptop.close();
+  await until(() => readdirSync(join(dir, 'matches')).length > before);
+  const server = newestMatchLog(before + 1);
+  const tick = Math.min(tv2.session!.stats.confirmed, laptop.session!.stats.confirmed);
+  assert.ok(tick > 1500, `only ${tick} ticks confirmed`);
+  assert.equal(upTo(tvLog, tick), upTo(laptopLog, tick), "the resumed screen's log differs");
+  assert.equal(upTo(server, tick), upTo(laptopLog, tick), 'relay log differs from the screens');
+  assert.ok(verify(server).ok, 'relay log does not replay');
+  assert.ok(!server.includes('"desync"'), 'relay saw a desync');
+  assert.ok(!server.includes('"kind":"release"'), 'a bot took over a slot of the screen that dropped');
+});
+
+test('the last screen dropping does not close the room: its phones stay in it while it comes back', async () => {
+  const tv = new NetClient(url);
+  tv.create('TV', 2, undefined, undefined, 't'.repeat(32));
+  await until(() => !!tv.room);
+  const code = tv.room!.code;
+  const phone = new NetClient(url);
+  const phoneErrors: string[] = [];
+  phone.onError = (message) => phoneErrors.push(message);
+  phone.join(code, 'Ada', 'phone', undefined, 'q'.repeat(32));
+  await until(() => !!phone.room);
+  phone.claim(1);
+  await until(() => tv.room!.slots[1].owner === 'Ada');
+  (tv as unknown as { ws: WebSocket }).ws.close();
+  await until(() => tv.closed);
+  await new Promise((r) => setTimeout(r, 200));
+  assert.deepEqual(phoneErrors, [], 'the room stayed open');
+  const tv2 = new NetClient(url);
+  tv2.join(code, 'TV', 'display', undefined, 't'.repeat(32));
+  await until(() => !!tv2.room);
+  assert.equal(tv2.room!.displays.length, 1, 'the screen took its own seat back');
+  assert.equal(tv2.room!.host, true, 'it is still the host');
+  assert.equal(tv2.room!.slots[1].owner, 'Ada');
+  // a deliberate leave still closes the room at once
+  tv2.close();
+  await until(() => phoneErrors.length === 1);
+  phone.close();
+});
+
 test('PadInbox keeps only the newest button state from each phone', async () => {
   const { PadInbox } = await import('../src/net/p2p');
   const box = new PadInbox();

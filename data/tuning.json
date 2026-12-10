@@ -1,6 +1,6 @@
 {
-  "version": "0.17.0",
-  "note": "0.17.0: tuned against human-like line-ups (fight-minded Glimmers, gold Matriarchs), where snuff ended 80% of matches and no hearth got past a third: 6 wicks up to 4v4 and 8 at 5v5 (was 4/4/6), hearths 8 + 5 per Glimmer (was 12 + 7), pods start with 2 seeds and regrow every 20 s (was 1 and 25 s), beetle 0.25 px/tick (was 0.2). See docs/GDD.md section 7. 0.16.0: each pick restarts that pod's clock and pods regrow every 25 s (was 30 s, counted regardless of picks); 300 ticks sooner per Glimmer beyond three (5v5: 20 s), since 5v5 harvest was 8-15% with every hearth size tried. pod.sideFloor (a per-half seed floor) exists but is off: any floor pushed harvest to 35-60% at 4v4-5v5. 0.15.0: map pass (walls on Hollow Oak, Firefly Steps, Toadstool Ring; Rootfall lane roof; kiln and pod moves; screen-edge walls on all but Night Garden), 4 wicks at 4v4 (midTeamWicks 5 -> 4: with Matriarch bots no longer trading kilns, 4v4 leaned harvest 45%), and moonstone.holdLessPerGlimmer 150 -> 200 (constellation was 14% at 4v4). See docs/GDD.md section 7.",
+  "version": "0.18.0",
+  "note": "0.18.0: an Ember hovers still in the hearth mouth for hearth.emberStillTicks (0.5 s) before it starts a deposit, and enters a kiln only by hovering still at it (Up climbs, so flying past one with a seed used to re-forge it). See docs/GDD.md section 4. 0.17.0: tuned against human-like line-ups (fight-minded Glimmers, gold Matriarchs), where snuff ended 80% of matches and no hearth got past a third: 6 wicks up to 4v4 and 8 at 5v5 (was 4/4/6), hearths 8 + 5 per Glimmer (was 12 + 7), pods start with 2 seeds and regrow every 20 s (was 1 and 25 s), beetle 0.25 px/tick (was 0.2). See docs/GDD.md section 7. 0.16.0: each pick restarts that pod's clock and pods regrow every 25 s (was 30 s, counted regardless of picks); 300 ticks sooner per Glimmer beyond three (5v5: 20 s), since 5v5 harvest was 8-15% with every hearth size tried. pod.sideFloor (a per-half seed floor) exists but is off: any floor pushed harvest to 35-60% at 4v4-5v5. 0.15.0: map pass (walls on Hollow Oak, Firefly Steps, Toadstool Ring; Rootfall lane roof; kiln and pod moves; screen-edge walls on all but Night Garden), 4 wicks at 4v4 (midTeamWicks 5 -> 4: with Matriarch bots no longer trading kilns, 4v4 leaned harvest 45%), and moonstone.holdLessPerGlimmer 150 -> 200 (constellation was 14% at 4v4). See docs/GDD.md section 7.",
   "units": "per tick @60Hz, px (sim stores 1/256 px fixed-point)",
   "tickRate": 60,
   "spawnShieldTicks": 120,
@@ -58,7 +58,13 @@
     "maxSeeds": 2,
     "startSeeds": 2
   },
-  "hearth": { "socketsBase": 8, "socketsPerGlimmer": 5, "depositTicks": 60, "emberDepositTicks": 120 },
+  "hearth": {
+    "socketsBase": 8,
+    "socketsPerGlimmer": 5,
+    "depositTicks": 60,
+    "emberDepositTicks": 120,
+    "emberStillTicks": 30
+  },
   "beetle": { "speed": 0.25, "tugTicks": 90, "remountTicks": 90 },
   "ping": { "ticks": 420, "kilnWaitTicks": 90, "answerPx": 100, "duelPx": 220 },
   "moonstone": { "lightTicks": 210, "holdAllTicks": 1140, "holdLessPerGlimmer": 200 },

@@ -60,16 +60,19 @@ export const padViewSchema = z.object({
 
 /** client -> server */
 export const c2sSchema = z.discriminatedUnion('t', [
-  // open a room; you are its first display. `code`: the one you hosted last, kept if it is free
+  // open a room; you are its first display. `code`: the one you hosted last, kept if it is free; `key`: this screen's
+  // secret, to resume its seat after its connection drops
   z.object({
     t: z.literal('create'),
     name: playerName,
     size: z.number(),
     code: z.string().optional(),
     pid: playerId,
+    key: resumeKey,
   }),
   // `pid`: this device's pseudonymous player id: the relay puts it on its players' slots in the match header.
-  // Phones attach to `display` (default: the host); `key`: a phone's secret, to resume after its connection drops
+  // Phones attach to `display` (default: the host); `key`: a phone's or a screen's secret, to resume after its
+  // connection drops
   z.object({
     t: z.literal('join'),
     room: z.string(),

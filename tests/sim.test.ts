@@ -99,7 +99,9 @@ test('kiln upgrades stack: speed then weapon, or weapon then speed, a seed each 
     p.vx = 0;
     p.vy = 0;
     p.onGround = true;
-    for (let t = 0; t < 70; t++) step(s, [B.U, 0], w);
+    // walkers hold Up; an Ember hovers still (Up is how it climbs)
+    const walker = p.form === 'glimmer' || p.form === 'gossamer';
+    for (let t = 0; t < 120; t++) step(s, [walker ? B.U : 0, 0], w);
   };
   let s = fresh();
   s.players[0].carrying = true;
@@ -561,12 +563,103 @@ test('every map is mirror-fair and a Glimmer can reach every object and get back
           );
         }
       }
+    // no traps: every surface a walker can get to leads back to its spawn (Rootfall's seam shaft, deeper than a jump,
+    // held Glimmers that fell in for the rest of the match)
+    for (const kind of ['glimmer', 'carry', 'gossamer'] as const) {
+      const nav = navs[kind];
+      const spawn = map.spawns.dusk.glimmers[0];
+      const from = nodeNear(nav, fp(spawn[0]), fp(spawn[1]));
+      const into = new Map<number, number[]>();
+      for (const node of nav.nodes)
+        for (const edge of node.edges) into.set(edge.to, [...(into.get(edge.to) ?? []), node.id]);
+      const spread = (start: number, next: (node: number) => number[]) => {
+        const seen = new Set([start]);
+        const queue = [start];
+        while (queue.length)
+          for (const node of next(queue.pop()!))
+            if (!seen.has(node)) {
+              seen.add(node);
+              queue.push(node);
+            }
+        return seen;
+      };
+      const reached = spread(from, (node) => nav.nodes[node].edges.map((edge) => edge.to));
+      const leadsBack = spread(from, (node) => into.get(node) ?? []);
+      const traps = [...reached].filter((node) => !leadsBack.has(node));
+      const where = traps.map((node) => `col ${nav.nodes[node].col} row ${nav.nodes[node].row}`);
+      assert.deepEqual(where, [], `${id}: a ${kind} walker can get to these surfaces but never back out`);
+    }
   }
+});
+
+test('the spawn shield ends when a firefly picks up a seed, so a respawn cannot deposit untouchable', async () => {
+  const w = makeWorld('rootfall');
+  const s = createState(w, [
+    { team: 0, role: 'glimmer' },
+    { team: 1, role: 'glimmer' },
+  ] as any);
+  const p = s.players[0];
+  p.shield = w.tun.shield;
+  s.loose.push({ x: p.x, y: p.y - 4 * 256, vx: 0, vy: 0, onGround: true, drop: 0, roll: 0, ledge: -1 });
+  step(s, [0, 0], w);
+  assert.ok(p.carrying, 'did not pick up the seed');
+  assert.equal(p.shield, 0, 'still shielded while carrying');
+});
+
+test('a carrier taken out in its hearth mouth drops a seed that rolls off the hearth ledge, on every map', async () => {
+  const { MAPS, fp, wdx } = await import('../src/sim/world');
+  const { droppedSeed } = await import('../src/sim/sim');
+  for (const id of Object.keys(MAPS)) {
+    const w = makeWorld(id);
+    for (const team of [0, 1]) {
+      const hearth = w.hearths[team];
+      for (let dx = -110; dx <= 110; dx += 10)
+        for (const lift of [0, 40, 80]) {
+          const s = createState(w, [
+            { team, role: 'glimmer' },
+            { team: 1 - team, role: 'glimmer' },
+          ] as any);
+          for (const p of s.players) {
+            p.alive = false;
+            p.respawn = 9999;
+          }
+          const carrier = s.players[0];
+          carrier.x = hearth.x + fp(dx);
+          carrier.y = hearth.y - fp(lift);
+          s.loose.push(droppedSeed(w, carrier));
+          for (let i = 0; i < 600; i++) step(s, [0, 0], w);
+          const seed = s.loose[0];
+          const onLedge = Math.abs(wdx(seed.x, hearth.x)) < fp(300) && Math.abs(seed.y - hearth.y) < fp(20);
+          assert.ok(
+            !onLedge,
+            `${id} team ${team}: a seed dropped at dx ${dx}, ${lift} px up stayed by the hearth`,
+          );
+        }
+    }
+  }
+});
+
+test('a mushroom under the beetle does not throw a firefly going to board it', async () => {
+  const w = makeWorld('toadstool_ring');
+  const s = createState(w, [
+    { team: 0, role: 'glimmer' },
+    { team: 1, role: 'glimmer' },
+  ] as any);
+  const p = s.players[0];
+  // the beetle starts over the centre caps
+  p.x = s.beetle.x - 30 * 256;
+  p.y = FLOOR;
+  p.vy = 0;
+  p.onGround = true;
+  const ev = step(s, [B.R, 0], w);
+  assert.ok(!ev.some((e) => e.e === 'bounce'), 'thrown by the cap under the beetle');
+  for (let i = 0; i < 3; i++) step(s, [B.D, 0], w);
+  assert.ok(p.riding, 'could not board from the cap');
 });
 
 test('Embers carry seeds: pick up, deposit, re-forge at a kiln, ride the beetle', async () => {
   const { lineup } = await import('../src/net/match');
-  const { FLOOR } = await import('../src/sim/world');
+  const { FLOOR, fp } = await import('../src/sim/world');
   const w = makeWorld();
   const slots = lineup(6, 3);
   const s = createState(w, slots, 6);
@@ -606,12 +699,20 @@ test('Embers carry seeds: pick up, deposit, re-forge at a kiln, ride the beetle'
   );
   e.cd = 0;
   e.strike = 0;
-  // deposit at the hearth
+  // deposit at the hearth: flying through the mouth starts nothing, hovering still there does
   const h = w.hearths[0];
   const before = s.hearth[0];
+  const pass = [];
+  for (let i = 0; i < 40; i++) {
+    e.x = h.x + fp(i % 2 ? 2 : -2);
+    e.y = h.y;
+    e.vy = 0;
+    pass.push(...run(1, () => (i % 2 ? B.L : B.R)));
+  }
+  assert.ok(!pass.some((x) => x.e === 'deposit_start'), 'an Ember flying past its hearth started a deposit');
   const dep = [];
-  for (let i = 0; i < w.tun.emberDepositTicks + 5; i++) {
-    if (i === w.tun.depositTicks + 2)
+  for (let i = 0; i < w.tun.emberDepositStill + w.tun.emberDepositTicks + 5; i++) {
+    if (i === w.tun.emberDepositStill + w.tun.depositTicks + 2)
       assert.ok(e.carrying && e.dep > 0, 'an Ember deposited as fast as a walker');
     e.x = h.x;
     e.y = h.y;
@@ -629,7 +730,17 @@ test('Embers carry seeds: pick up, deposit, re-forge at a kiln, ride the beetle'
   e.x = s.kilns[ki].x;
   e.y = s.kilns[ki].y;
   e.vy = 0;
-  run(w.tun.kilnTicks + 3, () => B.U);
+  // flying up through it (Up held, as a flyer climbs) does not re-forge
+  for (let i = 0; i < 20; i++) {
+    e.x = s.kilns[ki].x;
+    e.y = s.kilns[ki].y;
+    run(1, () => B.U);
+  }
+  assert.equal(e.form, 'lance', 'flying up through a kiln re-forged the Ember');
+  e.x = s.kilns[ki].x;
+  e.y = s.kilns[ki].y;
+  e.vy = 0;
+  run(w.tun.kilnAutoWait + w.tun.kilnTicks + 3, () => 0);
   assert.equal(e.form, 'flare');
   assert.ok(!e.carrying, 'the seed was not spent');
   // with no seed, the Gossamer kiln does nothing for an Ember now
@@ -638,7 +749,7 @@ test('Embers carry seeds: pick up, deposit, re-forge at a kiln, ride the beetle'
   e.x = s.kilns[gi].x;
   e.y = s.kilns[gi].y;
   e.vy = 0;
-  run(w.tun.kilnTicks + 3, () => B.U);
+  run(w.tun.kilnAutoWait + w.tun.kilnTicks + 3, () => 0);
   assert.ok(!e.swift, 'free speed upgrade without a seed');
   // ride the beetle: flying past does nothing, holding Down boards, jump gets off
   e.x = s.beetle.x;

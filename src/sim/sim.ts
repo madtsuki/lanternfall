@@ -22,7 +22,7 @@ import {
   strHash,
 } from './world';
 
-export const SIM_VERSION = '0.27.0';
+export const SIM_VERSION = '0.28.0';
 export { B } from './bits';
 import { B, AIM } from './bits';
 export const TEAM = ['dusk', 'dawn'] as const;
@@ -45,6 +45,9 @@ export interface Player {
   ping: number;
   /** ticks spent standing still beside a kiln (0 = not at one): starts an upgrade at our own, calls the Matriarch at another */
   kw: number;
+  /** ticks in a row spent still (no Left/Right, barely moving; walkers on the ground): an Ember deposits and enters a
+   *  kiln only after hovering still, since it flies past both with a seed in hand */
+  calm: number;
   /** ticks left after hopping off the beetle before we can board it (or tug its rider) again */
   off: number;
   /** walkers: coyote time (ticks a jump still works after walking off a ledge) and jump buffer (a Jump pressed this
@@ -92,7 +95,18 @@ export interface State {
   wicks: [number, number];
   hearth: [number, number];
   pods: { x: number; y: number; seeds: number; t: number }[];
-  loose: { x: number; y: number; vx: number; vy: number; onGround: boolean; drop: number }[];
+  /** dropped seeds. `roll`: ticks left rolling toward the centre (a seed knocked out of its own hearth's mouth), and
+   *  `ledge`: the height it first landed at (-1 before), so it stops once it has rolled off that ledge */
+  loose: {
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    onGround: boolean;
+    drop: number;
+    roll: number;
+    ledge: number;
+  }[];
   kilns: { x: number; y: number; type: 'lance' | 'flare' | 'gossamer'; owner: number }[];
   stones: { x: number; y: number; owner: number; prog: number; progTeam: number }[];
   beetle: { x: number; rider: number; tugBy: number; tugT: number; steps: number };
@@ -162,6 +176,7 @@ export function createState(w: World, slots: SlotCfg[], seed = 1): State {
       dep: 0,
       ping: 0,
       kw: 0,
+      calm: 0,
       off: 0,
       cy: 0,
       jb: 0,
@@ -709,8 +724,12 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
     }
     const [hw, h] = DIMS[p.form];
     moveBody(w, p, hw, h, !isWalker(p.form));
-    // holding Down keeps you on a mushroom cap instead of being thrown, so you can walk across one (to the beetle, say)
-    if (!(m & B.D) && bounce(w, p, hw)) ev.push({ e: 'bounce', tick, slot: p.slot, noisy: true });
+    // holding Down keeps you on a mushroom cap instead of being thrown, so you can walk across one (to the beetle, say);
+    // and the beetle covers any cap it stands on, so going to board it never throws you over it
+    const underBeetle =
+      p.form !== 'matriarch' && hit(p.x, p.y, hw, h, s.beetle.x, FLOOR, Z.beetle[0], Z.beetle[1]);
+    if (!(m & B.D) && !underBeetle && bounce(w, p, hw))
+      ev.push({ e: 'bounce', tick, slot: p.slot, noisy: true });
   }
 
   // 2. beetle: tug resolution, movement, riders
@@ -787,6 +806,7 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
           atKiln = i;
           break;
         }
+    p.calm = still ? Math.min(p.calm + 1, 600) : 0;
     if (atKiln < 0) p.kw = 0;
     else if (p.kw < t.kilnPingWait + 1) p.kw++;
     if (atKiln >= 0 && s.kilns[atKiln].owner !== p.team && p.kw === t.kilnPingWait && p.ping === 0)
@@ -798,6 +818,8 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
     const onBeetle = hit(p.x, p.y, hw, h, bt.x, FLOOR, bhw, bh);
     if (onBeetle && !p.off && p.prev & B.D) {
       if (bt.rider < 0) {
+        // the spawn shield is for getting away from the hearth, not for doing the team's work untouchable
+        p.shield = 0;
         mount(s, p, ev);
         continue;
       }
@@ -805,6 +827,7 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
         bt.tugBy = p.slot;
         bt.tugT = t.tugTicks;
         p.tug = true;
+        p.shield = 0;
         p.vx = 0;
         p.vy = 0;
         ev.push({ e: 'tug', tick, slot: p.slot, rider: bt.rider });
@@ -820,6 +843,7 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
           pod.seeds--;
           pod.t = 0;
           p.carrying = true;
+          p.shield = 0;
           ev.push({ e: 'seed_picked', tick, slot: p.slot, pod: i });
           break;
         }
@@ -830,15 +854,22 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
           if (hit(p.x, p.y, hw, h, sd.x, sd.y, Z.seed[0], Z.seed[1])) {
             s.loose.splice(i, 1);
             p.carrying = true;
+            p.shield = 0;
             ev.push({ e: 'seed_picked', tick, slot: p.slot, pod: -1 });
             break;
           }
         }
     } else {
       const hz = w.hearths[p.team];
-      if (hit(p.x, p.y, hw, h, hz.x, hz.y, Z.hearth[0], Z.hearth[1])) {
-        // depositing takes a moment, and the carrier can be hit meanwhile
+      const inHearth = hit(p.x, p.y, hw, h, hz.x, hz.y, Z.hearth[0], Z.hearth[1]);
+      // a walker deposits on arrival; an Ember flies through the hearth mouth on other errands, so it starts only
+      // once it has hovered still there a moment (it used to get stuck depositing when it only meant to pass)
+      const settled = isWalker(p.form) || p.dep > 0 || p.calm >= t.emberDepositStill;
+      if (inHearth && settled) {
+        // depositing takes a moment, and the carrier can be hit meanwhile (a fresh spawn's shield ends here too:
+        // a carrier taken out at the hearth used to respawn beside its dropped seed and deposit it untouchable)
         if (p.dep === 0) ev.push({ e: 'deposit_start', tick, slot: p.slot });
+        p.shield = 0;
         if (++p.dep < depositTicksOf(w, p.form)) continue;
         p.dep = 0;
         p.carrying = false;
@@ -846,7 +877,11 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
         s.hearth[p.team] = Math.min(full, s.hearth[p.team] + (moonset ? t.moonsetDep : 1));
         ev.push({ e: 'deposit', tick, slot: p.slot, team: TEAM[p.team], total: s.hearth[p.team], of: full });
         if (s.hearth[p.team] >= full) win(p.team, 'harvest');
-      } else if (p.prev & B.U || p.kw >= t.kilnAutoWait) {
+      } else if (inHearth) {
+        // an Ember settling in the hearth mouth: not at a kiln
+      } else if ((isWalker(p.form) && p.prev & B.U) || p.kw >= t.kilnAutoWait) {
+        // walkers hold Up (or stand still); an Ember only hovers still, since Up is how it climbs and flying past a
+        // kiln with a seed used to re-forge it by accident
         for (let i = 0; i < s.kilns.length; i++) {
           const k = s.kilns[i];
           if (
@@ -857,6 +892,7 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
             p.kiln = i;
             p.kilnT = t.kilnTicks;
             p.kw = 0;
+            p.shield = 0;
             p.carrying = false;
             p.x = k.x;
             p.y = k.y;
@@ -1080,10 +1116,15 @@ export function step(s: State, inputs: ArrayLike<number>, w: World): Ev[] {
       }
     }
   for (const sd of s.loose) {
-    if (!sd.onGround) {
-      sd.vy = Math.min(sd.vy + t.gGrav, t.gMaxFall);
-      moveBody(w, sd, Z.seed[0], Z.seed[1]);
-    }
+    if (sd.roll > 0) sd.roll--;
+    if (sd.roll === 0) sd.vx = 0;
+    if (sd.onGround && sd.vx === 0) continue;
+    sd.vy = Math.min(sd.vy + t.gGrav, t.gMaxFall);
+    moveBody(w, sd, Z.seed[0], Z.seed[1]);
+    if (!sd.onGround || sd.vx === 0) continue;
+    // a rolling seed stops once it has dropped off the ledge it first landed on (or met a wall, which zeroed vx)
+    if (sd.ledge < 0) sd.ledge = sd.y;
+    else if (sd.y > sd.ledge + ROLL_DROP) sd.roll = 0;
   }
   const o0 = s.stones.length > 0 ? s.stones[0].owner : -1;
   if (o0 >= 0 && s.stones.every((st) => st.owner === o0)) {
@@ -1186,6 +1227,7 @@ function die(
   p.kiln = -1;
   p.kilnT = 0;
   p.kw = 0;
+  p.calm = 0;
   p.off = 0;
   const bt = s.beetle;
   if (bt.tugBy === p.slot) {
@@ -1208,14 +1250,43 @@ function die(
     if (s.wicks[p.team] <= 0) win(1 - p.team, 'snuff');
     p.respawn = w.tun.mRespawn;
   } else {
-    if (p.carrying && s.loose.length < 24)
-      s.loose.push({ x: p.x, y: p.y - fp(6), vx: 0, vy: -fp(3), onGround: false, drop: 0 });
+    if (p.carrying && s.loose.length < 24) s.loose.push(droppedSeed(w, p));
     p.carrying = false;
     p.form = 'glimmer';
     p.swift = false;
     p.respawn = w.tun.gRespawn;
   }
 }
+
+/** how far below its first landing a rolling seed must drop to count as off the hearth's ledge */
+const ROLL_DROP = fp(30);
+
+/**
+ * The seed a carrier drops when taken out. In or just above its own hearth's mouth it is knocked toward the centre and
+ * rolls until it drops off the hearth's ledge: a carrier taken out there used to respawn beside its seed, still
+ * shielded, and deposit it. `tests/sim.test.ts` checks it leaves the ledge on every map.
+ */
+export function droppedSeed(w: World, p: Player): State['loose'][number] {
+  const hz = w.hearths[p.team];
+  const [hw, h] = DIMS[p.form];
+  const hit = w.map.wrapY ? boxHitY : boxHit;
+  const atHearth = hit(p.x, p.y, hw, h, hz.x, hz.y, Z.hearth[0] + HEARTH_MARGIN, Z.hearth[1]);
+  const towardCentre = wdx(hz.x, WIDTH / 2) >= 0 ? 1 : -1;
+  return {
+    x: p.x,
+    y: p.y - fp(6),
+    vx: atHearth ? towardCentre * ROLL_SPEED : 0,
+    vy: -fp(3),
+    onGround: false,
+    drop: 0,
+    roll: atHearth ? ROLL_TICKS : 0,
+    ledge: -1,
+  };
+}
+const HEARTH_MARGIN = fp(60);
+const ROLL_SPEED = fp(4);
+/** at most 4 s of rolling, so a seed on a ledge that never ends (round the wrap) still comes to rest */
+const ROLL_TICKS = 240;
 
 /**
  * What holding Down would do for this firefly at the beetle right now: 'ride' (board it), 'tug' (start pulling an

@@ -108,6 +108,7 @@ export function compileTuning(t: TuningJson) {
     socketsPer: t.hearth.socketsPerGlimmer,
     depositTicks: t.hearth.depositTicks,
     emberDepositTicks: t.hearth.emberDepositTicks,
+    emberDepositStill: t.hearth.emberStillTicks,
     beetle: fp(t.beetle.speed),
     beetleFast: fp(t.beetle.speed * t.moonset.beetleSpeedMultiplier),
     tugTicks: t.beetle.tugTicks,

@@ -43,7 +43,7 @@ import {
 } from '../sim/sim';
 import { observeAscii } from '../sim/observe';
 import { renderSVG } from 'uqr';
-import type { PadView } from '../net/protocol';
+import { SCREEN_GRACE_MS, type PadView } from '../net/protocol';
 import { isHandheld } from './device';
 import type { Tier } from '../ai/bot';
 import { MAPS, DEFAULT_MAP, compileTuning } from '../sim/world';
@@ -242,8 +242,12 @@ let rejoin: { code: string; seats: { slot: number; name: string }[]; tries: numb
 let rejoinTimer = 0;
 /** the match on screen was rejoined after a dropped connection (not joined late for the first time) */
 let rejoined = false;
-/** how long a screen keeps trying to get back into its room */
-const REJOIN_MS = 20_000;
+/** how long a screen keeps trying to get back into its room: as long as the relay keeps its seat */
+const REJOIN_MS = SCREEN_GRACE_MS;
+/** this screen's secret for the room it is in: rejoining with it resumes its seat (its players' and its phones' slots) */
+let screenKey = '';
+const newScreenKey = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 let endTimer = 0;
 /** one crash marker per match is enough */
 let crashMarked = false;
@@ -797,7 +801,8 @@ function act(a: string, btn?: HTMLButtonElement) {
     const n = netName();
     if (n) {
       const c = connect();
-      c.create(n, netSize, savedStr('roomCode'), PLAYER_ID);
+      screenKey = newScreenKey();
+      c.create(n, netSize, savedStr('roomCode'), PLAYER_ID, screenKey);
       c.hat(resolveHat(options.hat));
     }
   } // the relay keeps the last code if it is free
@@ -815,7 +820,8 @@ function act(a: string, btn?: HTMLButtonElement) {
       return;
     }
     const c = connect();
-    c.join(code, n, 'display', undefined, undefined, PLAYER_ID);
+    screenKey = newScreenKey();
+    c.join(code, n, 'display', undefined, screenKey, PLAYER_ID);
     c.hat(resolveHat(options.hat));
   }
   if (a === 'addPlayer') {
@@ -1939,8 +1945,8 @@ function connect(): NetClient {
     }
     if (!rematchWanted) netMsg('');
     if (rejoin) {
-      // back in the room after a dropped socket: the relay gave this screen's seats to bots when it left, so take
-      // back the ones that are still free
+      // back in the room after a dropped socket. Usually the relay kept this screen's seats (it resumed with its key);
+      // if it gave up on it first, its seats went to bots: take back the ones that are still free
       for (const seat of rejoin.seats.splice(0))
         if (r.slots[seat.slot] && !r.slots[seat.slot].owner) c.claim(seat.slot, seat.name);
       if (!r.playing) {
@@ -2066,9 +2072,11 @@ function connect(): NetClient {
 }
 
 /**
- * The room's socket dropped. The relay keeps no seat for a screen (only for phones), so this is a fresh join of the same
- * room: retried with backoff for REJOIN_MS, then given up. A match that is still on comes back as a late join (the
- * screen replays it to catch up) and the seats its own players held are claimed again if no one took them.
+ * The room's socket dropped. The relay keeps this screen's seat for SCREEN_GRACE_MS, so this joins the same room again
+ * with the screen's key, retried with backoff for REJOIN_MS, then given up. Its players' and phones' slots are still
+ * its own, and a match that is still on comes back as a late join (the screen replays it to catch up) that takes its
+ * slots back from a handover tick. Should the relay have given up on it already, the seats its own players held are
+ * claimed again if no one took them.
  */
 function lostRoom(c: NetClient) {
   const r = c.room;
@@ -2099,7 +2107,7 @@ function lostRoom(c: NetClient) {
     () => {
       if (rejoin !== rj) return;
       const n = connect();
-      n.join(rj.code, savedStr('name') || t('room.defaultName'), 'display', undefined, undefined, PLAYER_ID);
+      n.join(rj.code, savedStr('name') || t('room.defaultName'), 'display', undefined, screenKey, PLAYER_ID);
       n.hat(resolveHat(options.hat));
       if (!$('#lobby').hidden) netMsg(t('net.lostReconnecting'));
     },

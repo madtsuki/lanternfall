@@ -8,8 +8,8 @@ import type { TuneOverrides } from '../sim/world';
 export type RoomMsg = Extract<S2C, { t: 'room' }>;
 
 // Why no reconnecting-socket library (AGENTS.md §13; partysocket's ReconnectingWebSocket was the candidate): to the
-// relay a new socket is a new client. Getting back in is a protocol step (a phone resumes with its key, a screen joins
-// again as a late joiner and gets a new session), nothing queued for the old socket may be replayed on the new one,
+// relay a new socket is a new client. Getting back in is a protocol step (a phone or a screen resumes with its key; a
+// screen gets a new session and replays the match to catch up), nothing queued for the old socket may be replayed on the new one,
 // and both give up on a deadline, not a retry count. So one NetClient is one connection; the callers (src/pad/main.ts
 // reconnect, src/client/main.ts lostRoom) make a new one. What a library would replace is two backoff lines.
 export class NetClient {
@@ -77,9 +77,16 @@ export class NetClient {
     if (this.ws.readyState === WebSocket.OPEN) this.ws.send(s);
     else this.queue.push(s);
   }
-  /** open a room; this client is its first display */
-  create(name: string, size: number, code?: string, pid?: string) {
-    this.send({ t: 'create', name, size, ...(code ? { code } : {}), ...(pid ? { pid } : {}) });
+  /** open a room; this client is its first display. `key`: its secret for resuming its seat after a drop */
+  create(name: string, size: number, code?: string, pid?: string, key?: string) {
+    this.send({
+      t: 'create',
+      name,
+      size,
+      ...(code ? { code } : {}),
+      ...(pid ? { pid } : {}),
+      ...(key ? { key } : {}),
+    });
   }
   /** join as a display (shows and runs the match) or a phone (a controller attached to `display`) */
   join(room: string, name: string, as: Kind = 'display', display?: number, key?: string, pid?: string) {
