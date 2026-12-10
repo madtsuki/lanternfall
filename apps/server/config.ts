@@ -17,6 +17,10 @@ import { APP_VERSION, GIT_COMMIT } from '../../src/version';
 import { loadKitConfig, positive, type KitConfig } from './kit/index';
 
 const DAY_MS = 86_400_000;
+/** How long a stop waits for matches in play unless the operator says otherwise. A match runs 2 to 6 minutes (its
+ *  median is about 2 to 4, docs/GDD.md §7), so the shared 20 s would cut nearly every match a deploy finds. Four
+ *  minutes lets most of them finish; the relay still leaves the moment none is left. */
+const STOP_GRACE_SECONDS = 240;
 
 const iceUrl = z
   .string()
@@ -111,6 +115,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): RelayConfig {
     version: APP_VERSION,
     commit: GIT_COMMIT,
     port: 8787,
+    shutdownGraceSeconds: STOP_GRACE_SECONDS,
   });
   const staticDir = resolve(env.STATIC_DIR || 'dist');
   const ice = readIceServers(env.ICE_SERVERS ?? '');

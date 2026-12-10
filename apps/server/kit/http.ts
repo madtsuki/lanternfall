@@ -5,6 +5,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { httpInstrumentationMiddleware } from '@hono/otel';
 import { Hono } from 'hono';
 import { bearerAuth } from 'hono/bearer-auth';
+import { etag } from 'hono/etag';
 import { HTTPException } from 'hono/http-exception';
 import { requestId } from 'hono/request-id';
 import { secureHeaders } from 'hono/secure-headers';
@@ -132,6 +133,10 @@ export function createApp(options: AppOptions): Hono<AppEnv> {
     });
   }
 
+  // Without a token the debug routes do not exist, and with one an unknown debug path is not a
+  // link into the game: neither may fall through to the page below and answer 200.
+  app.all('/debug/*', (c) => c.json({ error: 'not_found', requestId: c.get('requestId') }, 404));
+
   if (options.staticDir !== '' && existsSync(options.staticDir)) {
     // built files carry a content hash in their name: they never change, so cache them for good
     app.use('/assets/*', async (c, next) => {
@@ -139,6 +144,14 @@ export function createApp(options: AppOptions): Hono<AppEnv> {
       if (c.res.ok) {
         c.header('cache-control', 'public, max-age=31536000, immutable');
       }
+    });
+    // Files without a hash in their name (the page, icons, a game's sprites and sounds) are
+    // checked each time, so they need something to check against: a tag of the bytes, and 304
+    // when the browser already has them. A ranged answer is a part of a file and gets none.
+    const revalidate = etag();
+    app.use('/*', (c, next) => {
+      const whole = c.req.header('range') === undefined;
+      return whole && !c.req.path.startsWith('/assets/') ? revalidate(c, next) : next();
     });
     // everything else, the page above all, is checked with the server each time: the page is
     // what names the new files after a release

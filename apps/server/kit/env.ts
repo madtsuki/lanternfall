@@ -56,6 +56,11 @@ export interface KitDefaults {
   version: string;
   commit: string;
   port: number;
+  /**
+   * Seconds a stop waits for matches in play when the operator names none. A game picks it from
+   * how long its matches run; 20 when it does not say.
+   */
+  shutdownGraceSeconds?: number;
 }
 
 /** `key=value,key2=value2`, values percent-decoded: the OTEL_EXPORTER_OTLP_HEADERS format. */
@@ -88,7 +93,9 @@ export function loadKitConfig(env: NodeJS.ProcessEnv, defaults: KitDefaults): Ki
     logLevel: isLogLevel(level) ? level : 'info',
     logFormat: env.LOG_FORMAT === 'pretty' ? 'pretty' : 'json',
     trustProxy: flag(env.TRUST_PROXY),
-    shutdownGraceMs: positive(env.SHUTDOWN_GRACE_SECONDS, 20) * 1000,
+    shutdownGraceMs:
+      positive(env.SHUTDOWN_GRACE_SECONDS, positive(String(defaults.shutdownGraceSeconds), 20)) *
+      1000,
     adminToken: env.ADMIN_TOKEN ?? '',
     telemetry: {
       enabled: flag(env.OTEL_ENABLED),
