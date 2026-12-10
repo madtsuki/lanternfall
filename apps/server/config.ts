@@ -1,38 +1,22 @@
-// The relay's settings, read once from the environment.
-//   PORT=8787 LOG_DIR=./logs LOG_MAX_MB=1024 LOG_KEEP_DAYS=30 STATIC_DIR=dist LAN_HOST=<this machine's LAN address>
+// The relay's settings, read once from the environment when the relay starts; nothing reads `process.env` later.
+// The settings every madtsuki game server shares (PORT, LOG_LEVEL, LOG_FORMAT, TRUST_PROXY,
+// SHUTDOWN_GRACE_SECONDS, ADMIN_TOKEN, OTEL_*) are read by the kit (kit/env.ts); the rest are the game's own:
+//   FRAME_ANCESTORS='self' LOG_DIR=./logs LOG_RETENTION_DAYS=30 LOG_MAX_MB=1024 STATIC_DIR=dist
+//   LAN_HOST=<this machine's LAN address> ICE_SERVERS=<JSON array of RTCIceServer>
 // Limits (all optional): MAX_CONNS, MAX_CONNS_PER_IP, MAX_ROOMS, MSG_RATE (messages a second per connection),
-// LOGS_PER_IP (uploads per 10 minutes), FRAME_ANCESTORS (CSP frame-ancestors; unset = any site may embed the game).
-// Behind a reverse proxy every client has the proxy's address: set TRUST_PROXY=1 so per-address limits use the
-// address the proxy reports (X-Forwarded-For).
+// LOGS_PER_IP (uploads per 10 minutes).
+// A number that is not finite and above zero (unset, empty, a typo) is the default, so a bad setting cannot
+// switch a limit off. Operators' notes: README.md.
 import { existsSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { join, resolve } from 'node:path';
 import * as z from 'zod';
 import { DEFAULT_ICE } from '../../src/net/p2p';
 import type { IceServer } from '../../src/net/protocol';
+import { APP_VERSION, GIT_COMMIT } from '../../src/version';
+import { loadKitConfig, positive, type KitConfig } from './kit/index';
 
-/** a number above zero; anything else (unset, empty, a typo) means the default, so a bad setting cannot switch a limit off */
-const positiveNumber = (fallback: number) => z.coerce.number().positive().catch(fallback);
-
-const environmentSchema = z.object({
-  // an empty PORT is 0: the system picks a free port
-  PORT: z.coerce.number().int().min(0).max(65535).catch(8787),
-  LOG_DIR: z.string().default('logs'),
-  LOG_MAX_MB: positiveNumber(1024),
-  LOG_KEEP_DAYS: positiveNumber(30),
-  STATIC_DIR: z.string().default('dist'),
-  LAN_HOST: z.string().default(''),
-  ICE_SERVERS: z.string().default(''),
-  MAX_CONNS: positiveNumber(4000),
-  MAX_CONNS_PER_IP: positiveNumber(256),
-  MAX_ROOMS: positiveNumber(2000),
-  // a screen with ten local players sends about 700 messages a second
-  MSG_RATE: positiveNumber(2000),
-  LOGS_PER_IP: positiveNumber(60),
-  TRUST_PROXY: z.string().default(''),
-  FRAME_ANCESTORS: z.string().default(''),
-});
-const environment = environmentSchema.parse(process.env);
+const DAY_MS = 86_400_000;
 
 const iceUrl = z
   .string()
@@ -45,30 +29,32 @@ const iceServerSchema = z.object({
   credential: z.string().max(512).optional().catch(undefined),
 });
 
+interface IceSetting {
+  servers: IceServer[];
+  /** ICE_SERVERS was set but is not a JSON array: the default is used */
+  notAList: boolean;
+  /** entries that are not STUN/TURN servers and were left out */
+  dropped: number;
+}
+
 /** STUN/TURN servers phones and screens use to open a direct WebRTC link (docs/GDD.md §12). ICE_SERVERS is a JSON
  *  array of RTCIceServer; '[]' keeps links to host candidates (same Wi-Fi only). */
-function readIceServers(setting: string): IceServer[] {
-  if (!setting) return DEFAULT_ICE;
+function readIceServers(setting: string): IceSetting {
+  if (!setting) return { servers: DEFAULT_ICE, notAList: false, dropped: 0 };
   let parsed: unknown;
   try {
     parsed = JSON.parse(setting);
   } catch {
     parsed = undefined;
   }
-  if (parsed === null) return DEFAULT_ICE;
-  if (!Array.isArray(parsed)) {
-    console.warn('[relay] ICE_SERVERS is not a JSON array; using the default STUN server');
-    return DEFAULT_ICE;
-  }
+  if (parsed === null) return { servers: DEFAULT_ICE, notAList: false, dropped: 0 };
+  if (!Array.isArray(parsed)) return { servers: DEFAULT_ICE, notAList: true, dropped: 0 };
   const servers: IceServer[] = [];
   for (const entry of parsed) {
     const result = iceServerSchema.safeParse(entry);
     if (result.success) servers.push(result.data);
   }
-  const dropped = parsed.length - servers.length;
-  if (dropped)
-    console.warn(`[relay] ICE_SERVERS: ${dropped} entries are not STUN/TURN servers and were dropped`);
-  return servers;
+  return { servers, notAList: false, dropped: parsed.length - servers.length };
 }
 
 /** This machine's address on the local network, so a party screen opened at localhost can show phones a QR code
@@ -86,31 +72,77 @@ function detectLanAddress(): string {
   return home ?? other ?? addresses[0] ?? '';
 }
 
-const staticDir = resolve(environment.STATIC_DIR);
-
-export const config = {
-  port: environment.PORT,
-  logDir: environment.LOG_DIR,
-  /** logs older than this go, then the oldest until all of them fit in maxBytes */
-  retention: {
-    maxBytes: environment.LOG_MAX_MB * (1 << 20),
-    maxAgeMs: environment.LOG_KEEP_DAYS * 86_400_000,
-  },
+export interface RelayConfig {
+  /** what every madtsuki game server shares: logging, telemetry, the stop grace, the admin token */
+  kit: KitConfig;
+  port: number;
+  /** who may show the game in a frame (CSP `frame-ancestors`); naming a portal is a decision (docs/GDD.md §12) */
+  frameAncestors: string;
+  logDir: string;
+  /** logs older than maxAgeMs go, then the oldest until all of them fit in maxBytes */
+  retention: { maxBytes: number; maxAgeMs: number };
+  /** LOG_KEEP_DAYS, the old name of LOG_RETENTION_DAYS, is what set the retention period */
+  oldRetentionName: boolean;
   /** the built web app to serve */
-  staticDir,
+  staticDir: string;
   /** false when there is no built app (dev: vite serves the pages) */
-  serveStatic: existsSync(join(staticDir, 'index.html')),
-  lanAddress: environment.LAN_HOST || detectLanAddress(),
-  iceServers: readIceServers(environment.ICE_SERVERS),
-  maxConnections: environment.MAX_CONNS,
-  maxConnectionsPerAddress: environment.MAX_CONNS_PER_IP,
-  maxRooms: environment.MAX_ROOMS,
+  serveStatic: boolean;
+  lanAddress: string;
+  iceServers: IceServer[];
+  iceServersNotAList: boolean;
+  iceServersDropped: number;
+  maxConnections: number;
+  maxConnectionsPerAddress: number;
+  maxRooms: number;
   /** messages a second one connection may send */
-  messageRate: environment.MSG_RATE,
+  messageRate: number;
   /** log uploads one address may send in ten minutes */
-  uploadsPerAddress: environment.LOGS_PER_IP,
-  trustProxy: /^(1|true|yes)$/i.test(environment.TRUST_PROXY),
-  frameAncestors: environment.FRAME_ANCESTORS.replace(/[^\w '*:./-]/g, ''),
+  uploadsPerAddress: number;
+  /** take the client address from X-Forwarded-For: only behind exactly one proxy that appends to it */
+  trustProxy: boolean;
   /** the largest log upload, in bytes */
-  maxUploadBytes: 4 << 20,
-};
+  maxUploadBytes: number;
+}
+
+/** The relay's settings from `env`. */
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): RelayConfig {
+  const kit = loadKitConfig(env, {
+    service: 'lanternfall',
+    version: APP_VERSION,
+    commit: GIT_COMMIT,
+    port: 8787,
+  });
+  const staticDir = resolve(env.STATIC_DIR || 'dist');
+  const ice = readIceServers(env.ICE_SERVERS ?? '');
+  // LOG_KEEP_DAYS was this setting's name before the shared one: a deploy that still sets it keeps its period
+  const keepDays = positive(env.LOG_RETENTION_DAYS, positive(env.LOG_KEEP_DAYS, 30));
+  return {
+    kit,
+    port: kit.port,
+    // only what a frame-ancestors value is made of: the setting goes into a response header
+    frameAncestors: (env.FRAME_ANCESTORS || "'self'").replace(/[^\w '*:./-]/g, ''),
+    logDir: env.LOG_DIR || 'logs',
+    retention: {
+      maxBytes: positive(env.LOG_MAX_MB, 1024) * (1 << 20),
+      maxAgeMs: keepDays * DAY_MS,
+    },
+    oldRetentionName: !env.LOG_RETENTION_DAYS && Boolean(env.LOG_KEEP_DAYS),
+    staticDir,
+    serveStatic: existsSync(join(staticDir, 'index.html')),
+    lanAddress: env.LAN_HOST || detectLanAddress(),
+    iceServers: ice.servers,
+    iceServersNotAList: ice.notAList,
+    iceServersDropped: ice.dropped,
+    maxConnections: positive(env.MAX_CONNS, 4000),
+    maxConnectionsPerAddress: positive(env.MAX_CONNS_PER_IP, 256),
+    maxRooms: positive(env.MAX_ROOMS, 2000),
+    // a screen with ten local players sends about 700 messages a second
+    messageRate: positive(env.MSG_RATE, 2000),
+    uploadsPerAddress: positive(env.LOGS_PER_IP, 60),
+    trustProxy: kit.trustProxy,
+    maxUploadBytes: 4 << 20,
+  };
+}
+
+/** this process's settings: read here, once, and imported wherever they are needed */
+export const config = loadConfig();

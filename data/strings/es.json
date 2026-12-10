@@ -499,6 +499,7 @@
   "net.noLan": "Puede que los móviles no lleguen a esta computadora: no encontró ninguna dirección de Wi-Fi o de red para compartir.",
   "err.room_closed": "La última pantalla se fue, así que la sala se cerró.",
   "err.server_full": "El servidor del juego está lleno ahora mismo. Inténtalo de nuevo en unos minutos.",
+  "err.busy": "El servidor del juego se está reiniciando. Inténtalo de nuevo en un momento.",
   "err.too_many_tries": "Demasiados intentos. Espera un minuto y revisa las 4 letras en la pantalla grande.",
   "err.no_room": "No hay ninguna sala con ese código. Revisa las 4 letras en la pantalla grande (puede que la sala se haya cerrado).",
   "err.room_full": "Esa sala está llena (16 pantallas y móviles). Pide a alguien que salga, o crea una sala nueva.",
