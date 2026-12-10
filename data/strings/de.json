@@ -481,6 +481,7 @@
   "net.noLan": "Handys können diesen Computer vielleicht nicht erreichen: Er hat keine WLAN- oder Netzwerkadresse zum Teilen gefunden.",
   "err.room_closed": "Der letzte Bildschirm ist gegangen, also wurde der Raum geschlossen.",
   "err.server_full": "Der Spielserver ist gerade voll. Versuch es in ein paar Minuten noch einmal.",
+  "err.busy": "Der Spielserver startet gerade neu. Versuch es gleich noch einmal.",
   "err.too_many_tries": "Zu viele Versuche. Warte eine Minute und prüf dann die 4 Buchstaben auf dem großen Bildschirm.",
   "err.no_room": "Kein Raum mit diesem Code. Prüf die 4 Buchstaben auf dem großen Bildschirm (vielleicht wurde der Raum geschlossen).",
   "err.room_full": "Dieser Raum ist voll (16 Bildschirme und Handys). Bitte jemanden zu gehen oder eröffne einen neuen Raum.",

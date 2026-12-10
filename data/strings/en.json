@@ -481,6 +481,7 @@
   "net.noLan": "Phones may not be able to reach this computer: it found no Wi-Fi or network address to share.",
   "err.room_closed": "The last screen left, so the room closed.",
   "err.server_full": "The game server is full right now. Try again in a few minutes.",
+  "err.busy": "The game server is restarting. Try again in a moment.",
   "err.too_many_tries": "Too many tries. Wait a minute, then check the 4 letters on the big screen.",
   "err.no_room": "No room with that code. Check the 4 letters on the big screen (the room may have closed).",
   "err.room_full": "That room is full (16 screens and phones). Ask someone to leave, or host a new room.",

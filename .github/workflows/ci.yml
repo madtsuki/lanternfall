@@ -76,6 +76,6 @@ jobs:
       - name: Smoke test (health + page)
         run: |
           docker run -d --name lf -p 8787:8787 lanternfall:ci
-          for i in $(seq 1 20); do curl -sf localhost:8787/health && break; sleep 1; done
+          for i in $(seq 1 20); do curl -sf localhost:8787/healthz && break; sleep 1; done
           curl -sf localhost:8787/ | grep -Eq '<title[^>]*>Lanternfall</title>'
           docker rm -f lf

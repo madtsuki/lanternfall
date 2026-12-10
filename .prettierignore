@@ -9,3 +9,5 @@ data/event-log.sample.*
 package-lock.json
 CHANGELOG.md
 .changeset/*.md
+# copied whole from the shared server kit (playbook server.md) and never edited here, its layout included
+apps/server/kit

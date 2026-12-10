@@ -499,6 +499,7 @@
   "net.noLan": "Talvez os celulares não consigam acessar este computador: ele não achou nenhum endereço de Wi-Fi ou de rede para compartilhar.",
   "err.room_closed": "A última tela saiu, então a sala fechou.",
   "err.server_full": "O servidor do jogo está cheio agora. Tente de novo em alguns minutos.",
+  "err.busy": "O servidor do jogo está reiniciando. Tente de novo em instantes.",
   "err.too_many_tries": "Tentativas demais. Espere um minuto e confira as 4 letras na tela grande.",
   "err.no_room": "Não há sala com esse código. Confira as 4 letras na tela grande (a sala pode ter fechado).",
   "err.room_full": "Essa sala está cheia (16 telas e celulares). Peça para alguém sair, ou crie uma sala nova.",

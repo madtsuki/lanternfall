@@ -1,11 +1,15 @@
 // Lanternfall relay (AGENTS.md §2): rooms, input relay, canonical log, checksum verification, log + report uploads.
 // The relay runs the same sim headless: once every human input for a tick is in, it steps its own Match,
 // so its log is the canonical one and it can tell which peer desynced.
-// It also serves the built web app (dist/) on the same port (http.ts). Settings: config.ts.   npm run relay
+// It also serves the built web app (dist/) on the same port (site.ts). Settings: config.ts.   npm run relay
+// Logs, telemetry, health, stopping and identity come from the server kit (kit/, playbook server.md): nothing
+// here calls `console` or `process.on`, or answers a health check itself.
 // Addresses are only ever held in memory for limits: never logged, never written to a match log (AGENTS.md §6).
 import { createServer } from 'node:http';
 import type { IncomingMessage } from 'node:http';
 import { randomInt } from 'node:crypto';
+import { getRequestListener } from '@hono/node-server';
+import type { Span } from '@opentelemetry/api';
 import { WebSocketServer, WebSocket } from 'ws';
 import { Match, lineup, SlotSpec, simBuild } from '../../src/net/match';
 import {
@@ -27,7 +31,14 @@ import type { Team } from '../../src/sim/sim';
 import { MAPS, DEFAULT_MAP, cleanOverrides, type TuneOverrides } from '../../src/sim/world';
 import { APP_VERSION, GIT_COMMIT } from '../../src/version';
 import { config } from './config';
-import { createHttpHandler } from './http';
+import {
+  guestsOnly,
+  headersOf,
+  stopOnSignal,
+  tracer,
+  watchRuntime,
+  type IdentityProvider,
+} from './kit/index';
 import {
   abandonedLogsPerAddress,
   addressOf,
@@ -40,6 +51,20 @@ import {
   wrongCodesPerAddress,
 } from './limits';
 import { saveLog, timestamp } from './logs';
+import {
+  connectionGauge,
+  log,
+  matchSeconds,
+  matchesFinished,
+  matchesStarted,
+  refusals,
+  roomGauge,
+  telemetry,
+  type CutShort,
+  type EndReason,
+  type MatchFacts,
+} from './observe';
+import { createSite } from './site';
 
 /** wrong room codes one connection may try before it is closed */
 const WRONG_CODES_PER_CONNECTION = 10;
@@ -51,6 +76,8 @@ const HEARTBEAT_MS = 30_000;
 /** a WebRTC signaling message (offer, answer, candidate) is small; anything bigger is not one */
 const MAX_SIGNAL_LENGTH = 16 << 10;
 const MAX_ROOM_MEMBERS = 16;
+/** how often a stopping relay looks whether the matches it is waiting for are over */
+const DRAIN_POLL_MS = 250;
 
 /** `id`: a display's number in its room; `pid`: unique per connection, names a phone in WebRTC signaling */
 interface Client {
@@ -79,6 +106,8 @@ interface Client {
   badJoins: number;
   /** the device's pseudonymous player id (random, client-made, never a name): copied to its players' slots in the match header */
   player?: string;
+  /** the madtsuki account behind this connection, or null for a guest: everyone, until madtsuki.com issues sessions */
+  account: string | null;
 }
 let nextPid = 1;
 /** who plays a slot: `by` claimed it (a display's own player, or a phone); `display` runs its input */
@@ -102,6 +131,10 @@ interface Live {
   bad: Set<Client>;
   /** advance() ran out of budget and continues on the next turn of the event loop */
   resuming: boolean;
+  /** what this match's metrics are split by, when it started (wall clock) and its span */
+  facts: MatchFacts;
+  startedAt: number;
+  span: Span;
 }
 
 class Room {
@@ -184,10 +217,18 @@ class Room {
 }
 
 const rooms = new Map<string, Room>();
+/** the relay is stopping: no new rooms and no new matches, while the matches in play get their grace */
+let draining = false;
 const send = (c: Client, m: S2C) => {
   if (c.ws.readyState === WebSocket.OPEN) c.ws.send(JSON.stringify(m));
 };
-const err = (c: Client, code: ErrCode, msg: string) => send(c, { t: 'err', msg, code });
+const err = (c: Client, code: ErrCode, msg: string) => {
+  refusals.add(1, { code });
+  send(c, { t: 'err', msg, code });
+};
+/** told to anyone who asks a stopping relay for a new room or a new match: their next try lands on the next one */
+const refuseWhileStopping = (client: Client) =>
+  err(client, 'busy', 'The game server is restarting. Try again in a moment.');
 /** a free room code. Rooms are capped (MAX_ROOMS) far below the million codes, so a few tries find one; it gives up rather than spin. */
 const newCode = () => {
   for (let i = 0; i < 1000; i++) {
@@ -391,6 +432,9 @@ function start(r: Room) {
   });
   const m = Match.create(seed, slots, 'relay', r.map, r.tune);
   m.header.created = new Date().toISOString();
+  const facts: MatchFacts = { map: r.map, size: r.size };
+  matchesStarted.add(1, facts);
+  log.info(facts, 'match started');
   r.live = {
     m,
     inp: slots.map(() => []),
@@ -403,6 +447,11 @@ function start(r: Room) {
     saved: false,
     bad: new Set(),
     resuming: false,
+    facts,
+    startedAt: Date.now(),
+    span: tracer().startSpan('match', {
+      attributes: { 'lanternfall.map': facts.map, 'lanternfall.size': facts.size },
+    }),
   };
   // one screen (a TV with phones, or a laptop alone): nobody to roll back against, so input delay only adds latency
   for (const d of r.displays)
@@ -532,28 +581,54 @@ function check(r: Room, tick: number, h: string, c: Client) {
   }
 }
 
-/** save a match's log, once; `why` says how it ended */
-async function saveMatch(live: Live, roomCode: string, why: string): Promise<void> {
-  if (live.saved) return;
+/** how a match is over, as its saved file is named: played to a win, or cut short */
+type Ending = 'end' | CutShort;
+
+/** how a match ended, for metrics and log lines: the way it was won, or why it was cut short */
+function endReason(live: Live, ending: Ending): EndReason {
+  const wonBy = live.m.s.winBy;
+  if (wonBy !== '') return wonBy;
+  // 'end' is only said of a match with a winner
+  return ending === 'end' ? 'abandoned' : ending;
+}
+
+/** A match is over, once: it is counted and timed, its span closes, and nothing saves it twice. False when it
+ *  was over already. */
+function finishMatch(live: Live, ending: Ending): boolean {
+  if (live.saved) return false;
   live.saved = true;
-  const finalTick = live.m.s.tick;
-  const file = await saveLog('matches', `${timestamp()}-${roomCode}-${why}`, live.m.ndjson());
-  if (file) console.log(`[relay] saved ${file} (tick ${finalTick})`);
+  const ended = { ...live.facts, reason: endReason(live, ending) };
+  const seconds = (Date.now() - live.startedAt) / 1000;
+  matchesFinished.add(1, ended);
+  matchSeconds.record(seconds, ended);
+  live.span.setAttributes({ 'lanternfall.reason': ended.reason, 'lanternfall.ticks': live.m.s.tick });
+  live.span.end();
+  log.info({ ...ended, seconds: Math.round(seconds), ticks: live.m.s.tick }, 'match finished');
+  return true;
+}
+
+/** save a match's log, once; `ending` says how it ended */
+async function saveMatch(live: Live, roomCode: string, ending: Ending): Promise<void> {
+  if (!finishMatch(live, ending)) return;
+  // the file's name carries the room code; the log line must not (the room may still be open)
+  const file = await saveLog('matches', `${timestamp()}-${roomCode}-${ending}`, live.m.ndjson());
+  if (file) log.info({ folder: 'matches', ending }, 'match log saved');
 }
 
 /** the last screen left mid-match: a match nobody played, or one of many from one address, is not worth a file */
 async function saveAbandoned(live: Live, roomCode: string, address: string): Promise<void> {
-  if (live.m.s.tick < 60) return;
-  if (!(await allowed(abandonedLogsPerAddress, address))) return;
+  const worthAFile = live.m.s.tick >= 60 && (await allowed(abandonedLogsPerAddress, address));
+  if (!worthAFile) {
+    finishMatch(live, 'abandoned');
+    return;
+  }
   await saveMatch(live, roomCode, 'abandoned');
 }
 
-/** Nothing a client sends may take the relay down: what a handler throws is reported (without the message) and
- *  the room goes on. */
+/** Nothing a client sends may take the relay down: what a handler throws is reported, with its stack, and the
+ *  room goes on. */
 function logDropped(error: unknown): void {
-  const reason = error instanceof Error ? error.message : String(error);
-  const printable = reason.replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]/g, ' ').slice(0, 200);
-  console.warn(`[relay] dropped a message: ${printable}`);
+  log.error({ err: error }, 'handler threw');
 }
 
 // ------------------------------------------------------------------ messages from clients
@@ -562,6 +637,10 @@ type MessageOf<T extends C2SMessage['t']> = Extract<C2SMessage, { t: T }>;
 function onCreate(client: Client, message: MessageOf<'create'>): void {
   const current = client.room;
   const replacesOwnRoom = current !== null && current.displays.length === 1 && current.host === client;
+  if (draining) {
+    refuseWhileStopping(client);
+    return;
+  }
   if (rooms.size >= config.maxRooms && !replacesOwnRoom) {
     err(client, 'server_full', 'The game server is full right now. Try again in a few minutes.');
     return;
@@ -753,6 +832,11 @@ function onTune(client: Client, message: MessageOf<'tune'>): void {
 function onStart(client: Client): void {
   const room = client.room;
   if (!room) return;
+  // a stopping relay starts no match, a rematch included; one in play carries on as it is
+  if (draining) {
+    if (!room.live) refuseWhileStopping(client);
+    return;
+  }
   // no screen agrees with the relay's sim, so they may never see its win: a rematch replaces the match.
   // (One screen that disagrees is that screen's problem: its hash alone cannot end the match for the others.)
   const live = room.live;
@@ -838,9 +922,9 @@ async function onReport(client: Client, message: MessageOf<'report'>): Promise<v
   for (const display of room.displays) send(display, { t: 'report', tick, slot, kind, note });
   const id = `${timestamp()}-${room.code}-t${tick}`;
   // not awaited: this connection's inputs must not wait for the disk
-  void saveLog('reports', id, live.m.ndjson()).then(() => {
-    // the note is the player's own words: it stays in the report file
-    console.log(`[relay] report ${id} (${note.length} characters)`);
+  void saveLog('reports', id, live.m.ndjson()).then((file) => {
+    // the note is the player's own words, and the id holds the room code: both stay in the report file
+    if (file) log.info({ tick, kind, noteLength: note.length }, 'report saved');
     send(client, { t: 'saved', what: 'report', id });
   });
 }
@@ -968,16 +1052,75 @@ export async function saveLiveMatches(): Promise<void> {
   await Promise.allSettled(saves);
 }
 
-/** Start the relay on `port` (0: any free port). `limits.msgRate` overrides MSG_RATE for this server. */
-export function startRelay(port = config.port, limits: { msgRate?: number } = {}) {
-  const messagesPerConnection = messageLimiter(limits.msgRate ?? config.messageRate);
-  const server = createServer(createHttpHandler(() => rooms.size));
-  const sockets = new WebSocketServer({ server, path: '/ws', maxPayload: 64 << 10 });
-  sockets.on('error', (error) => console.warn(`[relay] websocket server: ${error.message}`));
+/** matches being played right now */
+function matchesInPlay(): number {
+  let count = 0;
+  for (const room of rooms.values()) {
+    if (room.live) count++;
+  }
+  return count;
+}
+
+/** settings that were set but could not be used as they are: said once, when the relay starts */
+function warnAboutSettings(): void {
+  if (config.iceServersNotAList) {
+    log.warn({ setting: 'ICE_SERVERS' }, 'setting is not a JSON array; the default STUN server is used');
+  }
+  if (config.iceServersDropped > 0) {
+    log.warn(
+      { setting: 'ICE_SERVERS', dropped: config.iceServersDropped },
+      'entries that are not STUN or TURN servers were dropped',
+    );
+  }
+  if (config.oldRetentionName) {
+    log.warn(
+      { setting: 'LOG_KEEP_DAYS', now: 'LOG_RETENTION_DAYS' },
+      'setting has a new name; the old one still works',
+    );
+  }
+}
+
+export interface RelayOptions {
+  /** overrides MSG_RATE for this server */
+  msgRate?: number;
+  /** who is signed in: guests only until madtsuki.com issues sessions */
+  identity?: IdentityProvider;
+}
+
+export interface RunningRelay {
+  port: number;
+  /** stop now: every connection is cut */
+  close(): Promise<void>;
+  /** Stop taking new rooms and matches, wait up to `graceMs` for the matches in play to finish, save the ones
+   *  still running, then close. What a deploy does, so a restart does not cut a match that is about to end. */
+  drain(graceMs: number): Promise<void>;
+}
+
+/** Start the relay on `port` (0: any free port). */
+export function startRelay(port = config.port, options: RelayOptions = {}): Promise<RunningRelay> {
+  const identity = options.identity ?? guestsOnly;
+  const messagesPerConnection = messageLimiter(options.msgRate ?? config.messageRate);
+  const runtime = watchRuntime();
   // Hand-rolled: how many connections each address has open right now is a gauge, not a rate, so the rate
   // limiter does not fit; it is a Map of counts.
   const openPerAddress = new Map<string, number>();
   const answeredPing = new WeakSet<WebSocket>();
+
+  const site = createSite({
+    identity,
+    runtime,
+    notReady: () => (draining ? 'draining' : null),
+    vars: () => ({ rooms: rooms.size, connections: sockets.clients.size, matchesInPlay: matchesInPlay() }),
+  });
+  const server = createServer(getRequestListener(site.fetch));
+  const sockets = new WebSocketServer({ server, path: '/ws', maxPayload: 64 << 10 });
+  sockets.on('error', (error) => log.warn({ err: error }, 'websocket server error'));
+
+  const observeRooms = (result: { observe(value: number): void }): void => result.observe(rooms.size);
+  const observeConnections = (result: { observe(value: number): void }): void =>
+    result.observe(sockets.clients.size);
+  roomGauge.addCallback(observeRooms);
+  connectionGauge.addCallback(observeConnections);
 
   const onConnection = (socket: WebSocket, request: IncomingMessage) => {
     // without a listener, a bad or oversized frame's 'error' would be an uncaught exception
@@ -985,6 +1128,8 @@ export function startRelay(port = config.port, limits: { msgRate?: number } = {}
     const address = addressOf(request);
     const openHere = openPerAddress.get(address) ?? 0;
     if (sockets.clients.size > config.maxConnections || openHere >= config.maxConnectionsPerAddress) {
+      // no `err` message goes with this close, but it is the same refusal as a full relay's
+      refusals.add(1, { code: 'server_full' });
       socket.close(1013, 'the game server is full');
       return;
     }
@@ -1006,7 +1151,15 @@ export function startRelay(port = config.port, limits: { msgRate?: number } = {}
       attach: null,
       ip: address,
       badJoins: 0,
+      account: null,
     };
+    // a guest plays at once; an account, when there is one, is attached as soon as it is known
+    void identity.identify(headersOf(request)).then(
+      (who) => {
+        connection.account = who?.id ?? null;
+      },
+      () => undefined,
+    );
     // one connection's messages are handled in the order they came, even when a handler waits for a limiter
     let queue: Promise<void> = Promise.resolve();
     const inOrder = (task: () => void | Promise<void>) => {
@@ -1053,44 +1206,70 @@ export function startRelay(port = config.port, limits: { msgRate?: number } = {}
   }, HEARTBEAT_MS);
   heartbeat.unref();
 
-  const close = () =>
-    new Promise<void>((closed) => {
-      clearInterval(heartbeat);
-      for (const socket of sockets.clients) socket.terminate();
-      sockets.close();
+  const close = async (): Promise<void> => {
+    clearInterval(heartbeat);
+    roomGauge.removeCallback(observeRooms);
+    connectionGauge.removeCallback(observeConnections);
+    runtime.stop();
+    for (const socket of sockets.clients) socket.terminate();
+    sockets.close();
+    await new Promise<void>((closed) => {
       server.close(() => closed());
     });
+    // what is buffered is sent before the process leaves
+    await telemetry.shutdown();
+  };
 
-  return new Promise<{ close: () => Promise<void>; port: number }>((started) => {
+  const drain = async (graceMs: number): Promise<void> => {
+    draining = true;
+    const until = Date.now() + graceMs;
+    log.info({ matchesInPlay: matchesInPlay() }, 'draining');
+    while (matchesInPlay() > 0 && Date.now() < until) {
+      await new Promise((resolve) => setTimeout(resolve, DRAIN_POLL_MS));
+    }
+    if (matchesInPlay() > 0) {
+      log.warn({ matchesInPlay: matchesInPlay() }, 'stopping with matches still in play');
+    }
+    await saveLiveMatches();
+    await close();
+  };
+
+  return new Promise<RunningRelay>((started, failed) => {
+    // a port that is taken: the caller hears of it, instead of an 'error' nobody listens for
+    server.once('error', failed);
     server.listen(port, () => {
       const bound = server.address();
       const actualPort = typeof bound === 'object' && bound ? bound.port : port;
-      const site = config.serveStatic
-        ? `, game at http://localhost:${actualPort}/ from ${config.staticDir}`
-        : '';
-      const lan = config.lanAddress ? `, LAN ${config.lanAddress}` : '';
-      console.log(
-        `[relay] lanternfall ${APP_VERSION} (${GIT_COMMIT}) listening on :${actualPort} (ws /ws, POST /logs), ` +
-          `logs in ${config.logDir}${site}${lan}`,
+      warnAboutSettings();
+      log.info(
+        {
+          port: actualPort,
+          commit: config.kit.commit,
+          telemetry: telemetry.enabled,
+          site: config.serveStatic,
+          lan: config.lanAddress !== '',
+        },
+        'listening',
       );
-      started({ port: actualPort, close });
+      started({ port: actualPort, close, drain });
     });
   });
 }
 
 if (process.argv[1] && /relay\.(ts|js|mjs)$/.test(process.argv[1])) {
-  void startRelay().then((relay) => {
-    // docker stop / Ctrl-C: keep what was played (node as PID 1 ignores SIGTERM unless it is handled)
-    let stopping = false;
-    const stop = () => {
-      if (stopping) return;
-      stopping = true;
-      setTimeout(() => process.exit(0), 3000).unref();
-      void saveLiveMatches()
-        .then(() => relay.close())
-        .then(() => process.exit(0));
-    };
-    process.on('SIGTERM', stop);
-    process.on('SIGINT', stop);
-  });
+  void startRelay().then(
+    (relay) => {
+      // docker stop / Ctrl-C: readiness goes, the matches in play get their grace, the rest are saved
+      stopOnSignal({
+        log,
+        graceMs: config.kit.shutdownGraceMs,
+        stop: (graceMs) => relay.drain(graceMs),
+      });
+    },
+    (error: unknown) => {
+      // nothing is listening, and the logger may be what failed: one plain line, then leave
+      process.stderr.write(`could not start: ${error instanceof Error ? error.message : 'unknown'}\n`);
+      process.exit(1);
+    },
+  );
 }

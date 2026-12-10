@@ -108,7 +108,14 @@ export type S2C =
   | { t: 'err'; msg: string; code?: ErrCode }; // `code` names the refusal so a client can say it in its own language; `msg` is the English
 
 /** why the relay turned a client down (each has a string: `err.<code>` in data/strings) */
-export type ErrCode = 'room_closed' | 'server_full' | 'too_many_tries' | 'no_room' | 'room_full';
+export type ErrCode =
+  | 'room_closed'
+  | 'server_full'
+  // the relay is stopping for a restart: it takes no new room and starts no new match
+  | 'busy'
+  | 'too_many_tries'
+  | 'no_room'
+  | 'room_full';
 
 /** what a screen joining mid-match needs to rebuild it: every handover and every human input so far, and how far the room has got */
 export interface Past {

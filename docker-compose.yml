@@ -11,5 +11,7 @@ services:
     volumes:
       - lanternfall-data:/data
     restart: unless-stopped
+    # longer than SHUTDOWN_GRACE_SECONDS (240) plus the relay's own 5 s, or docker ends the matches it is waiting for
+    stop_grace_period: 270s
 volumes:
   lanternfall-data:

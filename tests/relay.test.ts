@@ -755,7 +755,7 @@ const raw = async (to = url) => {
     },
   };
 };
-const health = async (port = relay.port) => (await fetch(`http://127.0.0.1:${port}/health`)).ok;
+const health = async (port = relay.port) => (await fetch(`http://127.0.0.1:${port}/healthz`)).ok;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 test('JSON that is not a message, and messages with fields of the wrong type, are dropped: the relay keeps serving', async () => {
@@ -983,11 +983,14 @@ test('the built site: nothing outside it is served, and pages carry the security
   assert.ok(home.body.includes('<title>game</title>'));
   assert.equal(home.headers['x-content-type-options'], 'nosniff');
   assert.ok(home.headers['referrer-policy']);
+  assert.ok(home.headers['strict-transport-security']);
+  assert.ok(home.headers['x-request-id']);
   assert.equal(
     home.headers['content-security-policy'],
-    undefined,
-    'no frame-ancestors unless FRAME_ANCESTORS is set',
+    "frame-ancestors 'self'",
+    'only the game itself may frame it unless FRAME_ANCESTORS names someone',
   );
+  assert.equal(home.headers['cache-control'], 'no-cache', 'the page is checked with the server each time');
   for (const p of [
     '/../secret.txt',
     '/%2e%2e/secret.txt',
@@ -1005,13 +1008,13 @@ test('the built site: nothing outside it is served, and pages carry the security
   }
   // a path that is not valid UTF-8 is just an unknown page
   assert.ok(!(await get('/%E0%A4%A')).body.includes('TOP-SECRET'));
-  // sirv answers Range requests (Safari needs them for audio) and conditional requests
+  // Range requests are answered (Safari needs them for audio), and so are conditional requests
   const range = await get('/', { Range: 'bytes=0-8' });
   assert.equal(range.status, 206);
   assert.equal(range.body, '<!doctype');
   assert.equal((await get('/', { 'If-None-Match': String(home.headers.etag) })).status, 304);
   assert.equal((await get('/some/page')).body, home.body, 'an unknown page path gets the game');
-  assert.equal((await get('/missing.png')).status, 404);
+  assert.equal((await get('/health')).body, home.body, 'the old health route is gone: it is a page path now');
 });
 
 test('pseudonymous ids reach the header from the relay, and a report is one marker on every log', async () => {

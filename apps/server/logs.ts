@@ -4,12 +4,22 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
 import { config } from './config';
+import { rootLog } from './observe';
 import { prune } from './retention';
+
+const log = rootLog.child({ module: 'logs' });
 
 const gzipAsync = promisify(gzip);
 
 export type LogFolder = 'matches' | 'reports' | 'uploads';
 const FOLDERS: LogFolder[] = ['matches', 'reports', 'uploads'];
+
+/** Why the disk refused, as its error code (`EACCES`, `ENOSPC`…). The error itself stays out of the log line:
+ *  its message holds the file's path, and a match log's name holds its room code. */
+function diskErrorCode(error: unknown): string {
+  const code = error instanceof Error && 'code' in error ? error.code : undefined;
+  return typeof code === 'string' ? code : 'unknown';
+}
 
 /** false when the log folder can't be written (a volume mounted read-only or owned by another user): the game still runs */
 let writable = true;
@@ -17,10 +27,7 @@ try {
   for (const folder of ['', ...FOLDERS]) mkdirSync(join(config.logDir, folder), { recursive: true });
 } catch (error) {
   writable = false;
-  const reason = error instanceof Error ? error.message : String(error);
-  console.warn(
-    `[relay] cannot write logs to ${config.logDir} (${reason}); running without saving match logs`,
-  );
+  log.warn({ errorCode: diskErrorCode(error) }, 'log folder not writable; match logs are not kept');
 }
 
 let lastPruned = 0;
@@ -44,8 +51,7 @@ function retain(force = false): void {
   );
   bytesOnDisk = removed.total;
   if (removed.files) {
-    const megabytes = (removed.bytes / (1 << 20)).toFixed(1);
-    console.log(`[relay] pruned ${removed.files} old logs (${megabytes} MB)`);
+    log.info({ files: removed.files, bytes: removed.bytes }, 'old logs pruned');
   }
 }
 retain(true);
@@ -66,8 +72,7 @@ export async function saveLog(folder: LogFolder, id: string, text: string): Prom
     writeFileSync(file, zipped);
     bytesOnDisk += zipped.length;
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    console.warn(`[relay] could not save ${file}: ${reason}`);
+    log.error({ folder, errorCode: diskErrorCode(error) }, 'log not saved');
     return undefined;
   }
   retain();
