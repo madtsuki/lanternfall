@@ -170,7 +170,7 @@ test("the relay's own settings: standard names and defaults, and a bad number is
   assert.equal(broken.port, 8787);
   assert.equal(broken.retention.maxBytes, 1024 * (1 << 20));
   assert.equal(broken.retention.maxAgeMs, 30 * 86_400_000);
-  assert.equal(broken.maxRooms, 2000);
+  assert.equal(broken.maxRooms, 100);
   assert.equal(broken.maxConnections, 4000);
   assert.equal(broken.messageRate, 2000);
   assert.equal(broken.trustProxy, false);
