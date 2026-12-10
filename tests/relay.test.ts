@@ -592,7 +592,8 @@ test('a screen gone for longer than a blip is covered by bots, so the other scre
   const waitingFrom = laptop.session!.stats.confirmed;
   await run(300);
   assert.ok(laptop.session!.stats.confirmed < waitingFrom + 100, 'the laptop did not wait during the blip');
-  assert.deepEqual(hands, []);
+  // (the length, not deepEqual with []: that narrows `hands` to an empty list for the lines below)
+  assert.equal(hands.length, 0, 'a slot was handed over during the blip');
   // still gone: a bot covers its slot and the laptop plays on
   await until(() => hands.includes('0:bot'), SCREEN_COVER_MS + 3000);
   assert.equal(laptop.room!.displays.length, 2, "the screen's seat is still held");
