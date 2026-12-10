@@ -274,7 +274,14 @@ export class Bot {
     );
     if (this.hist.length > 40) this.hist.shift();
     // walkers ride the beetle home; an Ember rides while that's still its best plan, and hops off when it isn't
-    if (me.riding) return isWalker(me.form) || this.goal.k === 'ride' || me.prev & B.JUMP ? 0 : B.JUMP;
+    if (me.riding) {
+      // just boarded: the goal still says 'beetle' until the next think. Hopping off on it made every bot Ember
+      // board and leave on the next tick, then wait out the remount time, over and over.
+      if (this.goal.k === 'beetle') {
+        this.goal = { k: 'ride', x: me.x, y: me.y, target: -1, score: this.goal.score };
+      }
+      return isWalker(me.form) || this.goal.k === 'ride' || me.prev & B.JUMP ? 0 : B.JUMP;
+    }
     let m = isWalker(me.form)
       ? this.walkTo(s, w, me, navs)
       : me.form === 'matriarch'
@@ -414,10 +421,21 @@ export class Bot {
   // ---------------------------------------------------------------- decision
   private weights(s: State, w: World, me: Player): Obj {
     const o = { ...this.p.objectives };
+    const pr = progress(s, w);
+    const ours = pr[me.team];
+    const theirs = pr[1 - me.team];
     if (this.p.adaptive) {
-      const pr = progress(s, w);
       for (const k of Object.keys(o) as (keyof Obj)[])
-        o[k] = o[k] * (0.4 + 1.8 * Math.max(pr[me.team][k], pr[1 - me.team][k]));
+        o[k] = o[k] * (0.4 + 1.8 * Math.max(ours[k], theirs[k]));
+    }
+    // Urgency, for every firefly (not only the adaptive ones): a race the enemy is about to win, or one we are about
+    // to close out, pulls even a specialist onto it. A forager used to keep foraging while the enemy beetle walked
+    // into its gate. Sharper bots notice sooner (iq).
+    if (me.form !== 'matriarch') {
+      for (const k of Object.keys(o) as (keyof Obj)[]) {
+        const close = Math.max(ours[k] - 0.7, theirs[k] - 0.55, 0);
+        o[k] += this.iq * close * 2.5;
+      }
     }
     return o;
   }
@@ -500,7 +518,12 @@ export class Bot {
           theirs = enemies.filter((q) => q.form === 'lance' || q.form === 'flare').length;
         // ...unless we are the team's only firefly: then every seed spent arming is a seed no one deposits
         const crew = s.players.filter((q) => q.team === me.team && q.role !== 'matriarch').length;
-        const arm = (ours === 0 ? 1.8 : ours < theirs ? 1.4 : ours >= 2 ? 0.6 : 1) * (crew < 2 ? 0.55 : 1);
+        // the enemy closing in on a hearth or on our Matriarch is only stopped by fighting: arm up to hunt carriers
+        // and guard her (a Glimmer cannot touch either race)
+        const enemy = progress(s, w)[enemyTeam];
+        const fightBack = 1 + this.iq * Math.max(0, Math.max(enemy.harvest, enemy.snuff) - 0.55) * 2;
+        const arm =
+          (ours === 0 ? 1.8 : ours < theirs ? 1.4 : ours >= 2 ? 0.6 : 1) * (crew < 2 ? 0.55 : 1) * fightBack;
         for (const { k, i } of ownKilns) {
           if (k.type === 'gossamer' && me.swift) continue;
           // speed is the runner's upgrade: it pays back in faster seed trips, so the greedy want it most, early
@@ -1055,15 +1078,21 @@ export class Bot {
     const g = this.goal;
     const close = (x: number, y: number) => Math.abs(wdx(me.x, x)) < fp(24) && Math.abs(me.y - y) < fp(40);
     let m: number;
-    if (g.k === 'seed' || g.k === 'deposit') m = this.fly(w, me, g.x, g.y - fp(10));
-    else if (g.k === 'stone')
+    const hover = B.L | B.R;
+    if (g.k === 'seed') m = this.fly(w, me, g.x, g.y - fp(10));
+    else if (g.k === 'deposit') {
+      // an Ember deposits only after hovering still in the hearth mouth: once inside, stop steering sideways
+      m = this.fly(w, me, g.x, g.y - fp(10));
+      const inMouth = Math.abs(wdx(me.x, g.x)) < fp(90) && me.y > g.y - fp(170) && me.y <= g.y;
+      if (inMouth) m &= ~hover;
+    } else if (g.k === 'stone')
       m = this.fly(w, me, g.x, g.y - fp(4)); // hover low over it while it lights
-    // press Up anywhere inside the kiln's zone (100 px tall): hovering bobs, and a narrower window was rarely hit
-    else if (g.k === 'kiln')
-      m =
-        this.fly(w, me, g.x, g.y - fp(20)) |
-        (Math.abs(wdx(me.x, g.x)) < fp(26) && me.y > g.y - fp(95) && me.y < g.y + fp(20) ? B.U : 0);
-    else if (g.k === 'beetle') {
+    // an Ember enters a kiln by hovering still anywhere inside its zone (100 px tall; hovering bobs, so the whole
+    // height counts): stop steering sideways once there
+    else if (g.k === 'kiln') {
+      m = this.fly(w, me, g.x, g.y - fp(20));
+      if (Math.abs(wdx(me.x, g.x)) < fp(26) && me.y > g.y - fp(95) && me.y < g.y + fp(20)) m &= ~hover;
+    } else if (g.k === 'beetle') {
       const x = s.beetle.x;
       m = close(x, FLOOR) ? B.D : this.fly(w, me, x, FLOOR - fp(10));
     } else if (g.k !== 'hunt' || g.target < 0) m = this.fly(w, me, w.hearths[me.team].x, fp(500));

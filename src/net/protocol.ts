@@ -16,6 +16,10 @@ export const MAX_ROLLBACK = 8;
 export const HANDOVER_MARGIN = 45;
 /** a phone whose connection drops keeps its slot this long, so it can reconnect and resume (its bot does not take over) */
 export const PHONE_GRACE_MS = 20_000;
+/** a screen whose connection drops keeps its seat (its own players' slots, its phones' slots and the phones attached to
+ *  it) this long, so it can reconnect with its key and play on. Without it, a single screen's Wi-Fi blip closed the room
+ *  and kicked every phone out. */
+export const SCREEN_GRACE_MS = 20_000;
 
 export type Kind = 'display' | 'phone';
 
