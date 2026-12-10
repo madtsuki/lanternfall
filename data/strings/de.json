@@ -485,6 +485,8 @@
   "err.too_many_tries": "Zu viele Versuche. Warte eine Minute und prüf dann die 4 Buchstaben auf dem großen Bildschirm.",
   "err.no_room": "Kein Raum mit diesem Code. Prüf die 4 Buchstaben auf dem großen Bildschirm (vielleicht wurde der Raum geschlossen).",
   "err.room_full": "Dieser Raum ist voll (16 Bildschirme und Handys). Bitte jemanden zu gehen oder eröffne einen neuen Raum.",
+  "err.too_many_rooms": "Von diesem Netzwerk aus sind zu viele Räume offen. Schließe einen oder warte, bis einer endet.",
+  "err.challenge": "Wir konnten nicht prüfen, dass hier ein Mensch einen Raum eröffnet. Schalte Blocker für diese Seite aus und versuche es noch einmal.",
 
   "pad.title": "Lanternfall-Controller",
   "pad.intro": "Dein Handy ist der Controller. Die Partie läuft auf dem großen Bildschirm.",

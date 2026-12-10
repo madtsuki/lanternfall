@@ -115,7 +115,11 @@ export type ErrCode =
   | 'busy'
   | 'too_many_tries'
   | 'no_room'
-  | 'room_full';
+  | 'room_full'
+  // this address already has as many rooms open as one address may
+  | 'too_many_rooms'
+  // the relay asks for a check that a person is hosting, and got no good answer
+  | 'challenge';
 
 /** what a screen joining mid-match needs to rebuild it: every handover and every human input so far, and how far the room has got */
 export interface Past {

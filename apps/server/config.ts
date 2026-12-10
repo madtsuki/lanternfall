@@ -3,7 +3,7 @@
 // SHUTDOWN_GRACE_SECONDS, ADMIN_TOKEN, OTEL_*) are read by the kit (kit/env.ts); the rest are the game's own:
 //   FRAME_ANCESTORS='self' LOG_DIR=./logs LOG_RETENTION_DAYS=30 LOG_MAX_MB=1024 STATIC_DIR=dist
 //   LAN_HOST=<this machine's LAN address> ICE_SERVERS=<JSON array of RTCIceServer>
-// Limits (all optional): MAX_CONNS, MAX_CONNS_PER_IP, MAX_ROOMS, MSG_RATE (messages a second per connection),
+// Limits (all optional): MAX_CONNS, MAX_CONNS_PER_IP, MAX_ROOMS, MAX_ROOMS_PER_IP, MSG_RATE (messages a second per connection),
 // LOGS_PER_IP (uploads per 10 minutes).
 // A number that is not finite and above zero (unset, empty, a typo) is the default, so a bad setting cannot
 // switch a limit off. Operators' notes: README.md.
@@ -102,6 +102,8 @@ export interface RelayConfig {
   iceServersDropped: number;
   maxConnections: number;
   maxConnectionsPerAddress: number;
+  /** the most rooms one address may have open, so one machine cannot take every room */
+  maxRoomsPerAddress: number;
   maxRooms: number;
   /** messages a second one connection may send */
   messageRate: number;
@@ -145,6 +147,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): RelayConfig {
     iceServersDropped: ice.dropped,
     maxConnections: positive(env.MAX_CONNS, 4000),
     maxConnectionsPerAddress: positive(env.MAX_CONNS_PER_IP, 256),
+    maxRoomsPerAddress: positive(env.MAX_ROOMS_PER_IP, 8),
     maxRooms: positive(env.MAX_ROOMS, MAX_ROOMS),
     // a screen with ten local players sends about 700 messages a second
     messageRate: positive(env.MSG_RATE, 2000),

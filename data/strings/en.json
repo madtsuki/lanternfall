@@ -485,6 +485,8 @@
   "err.too_many_tries": "Too many tries. Wait a minute, then check the 4 letters on the big screen.",
   "err.no_room": "No room with that code. Check the 4 letters on the big screen (the room may have closed).",
   "err.room_full": "That room is full (16 screens and phones). Ask someone to leave, or host a new room.",
+  "err.too_many_rooms": "Too many rooms are open from this network. Close one, or wait for one to end.",
+  "err.challenge": "We could not check that a person is hosting. Turn off any blocker for this page and try again.",
 
   "pad.title": "Lanternfall controller",
   "pad.intro": "Your phone is the controller. The match plays on the big screen.",

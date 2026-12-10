@@ -32,11 +32,13 @@ import { MAPS, DEFAULT_MAP, cleanOverrides, type TuneOverrides } from '../../src
 import { APP_VERSION, GIT_COMMIT } from '../../src/version';
 import { config } from './config';
 import {
+  createChallenge,
   guestsOnly,
   headersOf,
   stopOnSignal,
   tracer,
   watchRuntime,
+  type Challenge,
   type IdentityProvider,
 } from './kit/index';
 import {
@@ -63,6 +65,7 @@ import {
   type CutShort,
   type EndReason,
   type MatchFacts,
+  rootLog,
 } from './observe';
 import { createSite } from './site';
 
@@ -146,10 +149,13 @@ class Room {
   members: Client[] = [];
   live: Live | null = null;
   nextId = 1;
+  /** the address that opened it, for the cap on rooms per address: memory only, like every address here */
+  readonly openedFrom: string;
   constructor(
     readonly code: string,
     public host: Client,
   ) {
+    this.openedFrom = host.ip;
     this.resize(3);
   }
 
@@ -634,15 +640,41 @@ function logDropped(error: unknown): void {
 // ------------------------------------------------------------------ messages from clients
 type MessageOf<T extends C2SMessage['t']> = Extract<C2SMessage, { t: T }>;
 
-function onCreate(client: Client, message: MessageOf<'create'>): void {
-  const current = client.room;
-  const replacesOwnRoom = current !== null && current.displays.length === 1 && current.host === client;
+/** how many rooms an address has open: the rooms are few (MAX_ROOMS), so counting them is cheap */
+function roomsOpenedFrom(address: string): number {
+  let count = 0;
+  for (const room of rooms.values()) count += room.openedFrom === address ? 1 : 0;
+  return count;
+}
+
+async function onCreate(client: Client, message: MessageOf<'create'>, challenge: Challenge): Promise<void> {
   if (draining) {
     refuseWhileStopping(client);
     return;
   }
+  if (!(await challenge.passes(message.challenge))) {
+    err(
+      client,
+      'challenge',
+      'We could not check that a person is hosting. Turn off any blocker for this page and try again.',
+    );
+    return;
+  }
+  // the check above waited on the provider: the screen may have gone since, and other rooms have opened
+  if (client.ws.readyState !== client.ws.OPEN) return;
+  const current = client.room;
+  const replacesOwnRoom = current !== null && current.displays.length === 1 && current.host === client;
   if (rooms.size >= config.maxRooms && !replacesOwnRoom) {
     err(client, 'server_full', 'The game server is full right now. Try again in a few minutes.');
+    return;
+  }
+  // one address holds a few rooms at most, so it takes many addresses to fill the relay
+  if (roomsOpenedFrom(client.ip) >= config.maxRoomsPerAddress && !replacesOwnRoom) {
+    err(
+      client,
+      'too_many_rooms',
+      'Too many rooms are open from this network. Close one, or wait for one to end.',
+    );
     return;
   }
   leave(client);
@@ -961,7 +993,7 @@ function onFeedback(client: Client, message: MessageOf<'fb'>): void {
 }
 
 /** One frame from a client: anything that is not a message the protocol knows (protocol-schema.ts) is dropped. */
-async function onMessage(client: Client, raw: string): Promise<void> {
+async function onMessage(client: Client, raw: string, challenge: Challenge): Promise<void> {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
@@ -973,7 +1005,7 @@ async function onMessage(client: Client, raw: string): Promise<void> {
   const message = result.data;
   switch (message.t) {
     case 'create':
-      return onCreate(client, message);
+      return onCreate(client, message, challenge);
     case 'join':
       return onJoin(client, message);
     case 'claim':
@@ -1085,6 +1117,8 @@ export interface RelayOptions {
   msgRate?: number;
   /** who is signed in: guests only until madtsuki.com issues sessions */
   identity?: IdentityProvider;
+  /** the check that a person is hosting: from the settings unless a test stands in */
+  challenge?: Challenge;
 }
 
 export interface RunningRelay {
@@ -1099,6 +1133,7 @@ export interface RunningRelay {
 /** Start the relay on `port` (0: any free port). */
 export function startRelay(port = config.port, options: RelayOptions = {}): Promise<RunningRelay> {
   const identity = options.identity ?? guestsOnly;
+  const challenge = options.challenge ?? createChallenge(config.kit, rootLog);
   const messagesPerConnection = messageLimiter(options.msgRate ?? config.messageRate);
   const runtime = watchRuntime();
   // Hand-rolled: how many connections each address has open right now is a gauge, not a rate, so the rate
@@ -1108,6 +1143,7 @@ export function startRelay(port = config.port, options: RelayOptions = {}): Prom
 
   const site = createSite({
     identity,
+    challenge,
     runtime,
     notReady: () => (draining ? 'draining' : null),
     vars: () => ({ rooms: rooms.size, connections: sockets.clients.size, matchesInPlay: matchesInPlay() }),
@@ -1177,7 +1213,7 @@ export function startRelay(port = config.port, options: RelayOptions = {}): Prom
           socket.terminate();
           return;
         }
-        await onMessage(connection.alias ?? connection, data.toString());
+        await onMessage(connection.alias ?? connection, data.toString(), challenge);
       });
     });
     socket.on('close', () => {

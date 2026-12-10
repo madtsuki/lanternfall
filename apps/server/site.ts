@@ -2,12 +2,14 @@
 // readiness, version, the debug routes, the signed-in player and the built site), with the game's one route of
 // its own (uploads.ts).
 import { config } from './config';
-import { createApp, type IdentityProvider, type Runtime } from './kit/index';
+import { createApp, type Challenge, type IdentityProvider, type Runtime } from './kit/index';
 import { rootLog } from './observe';
 import { uploadRoutes } from './uploads';
 
 export interface SiteParts {
   identity: IdentityProvider;
+  /** the check that a person is hosting: the page asks at `/api/challenge` whether there is one */
+  challenge: Challenge;
   runtime: Runtime;
   /** null when the relay can take new rooms; otherwise a short reason */
   notReady(): string | null;
@@ -21,6 +23,7 @@ export function createSite(parts: SiteParts): ReturnType<typeof createApp> {
     config: config.kit,
     log: rootLog,
     identity: parts.identity,
+    challenge: parts.challenge,
     runtime: parts.runtime,
     staticDir: config.serveStatic ? config.staticDir : '',
     frameAncestors: config.frameAncestors,

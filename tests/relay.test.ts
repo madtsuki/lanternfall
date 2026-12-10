@@ -1110,3 +1110,38 @@ test('two screens on a fast link get one tick of input delay; a screen alone get
   await until(() => !!solo.last('start'));
   assert.equal(solo.last('start')!.delay, 0);
 });
+
+test('challenge: with one set, hosting a room needs a good token; joining one does not', async () => {
+  const asked: (string | undefined)[] = [];
+  const guarded = await startRelay(0, {
+    challenge: {
+      required: true,
+      forPage: { provider: 'turnstile', siteKey: 'site-key' },
+      passes: (token) => {
+        asked.push(token);
+        return Promise.resolve(token === 'good-token');
+      },
+    },
+  });
+  try {
+    const page = await fetch(`http://127.0.0.1:${guarded.port}/api/challenge`);
+    assert.deepEqual(await page.json(), { provider: 'turnstile', siteKey: 'site-key' });
+    const to = `ws://127.0.0.1:${guarded.port}/ws`;
+    const host = await raw(to);
+    host.send({ t: 'create', name: 'Ada', size: 2 });
+    await until(() => host.last('err')?.code === 'challenge');
+    host.send({ t: 'create', name: 'Ada', size: 2, challenge: 'bad' });
+    await until(() => host.count('err') === 2);
+    assert.equal(host.last('room'), undefined, 'no room without a good token');
+    host.send({ t: 'create', name: 'Ada', size: 2, challenge: 'good-token' });
+    await until(() => !!host.last('room'));
+    const guest = await raw(to);
+    guest.send({ t: 'join', room: host.last('room')!.code, name: 'Bo' });
+    await until(() => !!guest.last('room'));
+    assert.deepEqual(asked, [undefined, 'bad', 'good-token']);
+    host.ws.close();
+    guest.ws.close();
+  } finally {
+    await guarded.close();
+  }
+});

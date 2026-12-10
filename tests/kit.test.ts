@@ -343,6 +343,54 @@ test('SIGTERM: not ready, no new rooms or matches, a match in play gets the grac
   assert.ok(!text.includes('Ada') && !text.includes('"Bo"'), 'no name in any log line');
 });
 
+/** A socket that hosts a room and stays open; `answer` is the relay's first word on it (`room` or `err`). */
+function host(socketUrl: string): { socket: WebSocket; answer: Promise<{ t: string; code?: string }> } {
+  const socket = new WebSocket(socketUrl);
+  const answer = new Promise<{ t: string; code?: string }>((resolve, reject) => {
+    socket.on('error', reject);
+    socket.on('open', () => socket.send(JSON.stringify({ t: 'create', name: 'Ada', size: 2 })));
+    socket.on('message', (data) => {
+      const message = JSON.parse(data.toString()) as { t: string; code?: string };
+      if (message.t === 'room' || message.t === 'err') {
+        resolve(message);
+      }
+    });
+  });
+  return { socket, answer };
+}
+
+test('rooms per address: one address hosts a few rooms and no more, until one of them closes', async () => {
+  const relay = await startRelayProcess({ MAX_ROOMS_PER_IP: '2' });
+  try {
+    const first = host(relay.socketUrl);
+    const second = host(relay.socketUrl);
+    assert.equal((await first.answer).t, 'room');
+    assert.equal((await second.answer).t, 'room');
+    const third = host(relay.socketUrl);
+    assert.deepEqual(
+      { t: (await third.answer).t, code: (await third.answer).code },
+      { t: 'err', code: 'too_many_rooms' },
+    );
+    third.socket.close();
+    // by default the page is told no challenge is needed
+    const challenge = await fetch(`${relay.base}/api/challenge`);
+    assert.deepEqual(await challenge.json(), { provider: null });
+    first.socket.close();
+    let reopened = false;
+    for (let tries = 0; tries < 50 && !reopened; tries++) {
+      const again = host(relay.socketUrl);
+      reopened = (await again.answer).t === 'room';
+      again.socket.close();
+      await sleep(20);
+    }
+    assert.ok(reopened, 'a closed room frees its place');
+    second.socket.close();
+  } finally {
+    relay.signal('SIGTERM');
+    await relay.exited;
+  }
+});
+
 test('the kit stands alone: it imports packages and its own files, nothing of the game', () => {
   const folder = path.join(SERVER_FOLDER, 'kit');
   for (const file of readdirSync(folder)) {
