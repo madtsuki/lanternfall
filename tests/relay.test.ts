@@ -1003,3 +1003,32 @@ test('pseudonymous ids reach the header from the relay, and a report is one mark
   );
   assert.ok(!JSON.stringify(server).match(/Ada|Guest|Pho"|"Bo"/), 'no names in the relay log');
 });
+
+test('two screens on a fast link get one tick of input delay; a screen alone gets none', async () => {
+  const a = await raw(),
+    b = await raw();
+  a.send({ t: 'create', name: 'Ada', size: 2 });
+  await until(() => !!a.last('room'));
+  b.send({ t: 'join', room: a.last('room')!.code, name: 'Bo' });
+  await until(() => !!b.last('room'));
+  a.send({ t: 'claim', slot: 0 });
+  b.send({ t: 'claim', slot: 2 });
+  await until(() => {
+    const sl = a.last('room')!.slots as { owner?: string }[];
+    return !!sl[0].owner && !!sl[2].owner;
+  });
+  // both connections answered the relay's first ping long before this: on one machine the trip is under a tick
+  a.send({ t: 'start' });
+  await until(() => !!a.last('start') && !!b.last('start'));
+  assert.equal(a.last('start')!.delay, 1);
+  assert.equal(b.last('start')!.delay, 1);
+
+  const solo = await raw();
+  solo.send({ t: 'create', name: 'Cy', size: 2 });
+  await until(() => !!solo.last('room'));
+  solo.send({ t: 'claim', slot: 0 });
+  await until(() => !!(solo.last('room')!.slots as { owner?: string }[])[0].owner);
+  solo.send({ t: 'start' });
+  await until(() => !!solo.last('start'));
+  assert.equal(solo.last('start')!.delay, 0);
+});
