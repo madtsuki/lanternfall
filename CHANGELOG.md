@@ -1,5 +1,14 @@
 # lanternfall
 
+## 0.10.0
+
+### Minor Changes
+
+- [#41](https://github.com/madtsuki/lanternfall/pull/41) [`fac8d9c`](https://github.com/madtsuki/lanternfall/commit/fac8d9c71149330c4d599f73a8b038e1ef97e677) Thanks [@dillonstreator](https://github.com/dillonstreator)! - Online play now tunes itself to your connection. Screens close to each other respond a frame
+  sooner than before; screens far apart get a little more input delay so the action jumps less.
+
+- [#42](https://github.com/madtsuki/lanternfall/pull/42) [`bccd15d`](https://github.com/madtsuki/lanternfall/commit/bccd15dd47f55c340343003d31dddce456660223) Thanks [@dillonstreator](https://github.com/dillonstreator)! - A screen that loses the relay for a moment gets its seat and phones back instead of closing the room. Rootfall no longer has a shaft at the screen edge that walkers fall into and never leave. Embers deposit and re-forge only after hovering still, the spawn shield ends on picking up a seed, a seed dropped in its own hearth's mouth rolls off the hearth's ledge, a mushroom under the beetle no longer throws you, bot Embers stay on the beetle, and bot fireflies react when a race is about to end.
+
 ## 0.9.0
 
 ### Minor Changes
