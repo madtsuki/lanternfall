@@ -78,7 +78,7 @@ export class NetClient {
     else this.queue.push(s);
   }
   /** open a room; this client is its first display. `key`: its secret for resuming its seat after a drop */
-  create(name: string, size: number, code?: string, pid?: string, key?: string) {
+  create(name: string, size: number, code?: string, pid?: string, key?: string, challenge?: string) {
     this.send({
       t: 'create',
       name,
@@ -86,6 +86,7 @@ export class NetClient {
       ...(code ? { code } : {}),
       ...(pid ? { pid } : {}),
       ...(key ? { key } : {}),
+      ...(challenge ? { challenge } : {}),
     });
   }
   /** join as a display (shows and runs the match) or a phone (a controller attached to `display`) */

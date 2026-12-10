@@ -503,6 +503,8 @@
   "err.too_many_tries": "Tentativas demais. Espere um minuto e confira as 4 letras na tela grande.",
   "err.no_room": "Não há sala com esse código. Confira as 4 letras na tela grande (a sala pode ter fechado).",
   "err.room_full": "Essa sala está cheia (16 telas e celulares). Peça para alguém sair, ou crie uma sala nova.",
+  "err.too_many_rooms": "Há salas demais abertas a partir desta rede. Feche uma, ou espere alguma terminar.",
+  "err.challenge": "Não conseguimos verificar que uma pessoa está criando a sala. Desative qualquer bloqueador nesta página e tente de novo.",
 
   "pad.title": "Controle do Lanternfall",
   "pad.intro": "O seu celular é o controle. A partida acontece na tela grande.",

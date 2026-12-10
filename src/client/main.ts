@@ -45,6 +45,7 @@ import { observeAscii } from '../sim/observe';
 import { renderSVG } from 'uqr';
 import { SCREEN_GRACE_MS, type PadView } from '../net/protocol';
 import { isHandheld } from './device';
+import { challengeToken } from './challenge';
 import type { Tier } from '../ai/bot';
 import { MAPS, DEFAULT_MAP, compileTuning } from '../sim/world';
 import tuningJson from '../../data/tuning.json';
@@ -195,6 +196,8 @@ const DEFAULT_RELAY =
       ? `${ws}://${location.hostname || 'localhost'}:8787/ws`
       : `${ws}://${location.host}/ws`;
   })();
+/** true while Host is waiting for its challenge token, so a second press does not open a second room */
+let hosting = false;
 const relayUrl = () => {
   const v = savedStr('relay');
   return /^wss?:\/\//.test(v) ? v : DEFAULT_RELAY;
@@ -799,11 +802,17 @@ function act(a: string, btn?: HTMLButtonElement) {
   if (a === 'replayStop') stopReplay();
   if (a === 'host') {
     const n = netName();
-    if (n) {
-      const c = connect();
-      screenKey = newScreenKey();
-      c.create(n, netSize, savedStr('roomCode'), PLAYER_ID, screenKey);
-      c.hat(resolveHat(options.hat));
+    if (n && !hosting) {
+      // the relay may ask for a check that a person is hosting: the token comes first, then the room
+      hosting = true;
+      netMsg(t('net.connecting'));
+      void challengeToken(relayUrl()).then((token) => {
+        hosting = false;
+        const c = connect();
+        screenKey = newScreenKey();
+        c.create(n, netSize, savedStr('roomCode'), PLAYER_ID, screenKey, token);
+        c.hat(resolveHat(options.hat));
+      });
     }
   } // the relay keeps the last code if it is free
   if (a === 'join') {

@@ -69,6 +69,8 @@ export const c2sSchema = z.discriminatedUnion('t', [
     code: z.string().optional(),
     pid: playerId,
     key: resumeKey,
+    // the token of the check that a person is hosting, when the relay has one set (the kit holds the same bound)
+    challenge: z.string().min(1).max(8192).optional(),
   }),
   // `pid`: this device's pseudonymous player id: the relay puts it on its players' slots in the match header.
   // Phones attach to `display` (default: the host); `key`: a phone's or a screen's secret, to resume after its
