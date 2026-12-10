@@ -49,10 +49,17 @@ export interface KitConfig {
   /** Bearer token for `/debug/*`. Empty means those routes do not exist. */
   adminToken: string;
   /**
-   * Keys for the check that a person is asking (Cloudflare Turnstile). It is on only when both are
-   * set. The site key is public; the secret key never leaves the server.
+   * The check that a person is asking: a provider by name and its two keys. It is on only when
+   * all three are set. The site key is public; the secret key never leaves the server. The two
+   * addresses replace the provider's own when set.
    */
-  challenge: { siteKey: string; secretKey: string };
+  challenge: {
+    provider: string;
+    siteKey: string;
+    secretKey: string;
+    verifyUrl: string;
+    scriptUrl: string;
+  };
   telemetry: TelemetryConfig;
 }
 
@@ -103,8 +110,11 @@ export function loadKitConfig(env: NodeJS.ProcessEnv, defaults: KitDefaults): Ki
       1000,
     adminToken: env.ADMIN_TOKEN ?? '',
     challenge: {
-      siteKey: (env.TURNSTILE_SITE_KEY ?? '').trim(),
-      secretKey: (env.TURNSTILE_SECRET_KEY ?? '').trim(),
+      provider: (env.CHALLENGE_PROVIDER ?? '').trim().toLowerCase(),
+      siteKey: (env.CHALLENGE_SITE_KEY ?? '').trim(),
+      secretKey: (env.CHALLENGE_SECRET_KEY ?? '').trim(),
+      verifyUrl: (env.CHALLENGE_VERIFY_URL ?? '').trim(),
+      scriptUrl: (env.CHALLENGE_SCRIPT_URL ?? '').trim(),
     },
     telemetry: {
       enabled: flag(env.OTEL_ENABLED),

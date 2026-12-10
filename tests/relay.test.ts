@@ -1116,7 +1116,7 @@ test('challenge: with one set, hosting a room needs a good token; joining one do
   const guarded = await startRelay(0, {
     challenge: {
       required: true,
-      forPage: { provider: 'turnstile', siteKey: 'site-key' },
+      forPage: { provider: 'hcaptcha', siteKey: 'site-key', scriptUrl: 'https://x.test/api.js' },
       passes: (token) => {
         asked.push(token);
         return Promise.resolve(token === 'good-token');
@@ -1125,7 +1125,11 @@ test('challenge: with one set, hosting a room needs a good token; joining one do
   });
   try {
     const page = await fetch(`http://127.0.0.1:${guarded.port}/api/challenge`);
-    assert.deepEqual(await page.json(), { provider: 'turnstile', siteKey: 'site-key' });
+    assert.deepEqual(await page.json(), {
+      provider: 'hcaptcha',
+      siteKey: 'site-key',
+      scriptUrl: 'https://x.test/api.js',
+    });
     const to = `ws://127.0.0.1:${guarded.port}/ws`;
     const host = await raw(to);
     host.send({ t: 'create', name: 'Ada', size: 2 });
